@@ -39,6 +39,7 @@ workflow should include the matching enhancer or receive an already complete
 caption. Stock Qwen weights are not the fine-tuned upsampler.
 
 The public [upsampler system_prompts.json](https://huggingface.co/black-forest-labs/flux-3-image-klein-pup/blob/main/system_prompts.json)
+(vendored locally at [bfl_flux3_klein_pup_system_prompts.json](bfl_flux3_klein_pup_system_prompts.json))
 ships four variants: `t2i`, `i2i`, `t2i_bbox`, and `i2i_bbox`. Plain modes output
 prose without element IDs or boxes. Bounding-box T2I uses the `id`/`bbox`/`desc`
 layout above; bounding-box I2I instead uses `id`, `from`, `src_bbox`, `tgt_bbox`,
