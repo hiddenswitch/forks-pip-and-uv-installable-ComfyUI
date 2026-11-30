@@ -40,7 +40,8 @@ def metadata(format, **kwargs):
 
 def checkpoint(format, rows, columns=256):
     packed = format in ("nvfp4", "svdquant_w4a4", "awq_w4a16", "convrot_w4a4", "asym_w4a8_int8")
-    width = columns // 2 if packed else columns * 3 // 4 if format == "w6a8_int8" else columns
+    bits = ops._GROUPED_INT8_FORMATS.get(format, 4 if packed else 8)
+    width = columns * bits // 8
     state = {"weight": torch.arange(rows * width).reshape(rows, width),
              "bias": torch.arange(rows), "comfy_quant": metadata(format)}
     if "input_scale" in quant_ops.QUANT_ALGOS[format]["parameters"]:
@@ -55,11 +56,11 @@ def checkpoint(format, rows, columns=256):
             state.update(weight_proj_up=torch.arange(rows * 4).reshape(rows, 4),
                          weight_proj_down=torch.arange(columns * 4).reshape(columns, 4),
                          weight_smooth_factor=torch.arange(columns))
-    elif format in ("asym_w4a8_int8", "w6a8_int8"):
+    elif format in ops._GROUPED_INT8_FORMATS:
         state.update(weight_s_rel=torch.arange(rows * columns // 16).reshape(rows, columns // 16),
                      weight_s_channel=torch.arange(rows))
-        if format == "asym_w4a8_int8":
-            state["weight_codebook"] = torch.linspace(-1, 1, 16)
+        if format in ("asym_w4a8_int8", "w3a8_int8"):
+            state["weight_codebook"] = torch.linspace(-1, 1, 2**bits)
     elif format in ("nvfp4", "mxfp8"):
         group = 16 if format == "nvfp4" else 32
         state["weight_scale"] = quant_ops.ck.to_blocked(
@@ -364,7 +365,7 @@ def test_every_quantized_layout_reconstructs_the_original_weight(size, format, f
         values["weight_scale"] = values["weight_scale"].to(torch.float8_e4m3fn)
     if format == "mxfp8":
         values["weight_scale"] = values["weight_scale"].to(torch.float8_e8m0fnu)
-    if format in ("asym_w4a8_int8", "w6a8_int8"):
+    if format in ops._GROUPED_INT8_FORMATS:
         values["weight_s_rel"] = values["weight_s_rel"].to(torch.float8_e4m3fn)
     base = ops.mixed_precision_ops(compute_dtype=torch.float32)
     reference = base.Linear(256, 128)

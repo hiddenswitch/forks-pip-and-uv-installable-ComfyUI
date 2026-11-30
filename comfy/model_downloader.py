@@ -889,6 +889,7 @@ KNOWN_APPROX_VAES: Final[KnownDownloadables] = KnownDownloadables([
 ], folder_name="vae_approx")
 
 KNOWN_VAES: Final[KnownDownloadables] = KnownDownloadables([
+    HuggingFile("Comfy-Org/UltraTex", "vae/ultratex_flux2_vae_fp32.safetensors"),
     HuggingFile("appmana/MAGI-2-preview-int8", "vae/magi2_turbo_vae.safetensors", revision="14bd09837669a3921cb4c7d530ab5c20085d4097", size=428503102),
     HuggingFile("appmana/MAGI-2-preview-int8", "vae/magi2_wan2.2_vae_fp32.safetensors", revision="14bd09837669a3921cb4c7d530ab5c20085d4097", size=2818780225),
     HuggingFile("Comfy-Org/Idol", "vae/idol_decoder_fp16.safetensors"),
@@ -998,6 +999,7 @@ KNOWN_HUGGINGFACE_MODEL_REPOS: Final[Set[str]] = {
 }
 
 KNOWN_UNET_MODELS: Final[KnownDownloadables] = KnownDownloadables([
+    HuggingFile("Comfy-Org/UltraTex", "diffusion_models/flux-2-klein-base-9b_int8_convrot.safetensors"),
     HuggingFile("appmana/MAGI-2-preview-int8", "diffusion_models/magi2_preview_int8_convrot.safetensors.index.json", revision="14bd09837669a3921cb4c7d530ab5c20085d4097", size=302565,
                 companion_files=("diffusion_models/magi2_preview_int8_convrot-00001-of-00003.safetensors", "diffusion_models/magi2_preview_int8_convrot-00002-of-00003.safetensors", "diffusion_models/magi2_preview_int8_convrot-00003-of-00003.safetensors")),
     HuggingFile("appmana/MAGI-2-preview-int8", "diffusion_models/magi2_refiner_int8_convrot.safetensors", revision="14bd09837669a3921cb4c7d530ab5c20085d4097", size=6797335679),

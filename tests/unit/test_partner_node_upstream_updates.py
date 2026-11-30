@@ -43,7 +43,7 @@ async def test_claude_refusal_is_reported_as_an_actionable_error(monkeypatch):
     async def refuse(*_args, **_kwargs):
         return AnthropicMessagesResponse(stop_reason="refusal")
 
-    monkeypatch.setattr(nodes_anthropic, "sync_op", refuse)
+    monkeypatch.setattr(nodes_anthropic, "router_op", refuse)
 
     with pytest.raises(ValueError, match="declined to answer"):
         await nodes_anthropic.ClaudeNode.execute(

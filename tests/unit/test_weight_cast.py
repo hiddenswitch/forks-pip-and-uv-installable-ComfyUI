@@ -817,7 +817,12 @@ def test_vbar_release_defers_unpin_until_cuda_event_completes(monkeypatch):
     ops._DEFERRED_VBAR_UNPINS.clear()
 
     try:
-        ops._legacy_weight_cast_release(layer, torch.empty(1), None, (None, torch.device("cuda:0"), None))
+        from contextlib import nullcontext
+        monkeypatch.setattr(model_management, "cuda_device_context", lambda device: nullcontext())
+        monkeypatch.setattr(model_management, "PENDING_VBAR_CASTS", {})
+        state = (None, torch.device("cuda:0"), object())
+        model_management.PENDING_VBAR_CASTS[state[2]] = (layer._v, state)
+        ops._legacy_weight_cast_release(layer, torch.empty(1), None, state)
 
         assert unpinned == []
         assert len(ops._DEFERRED_VBAR_UNPINS) == 1

@@ -373,6 +373,7 @@ def _map_widgets(input_types: dict, widgets_values: list, node: dict | None = No
     idx = 0
     in_optional = False
     serialized_widget_names = set(_serialized_widget_names_ordered(node))
+    named_widgets = (node or {}).get("widgets_values_named") or {}
 
     for name, entry in list(required.items()) + list(optional.items()):
         if not in_optional and name in optional:
@@ -380,7 +381,24 @@ def _map_widgets(input_types: dict, widgets_values: list, node: dict | None = No
 
         type_spec, opts = _input_type_and_opts(entry)
 
-        if not _is_widget_type(type_spec, opts):
+        if type_spec == "COMFY_DYNAMICGROUP_V3":
+            if idx < len(widgets_values):
+                row_count = widgets_values[idx]
+                idx += 1
+                if isinstance(row_count, int) and not isinstance(row_count, bool):
+                    fields = opts.get("template", {})
+                    for row in range(min(row_count, opts.get("max", 20))):
+                        for section in ("required", "optional"):
+                            for field, spec in fields.get(section, {}).items():
+                                if idx == len(widgets_values):
+                                    break
+                                field_type, _ = _input_type_and_opts(spec)
+                                result[f"{name}.{row}.{field}"] = _wrap_value(widgets_values[idx], field_type)
+                                idx += 1
+            continue
+
+        is_viewport_widget = type_spec == "LOAD_3D" and name == "viewport_state" and name in named_widgets
+        if not is_viewport_widget and not _is_widget_type(type_spec, opts):
             continue
         if opts.get("forceInput"):
             if name in serialized_widget_names and idx < len(widgets_values):
