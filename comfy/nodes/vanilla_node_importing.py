@@ -170,7 +170,10 @@ def _vanilla_load_importing_execute_prestartup_script(node_paths: Iterable[str])
         if not isdir(custom_node_path):
             continue
         # end patch
-        possible_modules = os.listdir(custom_node_path)
+        try:
+            possible_modules = os.listdir(custom_node_path)
+        except FileNotFoundError:
+            continue
 
         for possible_module in possible_modules:
             module_path = join(custom_node_path, possible_module)
@@ -706,7 +709,10 @@ def _vanilla_load_custom_nodes_2(node_paths: Iterable[str]) -> ExportedNodes:
     for custom_node_path in node_paths:
         if not exists(custom_node_path) or not isdir(custom_node_path):
             continue
-        possible_modules = os.listdir(realpath(custom_node_path))
+        try:
+            possible_modules = os.listdir(realpath(custom_node_path))
+        except FileNotFoundError:
+            continue
         if "__pycache__" in possible_modules:
             possible_modules.remove("__pycache__")
 

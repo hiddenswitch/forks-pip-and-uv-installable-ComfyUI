@@ -5,6 +5,7 @@ import contextlib
 import os
 import time
 import torch
+from .token_stream import report_generated_tokens
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -1163,6 +1164,7 @@ class Qwen35(BaseLlama, BaseGenerate, torch.nn.Module):
             return commit, ranks
 
         try:
+            report_generated_tokens(ids)
             while len(ids) < max_length and ids[-1] not in stop_tokens:
                 with (model_prefetch.malloc_graph_scope(device) if compile_allocations else contextlib.nullcontext()):
                     commit, ranks = step()
@@ -1189,6 +1191,7 @@ class Qwen35(BaseLlama, BaseGenerate, torch.nn.Module):
                 if stop is not None:
                     del commit[stop + 1:]
                 ids.extend(commit)
+                report_generated_tokens(ids)
                 update_progress(len(commit))
         finally:
             console.close()

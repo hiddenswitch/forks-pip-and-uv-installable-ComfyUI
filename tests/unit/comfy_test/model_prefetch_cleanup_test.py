@@ -200,3 +200,18 @@ def test_native_abort_failure_discards_all_module_graphs(monkeypatch):
     assert not hasattr(later, "_comfy_graph")
     first_reset.assert_called_once()
     last_reset.assert_called_once()
+
+
+def test_cleanup_releases_block_pin_without_module_records(monkeypatch):
+    module = torch.nn.Linear(2, 2)
+    module._v_block = "block"
+    module._v_block_faulted = True
+    calls = []
+    monkeypatch.setattr(model_prefetch.comfy_aimdo.model_vbar, "vbar_unpin", calls.append)
+    model_prefetch.PREFETCH_QUEUES = [[(None, (module, []))]]
+
+    model_prefetch.cleanup_prefetch_queues()
+
+    assert calls == ["block"]
+    assert not hasattr(module, "_v_block_faulted")
+    assert model_prefetch.PREFETCH_QUEUES == []

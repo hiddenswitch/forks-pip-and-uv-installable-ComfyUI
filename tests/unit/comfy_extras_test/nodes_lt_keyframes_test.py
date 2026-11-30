@@ -675,6 +675,20 @@ class TestGeneratedKeyframesToGuides:
         assert spy.call_count == 2
         assert out["samples"].shape[2] == 18
 
+    def test_resize_path_names_an_image_vae_before_decoding(self):
+        decoded = []
+        vae = SimpleNamespace(downscale_index_formula=None, decode=decoded.append)
+        kf = {
+            "samples": _zeros((1, 2, 2, 4, 4)),
+            "generated_keyframe_indices": [24, 48],
+            "generated_keyframe_num_frames": 121,
+        }
+        with pytest.raises(ValueError, match="needs a video VAE"):
+            keyframes.LTXVGeneratedKeyframesToGuides.execute(
+                _cond(), _cond(), vae, _empty_121(), kf, 1.0
+            )
+        assert decoded == []
+
     def test_rejects_count_mismatch(self):
         kf = {
             "samples": _zeros((1, 128, 2, 2, 1)),

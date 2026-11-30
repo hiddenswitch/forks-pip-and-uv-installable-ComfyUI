@@ -1,4 +1,5 @@
 import torch
+from ...text_encoders.token_stream import report_generated_tokens
 from ... import model_management
 import torch.nn as nn
 import torch.nn.functional as F
@@ -631,6 +632,7 @@ class SenseNovaTextModel(nn.Module, BaseGenerate):
             if token_id == IM_END_ID:
                 return token_ids, token_id
             token_ids.append(token_id)
+            report_generated_tokens(token_ids)
             history.append(token_id)
             if token_id in stop_token_ids:
                 return token_ids, token_id

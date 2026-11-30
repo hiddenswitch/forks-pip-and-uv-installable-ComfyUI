@@ -8,6 +8,7 @@ import logging
 import math
 
 import torch
+from .token_stream import report_generated_tokens
 import torch.nn as nn
 
 from . import qwen_vl
@@ -1352,6 +1353,7 @@ class BaseGenerate:
 
                 token_id = decode_tokens[0].item()
                 generated_token_ids.append(token_id)
+                report_generated_tokens(generated_token_ids)
 
                 if step == 0 and getattr(self.model.embed_tokens, "_v", None) is not None:
                     # prefill's transients can evict body pages and lower the VBAR watermark: let the decode fault them back

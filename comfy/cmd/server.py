@@ -57,7 +57,7 @@ from ..app.frontend_management import FrontendManager
 from ..app.lsp import LspManager
 from ..app.model_manager import ModelFileManager
 from ..app.subgraph_manager import SubgraphManager
-from ..app.user_manager import UserManager
+from ..app.user_manager import UserManager, user_css_file_response
 from ..comfy_api_env import get_environment_overrides
 from ..deploy_environment import get_deploy_environment
 from .latent_preview_image_encoding import encode_preview_image
@@ -1677,6 +1677,9 @@ class PromptServer(ExecutorToClientProgress):
                 web.static('/docs', embedded_docs_path)
             ])
 
+        async def get_user_css(request):
+            return user_css_file_response(os.path.join(self.web_root, "user.css"))
+        self.app.router.add_get("/user.css", get_user_css)
         self.app.add_routes([
             web.static('/', self.web_root, follow_symlinks=True),
         ])
