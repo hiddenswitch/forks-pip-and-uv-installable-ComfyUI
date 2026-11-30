@@ -553,6 +553,29 @@ class TestExtraWidgets:
 # ── unit tests: _map_widgets ──────────────────────────────────────────────────
 
 class TestMapWidgets:
+    def test_dynamic_group_and_viewport_widget_preserve_following_values(self):
+        inputs = {
+            "required": {
+                "loras": ("COMFY_DYNAMICGROUP_V3", {
+                    "max": 20, "template": {"required": {
+                        "lora_name": ("COMBO", {}), "strength": ("FLOAT", {}),
+                    }},
+                }),
+                "viewport_state": ("LOAD_3D", {}),
+                "width": ("INT", {}),
+            },
+        }
+        widgets = [2, "first.safetensors", 0.5, "second.safetensors", 1.0, "", 1024]
+        result, consumed = _map_widgets(
+            inputs, widgets, node={"widgets_values_named": {"viewport_state": ""}},
+        )
+        assert consumed == len(widgets)
+        assert result == {
+            "loras.0.lora_name": "first.safetensors", "loras.0.strength": 0.5,
+            "loras.1.lora_name": "second.safetensors", "loras.1.strength": 1.0,
+            "viewport_state": "", "width": 1024,
+        }
+
     def test_ksampler(self):
         """widgets_values should skip connection types and handle control_after_generate."""
         input_types = _KSamplerLike.INPUT_TYPES()
