@@ -278,15 +278,19 @@ def weight_decompose(
     dora_scale = cast_to_device(
         dora_scale, weight.device, intermediate_dtype
     )
+    if dora_scale.ndim == 1:
+        dora_scale = dora_scale.reshape(
+            dora_scale.shape[0], *[1] * (weight.dim() - 1)
+        )
     lora_diff *= alpha
     weight_calc = weight + function(lora_diff).type(weight.dtype)
 
     wd_on_output_axis = dora_scale.shape[0] == weight_calc.shape[0]
     if wd_on_output_axis:
         weight_norm = (
-            weight.reshape(weight.shape[0], -1)
+            weight_calc.reshape(weight_calc.shape[0], -1)
             .norm(dim=1, keepdim=True)
-            .reshape(weight.shape[0], *[1] * (weight.dim() - 1))
+            .reshape(weight_calc.shape[0], *[1] * (weight_calc.dim() - 1))
         )
     else:
         weight_norm = (
