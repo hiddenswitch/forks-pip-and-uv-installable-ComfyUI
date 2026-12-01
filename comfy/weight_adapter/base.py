@@ -283,8 +283,10 @@ def weight_decompose(
 
     wd_on_output_axis = dora_scale.shape[0] == weight_calc.shape[0]
     if wd_on_output_axis:
+        if dora_scale.ndim == 1:
+            dora_scale = dora_scale.view(-1, *[1] * (weight.ndim - 1))
         weight_norm = (
-            weight.reshape(weight.shape[0], -1)
+            weight_calc.reshape(weight.shape[0], -1)
             .norm(dim=1, keepdim=True)
             .reshape(weight.shape[0], *[1] * (weight.dim() - 1))
         )

@@ -23,6 +23,7 @@ UNIT_TESTS = [
     "tests/execution/test_jobs_from_execution.py",
     "tests/unit/test_coverage_processes.py",
     "tests/unit/test_sa_solver.py",
+    "tests/unit/test_dora_weights.py",
     "tests/unit/test_fast_samplers.py",
     "tests/unit/test_process_pool.py",
     "tests/unit/test_workflow_interrupt.py",
