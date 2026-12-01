@@ -1007,6 +1007,7 @@ KNOWN_UNET_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/MOSS-Image", "diffusion_models/moss_image_base_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/MOSS-Image", "diffusion_models/moss_image_sft_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/Ming-Image", "diffusion_models/ming_image_0.1_design_int8_convrot.safetensors"),
+    HuggingFile("Comfy-Org/Ming-Image", "diffusion_models/ming_image_0.2_design_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/Qwen-Image-2.1", "diffusion_models/qwen_image_2.1_bf16.safetensors"),
     HuggingFile("Comfy-Org/Qwen-Image-2.1", "diffusion_models/qwen_image_2.1_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/Qwen-Image-2.1", "diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors"),
@@ -1364,6 +1365,7 @@ KNOWN_UNET_MODELS: Final[KnownDownloadables] = KnownDownloadables([
 KNOWN_CLIP_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("appmana/Qwen3.5-27B-int8", "text_encoders/qwen3.5_27b_int8_convrot.safetensors", revision="a266f9737edfef5faf6bcac207b5ae3a27406ec9", size=27929049739),
     HuggingFile("Comfy-Org/Ming-Image", "text_encoders/ming_image_0.1_ling_mini_2.0_int8_convrot.safetensors"),
+    HuggingFile("Comfy-Org/Ming-Image", "text_encoders/ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/WeVisOne-VL", "text_encoders/wevisone_vl_2b_bf16.safetensors"),
     HuggingFile("Comfy-Org/WeVisOne-VL", "text_encoders/wevisone_vl_2b_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/WeVisOne-VL", "text_encoders/wevisone_vl_4b_bf16.safetensors"),
@@ -1444,6 +1446,7 @@ KNOWN_CLIP_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/JoyAI-Image-Edit", "text_encoders/qwen3vl_8b_joyimage_edit_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/gemma-4", "text_encoders/gemma4_e2b_it_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/gemma-4", "text_encoders/gemma4_e4b_it_fp8_scaled.safetensors"),
+    HuggingFile("Comfy-Org/gemma-4", "text_encoders/gemma4_e4b_it_int8_convrot.safetensors"),
     # WanVideoWrapper (Kijai) -- text encoder
     HuggingFile("Kijai/WanVideo_comfy", "umt5-xxl-enc-bf16.safetensors", show_in_ui=False),
     # --- Models referenced by comfyui-workflow-templates (text_encoders) ---
