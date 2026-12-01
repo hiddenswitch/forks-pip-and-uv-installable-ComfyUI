@@ -58,13 +58,13 @@ def load_lora(lora, to_load, log_missing=True, lora_name=None) -> PatchDict:
             alpha = lora[alpha_name].item()
             loaded_keys.add(alpha_name)
 
-        dora_scale_name = "{}.dora_scale".format(x)
-        if dora_scale_name not in lora:
-            dora_scale_name = f"{x}.magnitude"
         dora_scale = None
-        if dora_scale_name in lora:
-            dora_scale = lora[dora_scale_name]
-            loaded_keys.add(dora_scale_name)
+        for dora_suffix in ("dora_scale", "magnitude", "lora_magnitude_vector"):
+            dora_scale_name = "{}.{}".format(x, dora_suffix)
+            if dora_scale_name in lora.keys():
+                dora_scale = lora[dora_scale_name]
+                loaded_keys.add(dora_scale_name)
+                break
 
         for adapter_cls in weight_adapter.adapters:
             adapter = adapter_cls.load(x, lora, alpha, dora_scale, loaded_keys)
