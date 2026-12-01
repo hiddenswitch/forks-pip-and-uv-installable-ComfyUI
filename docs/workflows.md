@@ -113,6 +113,20 @@ support depends on the image format, installed codec, and node; a PNG preview do
 not establish that the saved artifact retained HDR data. Vendor documentation may
 describe hosted APIs whose parameters or models are unavailable in local nodes.
 
+## Inpainting with LanPaint
+
+Connect your model to **LanPaint Guidance** (under **advanced/guidance**), then
+connect its `patched_model` output to **KSampler**. With **SamplerCustomAdvanced**,
+connect the patched model to your guider instead.
+
+Encode the source image with **VAE Encode** and attach the mask with **Set Latent
+Noise Mask**, or connect the mask directly to **LanPaint Guidance** to override
+the latent mask. White marks the area to repaint. Black preserves the source.
+
+The default `image_first` favors the surrounding image. Choose `prompt_first`
+for stronger prompt guidance. `num_steps` controls inner iterations (default 5)
+and is separate from the sampler’s denoising steps.
+
 ## Repeated generation and agents
 
 For a batch, reuse a single [embedded client](embedded.md#running-multiple-workflows)
