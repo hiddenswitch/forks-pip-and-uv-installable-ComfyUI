@@ -1,95 +1,95 @@
-Model,Hardware,Settings,Iterations per second,Workflow steps,Second step (s),Refiner steps,Refiner second step (s),Estimated sampling (s),Model loading (s),Decode (s),Measured two-step workflow (s),Estimated total (s),Weight storage,Recorded run
-PAN 2,RTX 3060,"1248x704, 241 frames at 24 fps, CFG 5, Euler / simple",0.0083,50,120.49915246700402,,,6024.958,9.170,208.040,499.538,6283.497,node-local,phase-audit/discrete/12g-rtx3060-pan2-local/pan2_t2v
-PAN 2,RTX 3090,"1248x704, 241 frames at 24 fps, CFG 5, Euler / simple",0.0181,50,55.183645278040785,,,2759.182,,,,,shared cache,phase-audit/discrete/24g-rtx3090-corrected/pan2_t2v
-PAN 2,1x GB10,"1248x704, 241 frames at 24 fps, CFG 5, Euler / simple",0.0089,50,111.88393506896682,,,5594.197,66.850,150.050,467.183,5837.612,node-local,phase-audit/spark2/1xgb10-single-bridge/pan2_t2v
-PAN 2,2x GB10,"1248x704, 241 frames at 24 fps, CFG 5, Euler / simple",0.0139,50,72.07040331000462,,,3603.520,56.590,171.050,386.041,3845.420,node-local,phase-audit/spark2/2xgb10-representative/rank0/pan2_t2v
-MAGI-2 Preview,RX 7600,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0009,100,1137.8398235829955,,,113783.982,377.100,48.730,2737.848,114246.151,node-local,8g-rx7600-magi-preview-final-projection/magi2_t2va
-MAGI-2 Preview,RTX 3060,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0016,100,643.0135519320611,,,64301.355,43.910,22.470,1361.819,64377.147,node-local,phase-audit/discrete/12g-rtx3060-magi-static-dense/magi2_t2va
-MAGI-2 Preview,RTX 3090,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0041,100,241.0431780370418,,,24104.318,44.430,7.250,567.966,24190.198,node-local,phase-audit/discrete/24g-rtx3090-magi-local-sdpa/magi2_t2va
-MAGI-2 Preview,1x GB10,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0019,100,531.1457723290005,,,53114.577,186.870,16.250,1403.174,53455.460,node-local,phase-audit/spark2/1xgb10-preview-audio-full-load/magi2_t2va
-MAGI-2 Preview,2x GB10,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0012,100,826.0739993168972,,,82607.400,,,,,cache unverified,phase-audit/spark2/2xgb10-magi-shards/rank0/magi2_t2va
-MAGI-2 Preview + Refiner,RTX 3060,"Image to video, 896x512, 125 frames at 12.5 fps (video CFG 5, audio CFG 7) to 1920x1088, 249 frames at 25 fps (CFG 2), 44.1 kHz stereo, UniPC Flow",0.0008,100,643.8440897359978,5,1733.3007277329452,73050.913,252.940,288.930,5369.550,73666.173,node-local,phase-audit/discrete/12g-rtx3060-magi-release-audio/magi2_refiner
-MAGI-2 Preview + Refiner,RTX 3090,"Image to video, 896x512, 125 frames at 12.5 fps (video CFG 5, audio CFG 7) to 1920x1088, 249 frames at 25 fps (CFG 2), 44.1 kHz stereo, UniPC Flow",0.0011,100,420.5117537219776,5,1365.05691531091,48876.460,235.920,105.440,3975.370,49280.693,node-local,phase-audit/discrete/24g-rtx3090-magi-refiner-32g/magi2_refiner
-MAGI-2 Preview + Refiner,1x GB10,"Image to video, 896x512, 125 frames at 12.5 fps (video CFG 5, audio CFG 7) to 1920x1088, 249 frames at 25 fps (CFG 2), 44.1 kHz stereo, UniPC Flow",0.0015,100,568.6573151730008,5,791.0737533659994,60821.100,,,,,cache unverified,phase-audit/spark2/1xgb10-refiner-audio-full-load/magi2_refiner
-MAGI-2 Preview + Refiner,2x GB10,"Image to video, 896x512, 125 frames at 12.5 fps (video CFG 5, audio CFG 7) to 1920x1088, 249 frames at 25 fps (CFG 2), 44.1 kHz stereo, UniPC Flow",0.0004,100,527.46876426,5,4518.399419277,75338.874,,,,,cache unverified,phase-audit/spark2/2xgb10-magi-refiner-sync/rank0/magi2_refiner
-Fibo 2.0 Dev,RX 7600,"1024x1024, CFG 5, Euler / Fibo2",0.1500,50,6.6683179840038065,,,333.416,73.130,19.680,134.252,454.331,node-local,8g-rx7600-fibo-lowvram/fibo2
-Fibo 2.0 Dev,RTX 3060,"1024x1024, CFG 5, Euler / Fibo2",0.3848,50,2.59855824499391,,,129.928,,,,,shared cache,phase-audit/discrete/12g-rtx3060-cached-load/fibo2
-Fibo 2.0 Dev,RTX 3090,"1024x1024, CFG 5, Euler / Fibo2",0.7410,50,1.3495630160323344,,,67.478,,,,,shared cache,phase-audit/discrete/24g-rtx3090-a/fibo2
-Fibo 2.0 Dev,1x GB10,"1024x1024, CFG 5, Euler / Fibo2",0.3754,50,2.663989100139588,,,133.199,24.360,0.680,32.502,160.374,node-local,phase-audit/spark2/1xgb10-single-bridge/fibo2
-MOSS-Image SFT,RX 7600,"1024x1024, CFG 3, Euler / sgm_uniform",0.2535,50,3.944461033999687,,,197.223,26.140,30.650,92.515,281.849,node-local,phase-audit/discrete/8g-rx7600-moss-staged-tiled/moss_image
-MOSS-Image SFT,RTX 3060,"1024x1024, CFG 3, Euler / sgm_uniform",0.6259,50,1.597667254973203,,,79.883,,,,,weights written during run,phase-audit/discrete/12g-rtx3060-b/moss_image
-MOSS-Image SFT,RTX 3090,"1024x1024, CFG 3, Euler / sgm_uniform",1.3060,50,0.7657147879945114,,,38.286,,,,,shared cache,phase-audit/discrete/24g-rtx3090-b/moss_image
-MOSS-Image SFT,1x GB10,"1024x1024, CFG 3, Euler / sgm_uniform",0.6251,50,1.5996622649836354,,,79.983,,,,,weights written during run,phase-audit/spark3/1xgb10-b/moss_image
-Flux.3 Klein 4B,RX 7600,"1024x1024, CFG 1, er_sde / simple",0.6079,16,1.6450703849986894,,,26.321,,,,,shared cache,phase-audit/discrete/8g-rx7600-remaining/flux3
-Flux.3 Klein 4B,RTX 3060,"1024x1024, CFG 1, er_sde / simple",1.4568,16,0.6864422670332715,,,10.983,,,,,weights written during run,phase-audit/discrete/12g-rtx3060-a/flux3
-Flux.3 Klein 4B,RTX 3090,"1024x1024, CFG 1, er_sde / simple",2.9381,16,0.340357145993039,,,5.446,,,,,shared cache,phase-audit/discrete/24g-rtx3090-a/flux3
-Flux.3 Klein 4B,1x GB10,"1024x1024, CFG 1, er_sde / simple",1.5043,16,0.664751814911142,,,10.636,,,,,weights written during run,phase-audit/spark2/1xgb10-a/flux3
-Ming-Image 0.1 Design,RX 7600,"1024x1024, CFG 1, Euler / simple",0.3811,12,2.624091742996825,,,31.489,208.390,14.830,269.250,295.490,node-local,8g-rx7600-ming-cpu-text/ming_image
-Ming-Image 0.1 Design,RTX 3060,"1024x1024, CFG 1, Euler / simple",0.9527,12,1.049640953016933,,,12.596,,,,,shared cache,phase-audit/discrete/12g-rtx3060-b/ming_image
-Ming-Image 0.1 Design,RTX 3090,"1024x1024, CFG 1, Euler / simple",2.1273,12,0.47007763001602143,,,5.641,,,,,shared cache,phase-audit/discrete/24g-rtx3090-b/ming_image
-Ming-Image 0.1 Design,1x GB10,"1024x1024, CFG 1, Euler / simple",0.9208,12,1.0859686380135827,,,13.032,,,,,weights written during run,phase-audit/spark3/1xgb10-b/ming_image
-Qwen-Image 2.1,RX 7600,"1024x1024, CFG 4, Euler / simple",0.1383,25,7.230253587011248,,,180.756,109.120,58.320,203.998,370.293,node-local,8g-rx7600-qwen21-flash-lowvram/qwen_image21
-Qwen-Image 2.1,RTX 3060,"1024x1024, CFG 4, Euler / simple",0.4444,25,2.250067252025474,,,56.252,,,,,shared cache,phase-audit/discrete/12g-rtx3060-corrected/qwen_image21
-Qwen-Image 2.1,RTX 3090,"1024x1024, CFG 4, Euler / simple",1.0137,25,0.9864603949827142,,,24.662,,,,,shared cache,phase-audit/discrete/24g-rtx3090-corrected/qwen_image21
-Qwen-Image 2.1,1x GB10,"1024x1024, CFG 4, Euler / simple",0.4592,25,2.1774955249999834,,,54.437,30.580,2.130,38.789,88.871,node-local,phase-audit/spark2/1xgb10-qwen21/qwen_image21
-YuE2 3B,RX 7600,"30 s, 48 kHz stereo, CFG 1, Euler / simple",5.8440,32,0.1711159270053031,,,5.476,,,,,shared cache,phase-audit/discrete/8g-rx7600-corrected/yue2
-YuE2 3B,RTX 3060,"30 s, 48 kHz stereo, CFG 1, Euler / simple",15.5329,32,0.06437966402154416,,,2.060,,,,,shared cache,phase-audit/discrete/12g-rtx3060-corrected/yue2
-YuE2 3B,RTX 3090,"30 s, 48 kHz stereo, CFG 1, Euler / simple",21.1258,32,0.04733542102621868,,,1.515,,,,,shared cache,phase-audit/discrete/24g-rtx3090-corrected/yue2
-YuE2 3B,1x GB10,"30 s, 48 kHz stereo, CFG 1, Euler / simple",22.7245,32,0.04400542518123984,,,1.408,25.100,1.160,26.835,28.155,node-local,phase-audit/spark2/1xgb10-single-bridge/yue2
-Marigold V2 Depth,RX 7600,"1024x1024, Euler, sigma 0.5 to 0.25 to 0",0.0363,1,27.528716155007714,,,27.529,367.820,,451.615,424.086,node-local,phase-audit/discrete/8g-rx7600-marigold-baked/marigold_v2_depth
-Marigold V2 Depth,RTX 3060,"1024x1024, Euler, sigma 0.5 to 0.25 to 0",0.3119,1,3.206407746998593,,,3.206,16.270,0.690,49.726,46.519,node-local,phase-audit/discrete/12g-rtx3060-image-1024/marigold_v2_depth
-Marigold V2 Depth,RTX 3090,"1024x1024, Euler, sigma 0.5 to 0.25 to 0",1.4433,1,0.6928470359998755,,,0.693,17.950,0.220,50.951,50.259,node-local,phase-audit/discrete/24g-rtx3090-image-1024/marigold_v2_depth
-Marigold V2 Depth,1x GB10,"1024x1024, Euler, sigma 0.5 to 0.25 to 0",0.6347,1,1.5754706140141934,,,1.575,44.790,0.790,49.892,48.317,node-local,phase-audit/spark2/1xgb10-image-1024/marigold_v2_depth
-MiniMax Music 3,RX 7600,"30 s cap, 44.1 kHz stereo, AR CFG 1.5, sampler CFG 1, res_multistep / simple",0.8107,30,1.2334850309998728,,,37.005,260.950,4.680,283.439,317.977,node-local,phase-audit/discrete/8g-rx7600-minimax-staged-copies/minimax_music3
-MiniMax Music 3,RTX 3060,"30 s cap, 44.1 kHz stereo, AR CFG 1.5, sampler CFG 1, res_multistep / simple",4.0794,30,0.24513608700362965,,,7.354,,,,,shared cache,phase-audit/discrete/12g-rtx3060-corrected/minimax_music3
-MiniMax Music 3,RTX 3090,"30 s cap, 44.1 kHz stereo, AR CFG 1.5, sampler CFG 1, res_multistep / simple",2.8680,30,0.3486751890159212,,,10.460,,,,,shared cache,phase-audit/discrete/24g-rtx3090-corrected/minimax_music3
-MiniMax Music 3,1x GB10,"30 s cap, 44.1 kHz stereo, AR CFG 1.5, sampler CFG 1, res_multistep / simple",2.6691,30,0.37465572310611606,,,11.240,70.270,3.960,75.670,86.160,node-local,phase-audit/spark2/1xgb10-single-bridge/minimax_music3
-MiniMax H3 Video+Audio,RX 7600,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0010,20,989.076837984001,,,19781.537,28.760,119.440,2174.906,19978.289,node-local,8g-rx7600-h3-video-fp16-sync/minimax_h3_fl2va
-MiniMax H3 Video+Audio,RTX 3060,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0154,20,65.0633974299999,,,1301.268,4.700,96.270,327.206,1498.347,node-local,phase-audit/discrete/12g-rtx3060-h3-local/minimax_h3_fl2va
-MiniMax H3 Video+Audio,RTX 3090,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0468,20,21.362262542010285,,,427.245,3.660,29.740,121.695,506.216,node-local,phase-audit/discrete/24g-rtx3090-h3-local/minimax_h3_fl2va
-MiniMax H3 Video+Audio,1x GB10,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0167,20,59.8062036850024,,,1196.124,100.930,40.230,266.439,1342.951,node-local,phase-audit/spark2/1xgb10-single-bridge/minimax_h3_fl2va
-MiniMax H3 Video+Audio,2x GB10,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0306,20,32.71143807200133,,,654.229,66.070,41.220,186.875,775.681,node-local,phase-audit/spark2/2xgb10-h3-audio-schedule/rank0/minimax_h3_fl2va
-Mage-Flow,RX 7600,"1024x1024, CFG 5, Euler / simple",0.5444,30,1.8368261890000213,,,55.105,,,,,shared cache,phase-audit/discrete/8g-rx7600/mage_flow
-Mage-Flow,RTX 3060,"1024x1024, CFG 5, Euler / simple",1.3895,30,0.7197070789989084,,,21.591,,,,,shared cache,phase-audit/discrete/12g-rtx3060-corrected/mage_flow
-Mage-Flow,RTX 3090,"1024x1024, CFG 5, Euler / simple",3.7536,30,0.2664130500052124,,,7.992,,,,,shared cache,phase-audit/discrete/24g-rtx3090-corrected/mage_flow
-Mage-Flow,1x GB10,"1024x1024, CFG 5, Euler / simple",1.6922,30,0.5909370628651232,,,17.728,23.180,0.520,26.395,42.942,node-local,phase-audit/spark2/1xgb10-single-bridge/mage_flow
-JoyAI Image Edit,RX 7600,"1024x1024, CFG 4, Euler / simple",0.0273,40,36.67418207900482,,,1466.967,486.340,14.620,599.367,1992.986,node-local,8g-rx7600-joy-flash-lowvram/joyimage
-JoyAI Image Edit,RTX 3060,"1024x1024, CFG 4, Euler / simple",0.1077,40,9.286978791991714,,,371.479,11.990,0.460,51.467,404.372,node-local,phase-audit/discrete/12g-rtx3060-image-1024/joyimage
-JoyAI Image Edit,RTX 3090,"1024x1024, CFG 4, Euler / simple",0.3015,40,3.316566708032042,,,132.663,8.410,0.210,53.117,179.147,node-local,phase-audit/discrete/24g-rtx3090-image-1024/joyimage
-JoyAI Image Edit,1x GB10,"1024x1024, CFG 4, Euler / simple",0.1084,40,9.224696409190074,,,368.988,44.730,1.340,65.724,416.263,node-local,phase-audit/spark2/1xgb10-image-1024/joyimage
-Boogu Image Edit,RX 7600,"1024x1024, CFG 1, res_multistep / normal",0.2257,25,4.43016400601482,,,110.754,110.010,20.100,157.816,259.710,node-local,8g-rx7600-boogu-flash-lowvram/boogu
-Boogu Image Edit,RTX 3060,"1024x1024, CFG 1, res_multistep / normal",0.5908,25,1.6924956029979512,,,42.312,6.300,1.150,26.559,65.486,node-local,phase-audit/discrete/12g-rtx3060-boogu-cache-local/boogu
-Boogu Image Edit,RTX 3090,"1024x1024, CFG 1, res_multistep / normal",1.3499,25,0.7407888550078496,,,18.520,,,,,shared cache,phase-audit/discrete/24g-rtx3090-e/boogu
-Boogu Image Edit,1x GB10,"1024x1024, CFG 1, res_multistep / normal",0.6431,25,1.5549722760915756,,,38.874,,,,,weights written during run,phase-audit/spark2/1xgb10-a/boogu
-Krea 2 Turbo,RX 7600,"1024x1024, CFG 1, res_multistep / normal",0.1724,8,5.799778163025621,,,46.398,70.510,14.320,116.549,151.347,node-local,8g-rx7600-krea-flash-lowvram/krea2
-Krea 2 Turbo,RTX 3060,"1024x1024, CFG 1, res_multistep / normal",0.4178,8,2.3932284990441985,,,19.146,,,,,shared cache,phase-audit/discrete/12g-rtx3060-a/krea2
-Krea 2 Turbo,RTX 3090,"1024x1024, CFG 1, res_multistep / normal",1.0603,8,0.9431465079542249,,,7.545,,,,,shared cache,phase-audit/discrete/24g-rtx3090-d/krea2
-Krea 2 Turbo,1x GB10,"1024x1024, CFG 1, res_multistep / normal",0.4188,8,2.3879548830445856,,,19.104,,,,,weights written during run,phase-audit/spark2/1xgb10-a/krea2
-Krea 2 Turbo,2x GB10,"1024x1024, CFG 1, res_multistep / normal",0.5363,8,1.8646724380087107,,,14.917,,,,,cache unverified,phase-audit/spark2/2xgb10-shutdown-retry/rank0/krea2
-Wan 2.1 SCAIL-2,RX 7600,"832x480, 81 frames at 8 fps, CFG 6, Euler / normal",0.0010,40,977.8765022540174,,,39115.060,40.940,1303.340,3374.640,40533.948,node-local,8g-rx7600-wan-flash-lowvram/wan21_scail2
-Wan 2.1 SCAIL-2,RTX 3060,"832x480, 81 frames at 8 fps, CFG 6, Euler / normal",0.0129,40,77.46065027697477,,,3098.426,,,,,shared cache,phase-audit/discrete/12g-rtx3060-corrected/wan21_scail2
-Wan 2.1 SCAIL-2,RTX 3090,"832x480, 81 frames at 8 fps, CFG 6, Euler / normal",0.0371,40,26.945972879009787,,,1077.839,,,,,shared cache,phase-audit/discrete/24g-rtx3090-corrected/wan21_scail2
-Wan 2.1 SCAIL-2,1x GB10,"832x480, 81 frames at 8 fps, CFG 6, Euler / normal",0.0185,40,54.04652585089207,,,2161.861,,,,,weights written during run,phase-audit/spark2/1xgb10-single-bridge/wan21_scail2
-Ideogram 4,RX 7600,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.0670,12,14.925987707014428,,,179.112,151.800,20.680,266.902,416.161,node-local,8g-rx7600-ideogram-decode-retry/ideogram4
-Ideogram 4,RTX 3060,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.2330,12,4.29108721902594,,,51.493,,,,,shared cache,phase-audit/discrete/12g-rtx3060-corrected/ideogram4
-Ideogram 4,RTX 3090,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.5441,12,1.837804419978056,,,22.054,,,,,shared cache,phase-audit/discrete/24g-rtx3090-corrected/ideogram4
-Ideogram 4,1x GB10,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.2941,12,3.3999599260278046,,,40.800,43.410,0.980,53.045,87.045,node-local,phase-audit/spark2/1xgb10-single-bridge/ideogram4
-Ideogram 4,2x GB10,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.3425,12,2.919604573165998,,,35.035,36.760,0.770,48.088,77.284,node-local,phase-audit/spark2/2xgb10-representative/rank0/ideogram4
-Qwen-Image Layered,RX 7600,"640x640, 2 layers, CFG 2.5, Euler / simple",0.0550,20,18.17377629299881,,,363.476,83.360,16.020,160.711,487.839,node-local,8g-rx7600-layered-flash-lowvram/qwen_image_layered
-Qwen-Image Layered,RTX 3060,"640x640, 2 layers, CFG 2.5, Euler / simple",0.1225,20,8.160244203987531,,,163.205,,,,,shared cache,phase-audit/discrete/12g-rtx3060-coverage/qwen_image_layered
-Qwen-Image Layered,RTX 3090,"640x640, 2 layers, CFG 2.5, Euler / simple",0.4352,20,2.297584949992597,,,45.952,,,,,shared cache,phase-audit/discrete/24g-rtx3090-coverage/qwen_image_layered
-Qwen-Image Layered,1x GB10,"640x640, 2 layers, CFG 2.5, Euler / simple",0.1951,20,5.126737246988341,,,102.535,,,,,weights written during run,phase-audit/spark2/1xgb10-a/qwen_image_layered
-Qwen-Image Layered,2x GB10,"640x640, 2 layers, CFG 2.5, Euler / simple",0.1876,20,5.331141117960215,,,106.623,,,,,cache unverified,phase-audit/spark2/2xgb10-shutdown-retry/rank0/qwen_image_layered
-Z-Image Turbo 6B,RX 7600,"1024x1024, CFG 1, Euler / simple",0.3800,8,2.6313161800208036,,,21.051,28.580,31.470,78.245,94.033,node-local,zimage-flash-review/z_image_turbo
-Z-Image Turbo 6B,RTX 3060,"1024x1024, CFG 1, Euler / simple",0.9267,8,1.0790612899581902,,,8.632,,,,,weights written during run,phase-audit/discrete/12g-rtx3060-a/z_image_turbo
-Z-Image Turbo 6B,RTX 3090,"1024x1024, CFG 1, Euler / simple",2.1045,8,0.47517999197589234,,,3.801,,,,,shared cache,phase-audit/discrete/24g-rtx3090-e/z_image_turbo
-Z-Image Turbo 6B,1x GB10,"1024x1024, CFG 1, Euler / simple",0.9776,8,1.022933579981327,,,8.183,,,,,weights written during run,phase-audit/spark2/1xgb10-a/z_image_turbo
-Flux.2 Dev 32B,RX 7600,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.0224,20,44.65076304299873,,,893.015,39.280,20.750,163.614,967.328,node-local,phase-audit/discrete/8g-rx7600-flux2-cpu-vae/flux2_dev
-Flux.2 Dev 32B,RTX 3060,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.1481,20,6.751590467989445,,,135.032,13.770,1.260,124.861,246.389,node-local,phase-audit/discrete/12g-rtx3060-flux2-local/flux2_dev
-Flux.2 Dev 32B,RTX 3090,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.3068,20,3.2592243760009296,,,65.184,10.950,0.820,58.566,117.232,node-local,phase-audit/discrete/24g-rtx3090-flux2-local/flux2_dev
-Flux.2 Dev 32B,1x GB10,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.1848,20,5.411008566967212,,,108.220,,,,,weights written during run,phase-audit/spark3/1xgb10-b/flux2_dev
-Flux.2 Dev 32B,2x GB10,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.2695,20,3.7107089180499315,,,74.214,,,,,weights written during run,phase-audit/spark2/2xgb10/rank0/flux2_dev
-SeedVR2 3B,RX 7600,"512x512 to 2048x2048, CFG 1, Euler / simple",0.2105,1,4.751365342002828,,,4.751,,,,,cache unverified,phase-audit/discrete/8g-rx7600-upscale-cpu-vae/seedvr2_3b
-SeedVR2 3B,RTX 3060,"512x512 to 2048x2048, CFG 1, Euler / simple",0.4911,1,2.0363563320133835,,,2.036,,,,,shared cache,phase-audit/discrete/12g-rtx3060-seedvr-upscale/seedvr2_3b
-SeedVR2 3B,RTX 3090,"512x512 to 2048x2048, CFG 1, Euler / simple",0.9772,1,1.0233658439829014,,,1.023,,,,,shared cache,phase-audit/discrete/24g-rtx3090-seedvr-upscale/seedvr2_3b
-SeedVR2 3B,1x GB10,"512x512 to 2048x2048, CFG 1, Euler / simple",0.3916,1,2.5534563940018415,,,2.553,9.140,2.470,19.797,17.244,node-local,phase-audit/spark2/1xgb10-seedvr-upscale/seedvr2_3b
+Model,Hardware,Settings,Iterations per second,Workflow steps,Second step (s),Refiner steps,Refiner second step (s),Estimated sampling (s),Model loading (s),Decode (s),Measured two-step workflow (s),Estimated total (s),Weight storage,Trace storage,Recorded run
+PAN 2,RTX 3060,"1248x704, 241 frames at 24 fps, CFG 5, Euler / simple",0.0083,50,120.49915246700402,,,6024.958,,,,,node-local,shared,phase-audit/discrete/12g-rtx3060-pan2-local/pan2_t2v
+PAN 2,RTX 3090,"1248x704, 241 frames at 24 fps, CFG 5, Euler / simple",0.0181,50,55.183645278040785,,,2759.182,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-corrected/pan2_t2v
+PAN 2,1x GB10,"1248x704, 241 frames at 24 fps, CFG 5, Euler / simple",0.0089,50,111.88393506896682,,,5594.197,66.850,150.050,467.183,5837.612,node-local,node-local,phase-audit/spark2/1xgb10-single-bridge/pan2_t2v
+PAN 2,2x GB10,"1248x704, 241 frames at 24 fps, CFG 5, Euler / simple",0.0139,50,72.07040331000462,,,3603.520,56.590,171.050,386.041,3845.420,node-local,node-local,phase-audit/spark2/2xgb10-representative/rank0/pan2_t2v
+MAGI-2 Preview,RX 7600,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0009,100,1137.8398235829955,,,113783.982,,,,,node-local,unverified,8g-rx7600-magi-preview-final-projection/magi2_t2va
+MAGI-2 Preview,RTX 3060,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0016,100,643.0135519320611,,,64301.355,,,,,node-local,shared,phase-audit/discrete/12g-rtx3060-magi-static-dense/magi2_t2va
+MAGI-2 Preview,RTX 3090,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0041,100,241.0431780370418,,,24104.318,,,,,node-local,shared,phase-audit/discrete/24g-rtx3090-magi-local-sdpa/magi2_t2va
+MAGI-2 Preview,1x GB10,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0019,100,531.1457723290005,,,53114.577,186.870,16.250,1403.174,53455.460,node-local,node-local,phase-audit/spark2/1xgb10-preview-audio-full-load/magi2_t2va
+MAGI-2 Preview,2x GB10,"Text to video, 896x512, 125 frames at 12.5 fps, 44.1 kHz stereo, video CFG 5, audio CFG 7, UniPC Flow",0.0012,100,826.0739993168972,,,82607.400,,,,,cache unverified,node-local,phase-audit/spark2/2xgb10-magi-shards/rank0/magi2_t2va
+MAGI-2 Preview + Refiner,RTX 3060,"Image to video, 896x512, 125 frames at 12.5 fps (video CFG 5, audio CFG 7) to 1920x1088, 249 frames at 25 fps (CFG 2), 44.1 kHz stereo, UniPC Flow",0.0008,100,643.8440897359978,5,1733.3007277329452,73050.913,,,,,node-local,shared,phase-audit/discrete/12g-rtx3060-magi-release-audio/magi2_refiner
+MAGI-2 Preview + Refiner,RTX 3090,"Image to video, 896x512, 125 frames at 12.5 fps (video CFG 5, audio CFG 7) to 1920x1088, 249 frames at 25 fps (CFG 2), 44.1 kHz stereo, UniPC Flow",0.0011,100,420.5117537219776,5,1365.05691531091,48876.460,,,,,node-local,shared,phase-audit/discrete/24g-rtx3090-magi-refiner-32g/magi2_refiner
+MAGI-2 Preview + Refiner,1x GB10,"Image to video, 896x512, 125 frames at 12.5 fps (video CFG 5, audio CFG 7) to 1920x1088, 249 frames at 25 fps (CFG 2), 44.1 kHz stereo, UniPC Flow",0.0015,100,568.6573151730008,5,791.0737533659994,60821.100,,,,,cache unverified,node-local,phase-audit/spark2/1xgb10-refiner-audio-full-load/magi2_refiner
+MAGI-2 Preview + Refiner,2x GB10,"Image to video, 896x512, 125 frames at 12.5 fps (video CFG 5, audio CFG 7) to 1920x1088, 249 frames at 25 fps (CFG 2), 44.1 kHz stereo, UniPC Flow",0.0004,100,527.46876426,5,4518.399419277,75338.874,,,,,cache unverified,node-local,phase-audit/spark2/2xgb10-magi-refiner-sync/rank0/magi2_refiner
+Fibo 2.0 Dev,RX 7600,"1024x1024, CFG 5, Euler / Fibo2",0.1500,50,6.6683179840038065,,,333.416,,,,,node-local,shared,8g-rx7600-fibo-lowvram/fibo2
+Fibo 2.0 Dev,RTX 3060,"1024x1024, CFG 5, Euler / Fibo2",0.3848,50,2.59855824499391,,,129.928,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-cached-load/fibo2
+Fibo 2.0 Dev,RTX 3090,"1024x1024, CFG 5, Euler / Fibo2",0.7410,50,1.3495630160323344,,,67.478,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-a/fibo2
+Fibo 2.0 Dev,1x GB10,"1024x1024, CFG 5, Euler / Fibo2",0.3754,50,2.663989100139588,,,133.199,24.360,0.680,32.502,160.374,node-local,node-local,phase-audit/spark2/1xgb10-single-bridge/fibo2
+MOSS-Image SFT,RX 7600,"1024x1024, CFG 3, Euler / sgm_uniform",0.2535,50,3.944461033999687,,,197.223,,,,,node-local,shared,phase-audit/discrete/8g-rx7600-moss-staged-tiled/moss_image
+MOSS-Image SFT,RTX 3060,"1024x1024, CFG 3, Euler / sgm_uniform",0.6259,50,1.597667254973203,,,79.883,,,,,weights written during run,shared,phase-audit/discrete/12g-rtx3060-b/moss_image
+MOSS-Image SFT,RTX 3090,"1024x1024, CFG 3, Euler / sgm_uniform",1.3060,50,0.7657147879945114,,,38.286,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-b/moss_image
+MOSS-Image SFT,1x GB10,"1024x1024, CFG 3, Euler / sgm_uniform",0.6251,50,1.5996622649836354,,,79.983,,,,,weights written during run,node-local,phase-audit/spark3/1xgb10-b/moss_image
+Flux.3 Klein 4B,RX 7600,"1024x1024, CFG 1, er_sde / simple",0.6079,16,1.6450703849986894,,,26.321,,,,,shared cache,shared,phase-audit/discrete/8g-rx7600-remaining/flux3
+Flux.3 Klein 4B,RTX 3060,"1024x1024, CFG 1, er_sde / simple",1.4568,16,0.6864422670332715,,,10.983,,,,,weights written during run,shared,phase-audit/discrete/12g-rtx3060-a/flux3
+Flux.3 Klein 4B,RTX 3090,"1024x1024, CFG 1, er_sde / simple",2.9381,16,0.340357145993039,,,5.446,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-a/flux3
+Flux.3 Klein 4B,1x GB10,"1024x1024, CFG 1, er_sde / simple",1.5043,16,0.664751814911142,,,10.636,,,,,weights written during run,node-local,phase-audit/spark2/1xgb10-a/flux3
+Ming-Image 0.1 Design,RX 7600,"1024x1024, CFG 1, Euler / simple",0.3811,12,2.624091742996825,,,31.489,,,,,node-local,shared,8g-rx7600-ming-cpu-text/ming_image
+Ming-Image 0.1 Design,RTX 3060,"1024x1024, CFG 1, Euler / simple",0.9527,12,1.049640953016933,,,12.596,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-b/ming_image
+Ming-Image 0.1 Design,RTX 3090,"1024x1024, CFG 1, Euler / simple",2.1273,12,0.47007763001602143,,,5.641,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-b/ming_image
+Ming-Image 0.1 Design,1x GB10,"1024x1024, CFG 1, Euler / simple",0.9208,12,1.0859686380135827,,,13.032,,,,,weights written during run,node-local,phase-audit/spark3/1xgb10-b/ming_image
+Qwen-Image 2.1,RX 7600,"1024x1024, CFG 4, Euler / simple",0.1383,25,7.230253587011248,,,180.756,,,,,node-local,shared,8g-rx7600-qwen21-flash-lowvram/qwen_image21
+Qwen-Image 2.1,RTX 3060,"1024x1024, CFG 4, Euler / simple",0.4444,25,2.250067252025474,,,56.252,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-corrected/qwen_image21
+Qwen-Image 2.1,RTX 3090,"1024x1024, CFG 4, Euler / simple",1.0137,25,0.9864603949827142,,,24.662,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-corrected/qwen_image21
+Qwen-Image 2.1,1x GB10,"1024x1024, CFG 4, Euler / simple",0.4592,25,2.1774955249999834,,,54.437,30.580,2.130,38.789,88.871,node-local,node-local,phase-audit/spark2/1xgb10-qwen21/qwen_image21
+YuE2 3B,RX 7600,"30 s, 48 kHz stereo, CFG 1, Euler / simple",5.8440,32,0.1711159270053031,,,5.476,,,,,shared cache,shared,phase-audit/discrete/8g-rx7600-corrected/yue2
+YuE2 3B,RTX 3060,"30 s, 48 kHz stereo, CFG 1, Euler / simple",15.5329,32,0.06437966402154416,,,2.060,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-corrected/yue2
+YuE2 3B,RTX 3090,"30 s, 48 kHz stereo, CFG 1, Euler / simple",21.1258,32,0.04733542102621868,,,1.515,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-corrected/yue2
+YuE2 3B,1x GB10,"30 s, 48 kHz stereo, CFG 1, Euler / simple",22.7245,32,0.04400542518123984,,,1.408,25.100,1.160,26.835,28.155,node-local,node-local,phase-audit/spark2/1xgb10-single-bridge/yue2
+Marigold V2 Depth,RX 7600,"1024x1024, Euler, sigma 0.5 to 0.25 to 0",0.0363,1,27.528716155007714,,,27.529,,,,,node-local,shared,phase-audit/discrete/8g-rx7600-marigold-baked/marigold_v2_depth
+Marigold V2 Depth,RTX 3060,"1024x1024, Euler, sigma 0.5 to 0.25 to 0",0.3119,1,3.206407746998593,,,3.206,,,,,node-local,shared,phase-audit/discrete/12g-rtx3060-image-1024/marigold_v2_depth
+Marigold V2 Depth,RTX 3090,"1024x1024, Euler, sigma 0.5 to 0.25 to 0",1.4433,1,0.6928470359998755,,,0.693,,,,,node-local,shared,phase-audit/discrete/24g-rtx3090-image-1024/marigold_v2_depth
+Marigold V2 Depth,1x GB10,"1024x1024, Euler, sigma 0.5 to 0.25 to 0",0.6347,1,1.5754706140141934,,,1.575,44.790,0.790,49.892,48.317,node-local,node-local,phase-audit/spark2/1xgb10-image-1024/marigold_v2_depth
+MiniMax Music 3,RX 7600,"30 s cap, 44.1 kHz stereo, AR CFG 1.5, sampler CFG 1, res_multistep / simple",0.8107,30,1.2334850309998728,,,37.005,,,,,node-local,shared,phase-audit/discrete/8g-rx7600-minimax-staged-copies/minimax_music3
+MiniMax Music 3,RTX 3060,"30 s cap, 44.1 kHz stereo, AR CFG 1.5, sampler CFG 1, res_multistep / simple",4.0794,30,0.24513608700362965,,,7.354,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-corrected/minimax_music3
+MiniMax Music 3,RTX 3090,"30 s cap, 44.1 kHz stereo, AR CFG 1.5, sampler CFG 1, res_multistep / simple",2.8680,30,0.3486751890159212,,,10.460,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-corrected/minimax_music3
+MiniMax Music 3,1x GB10,"30 s cap, 44.1 kHz stereo, AR CFG 1.5, sampler CFG 1, res_multistep / simple",2.6691,30,0.37465572310611606,,,11.240,70.270,3.960,75.670,86.160,node-local,node-local,phase-audit/spark2/1xgb10-single-bridge/minimax_music3
+MiniMax H3 Video+Audio,RX 7600,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0010,20,989.076837984001,,,19781.537,,,,,node-local,unverified,8g-rx7600-h3-video-fp16-sync/minimax_h3_fl2va
+MiniMax H3 Video+Audio,RTX 3060,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0154,20,65.0633974299999,,,1301.268,,,,,node-local,shared,phase-audit/discrete/12g-rtx3060-h3-local/minimax_h3_fl2va
+MiniMax H3 Video+Audio,RTX 3090,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0468,20,21.362262542010285,,,427.245,,,,,node-local,shared,phase-audit/discrete/24g-rtx3090-h3-local/minimax_h3_fl2va
+MiniMax H3 Video+Audio,1x GB10,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0167,20,59.8062036850024,,,1196.124,100.930,40.230,266.439,1342.951,node-local,node-local,phase-audit/spark2/1xgb10-single-bridge/minimax_h3_fl2va
+MiniMax H3 Video+Audio,2x GB10,"1280x704, 124 frames at 24 fps, 32 kHz stereo, CFG 1, res_multistep / simple",0.0306,20,32.71143807200133,,,654.229,66.070,41.220,186.875,775.681,node-local,node-local,phase-audit/spark2/2xgb10-h3-audio-schedule/rank0/minimax_h3_fl2va
+Mage-Flow,RX 7600,"1024x1024, CFG 5, Euler / simple",0.5444,30,1.8368261890000213,,,55.105,,,,,shared cache,shared,phase-audit/discrete/8g-rx7600/mage_flow
+Mage-Flow,RTX 3060,"1024x1024, CFG 5, Euler / simple",1.3895,30,0.7197070789989084,,,21.591,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-corrected/mage_flow
+Mage-Flow,RTX 3090,"1024x1024, CFG 5, Euler / simple",3.7536,30,0.2664130500052124,,,7.992,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-corrected/mage_flow
+Mage-Flow,1x GB10,"1024x1024, CFG 5, Euler / simple",1.6922,30,0.5909370628651232,,,17.728,23.180,0.520,26.395,42.942,node-local,node-local,phase-audit/spark2/1xgb10-single-bridge/mage_flow
+JoyAI Image Edit,RX 7600,"1024x1024, CFG 4, Euler / simple",0.0273,40,36.67418207900482,,,1466.967,,,,,node-local,shared,8g-rx7600-joy-flash-lowvram/joyimage
+JoyAI Image Edit,RTX 3060,"1024x1024, CFG 4, Euler / simple",0.1077,40,9.286978791991714,,,371.479,,,,,node-local,shared,phase-audit/discrete/12g-rtx3060-image-1024/joyimage
+JoyAI Image Edit,RTX 3090,"1024x1024, CFG 4, Euler / simple",0.3015,40,3.316566708032042,,,132.663,,,,,node-local,shared,phase-audit/discrete/24g-rtx3090-image-1024/joyimage
+JoyAI Image Edit,1x GB10,"1024x1024, CFG 4, Euler / simple",0.1084,40,9.224696409190074,,,368.988,44.730,1.340,65.724,416.263,node-local,node-local,phase-audit/spark2/1xgb10-image-1024/joyimage
+Boogu Image Edit,RX 7600,"1024x1024, CFG 1, res_multistep / normal",0.2257,25,4.43016400601482,,,110.754,,,,,node-local,shared,8g-rx7600-boogu-flash-lowvram/boogu
+Boogu Image Edit,RTX 3060,"1024x1024, CFG 1, res_multistep / normal",0.5908,25,1.6924956029979512,,,42.312,,,,,node-local,shared,phase-audit/discrete/12g-rtx3060-boogu-cache-local/boogu
+Boogu Image Edit,RTX 3090,"1024x1024, CFG 1, res_multistep / normal",1.3499,25,0.7407888550078496,,,18.520,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-e/boogu
+Boogu Image Edit,1x GB10,"1024x1024, CFG 1, res_multistep / normal",0.6431,25,1.5549722760915756,,,38.874,,,,,weights written during run,node-local,phase-audit/spark2/1xgb10-a/boogu
+Krea 2 Turbo,RX 7600,"1024x1024, CFG 1, res_multistep / normal",0.1724,8,5.799778163025621,,,46.398,,,,,node-local,shared,8g-rx7600-krea-flash-lowvram/krea2
+Krea 2 Turbo,RTX 3060,"1024x1024, CFG 1, res_multistep / normal",0.4178,8,2.3932284990441985,,,19.146,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-a/krea2
+Krea 2 Turbo,RTX 3090,"1024x1024, CFG 1, res_multistep / normal",1.0603,8,0.9431465079542249,,,7.545,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-d/krea2
+Krea 2 Turbo,1x GB10,"1024x1024, CFG 1, res_multistep / normal",0.4188,8,2.3879548830445856,,,19.104,,,,,weights written during run,node-local,phase-audit/spark2/1xgb10-a/krea2
+Krea 2 Turbo,2x GB10,"1024x1024, CFG 1, res_multistep / normal",0.5363,8,1.8646724380087107,,,14.917,,,,,cache unverified,node-local,phase-audit/spark2/2xgb10-shutdown-retry/rank0/krea2
+Wan 2.1 SCAIL-2,RX 7600,"832x480, 81 frames at 8 fps, CFG 6, Euler / normal",0.0010,40,977.8765022540174,,,39115.060,,,,,node-local,unverified,8g-rx7600-wan-flash-lowvram/wan21_scail2
+Wan 2.1 SCAIL-2,RTX 3060,"832x480, 81 frames at 8 fps, CFG 6, Euler / normal",0.0129,40,77.46065027697477,,,3098.426,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-corrected/wan21_scail2
+Wan 2.1 SCAIL-2,RTX 3090,"832x480, 81 frames at 8 fps, CFG 6, Euler / normal",0.0371,40,26.945972879009787,,,1077.839,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-corrected/wan21_scail2
+Wan 2.1 SCAIL-2,1x GB10,"832x480, 81 frames at 8 fps, CFG 6, Euler / normal",0.0185,40,54.04652585089207,,,2161.861,,,,,weights written during run,node-local,phase-audit/spark2/1xgb10-single-bridge/wan21_scail2
+Ideogram 4,RX 7600,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.0670,12,14.925987707014428,,,179.112,,,,,node-local,shared,8g-rx7600-ideogram-decode-retry/ideogram4
+Ideogram 4,RTX 3060,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.2330,12,4.29108721902594,,,51.493,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-corrected/ideogram4
+Ideogram 4,RTX 3090,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.5441,12,1.837804419978056,,,22.054,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-corrected/ideogram4
+Ideogram 4,1x GB10,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.2941,12,3.3999599260278046,,,40.800,43.410,0.980,53.045,87.045,node-local,node-local,phase-audit/spark2/1xgb10-single-bridge/ideogram4
+Ideogram 4,2x GB10,"1024x1024, CFG 7 with late CFG 3, res_multistep / Ideogram4 Turbo",0.3425,12,2.919604573165998,,,35.035,36.760,0.770,48.088,77.284,node-local,node-local,phase-audit/spark2/2xgb10-representative/rank0/ideogram4
+Qwen-Image Layered,RX 7600,"640x640, 2 layers, CFG 2.5, Euler / simple",0.0550,20,18.17377629299881,,,363.476,,,,,node-local,shared,8g-rx7600-layered-flash-lowvram/qwen_image_layered
+Qwen-Image Layered,RTX 3060,"640x640, 2 layers, CFG 2.5, Euler / simple",0.1225,20,8.160244203987531,,,163.205,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-coverage/qwen_image_layered
+Qwen-Image Layered,RTX 3090,"640x640, 2 layers, CFG 2.5, Euler / simple",0.4352,20,2.297584949992597,,,45.952,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-coverage/qwen_image_layered
+Qwen-Image Layered,1x GB10,"640x640, 2 layers, CFG 2.5, Euler / simple",0.1951,20,5.126737246988341,,,102.535,,,,,weights written during run,node-local,phase-audit/spark2/1xgb10-a/qwen_image_layered
+Qwen-Image Layered,2x GB10,"640x640, 2 layers, CFG 2.5, Euler / simple",0.1876,20,5.331141117960215,,,106.623,,,,,cache unverified,node-local,phase-audit/spark2/2xgb10-shutdown-retry/rank0/qwen_image_layered
+Z-Image Turbo 6B,RX 7600,"1024x1024, CFG 1, Euler / simple",0.3800,8,2.6313161800208036,,,21.051,,,,,node-local,shared,zimage-flash-review/z_image_turbo
+Z-Image Turbo 6B,RTX 3060,"1024x1024, CFG 1, Euler / simple",0.9267,8,1.0790612899581902,,,8.632,,,,,weights written during run,shared,phase-audit/discrete/12g-rtx3060-a/z_image_turbo
+Z-Image Turbo 6B,RTX 3090,"1024x1024, CFG 1, Euler / simple",2.1045,8,0.47517999197589234,,,3.801,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-e/z_image_turbo
+Z-Image Turbo 6B,1x GB10,"1024x1024, CFG 1, Euler / simple",0.9776,8,1.022933579981327,,,8.183,,,,,weights written during run,node-local,phase-audit/spark2/1xgb10-a/z_image_turbo
+Flux.2 Dev 32B,RX 7600,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.0224,20,44.65076304299873,,,893.015,,,,,node-local,shared,phase-audit/discrete/8g-rx7600-flux2-cpu-vae/flux2_dev
+Flux.2 Dev 32B,RTX 3060,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.1481,20,6.751590467989445,,,135.032,,,,,node-local,shared,phase-audit/discrete/12g-rtx3060-flux2-local/flux2_dev
+Flux.2 Dev 32B,RTX 3090,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.3068,20,3.2592243760009296,,,65.184,,,,,node-local,shared,phase-audit/discrete/24g-rtx3090-flux2-local/flux2_dev
+Flux.2 Dev 32B,1x GB10,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.1848,20,5.411008566967212,,,108.220,,,,,weights written during run,node-local,phase-audit/spark3/1xgb10-b/flux2_dev
+Flux.2 Dev 32B,2x GB10,"1024x1024, CFG 1, guidance 4, Euler / Flux2",0.2695,20,3.7107089180499315,,,74.214,,,,,weights written during run,node-local,phase-audit/spark2/2xgb10/rank0/flux2_dev
+SeedVR2 3B,RX 7600,"512x512 to 2048x2048, CFG 1, Euler / simple",0.2105,1,4.751365342002828,,,4.751,,,,,cache unverified,shared,phase-audit/discrete/8g-rx7600-upscale-cpu-vae/seedvr2_3b
+SeedVR2 3B,RTX 3060,"512x512 to 2048x2048, CFG 1, Euler / simple",0.4911,1,2.0363563320133835,,,2.036,,,,,shared cache,shared,phase-audit/discrete/12g-rtx3060-seedvr-upscale/seedvr2_3b
+SeedVR2 3B,RTX 3090,"512x512 to 2048x2048, CFG 1, Euler / simple",0.9772,1,1.0233658439829014,,,1.023,,,,,shared cache,shared,phase-audit/discrete/24g-rtx3090-seedvr-upscale/seedvr2_3b
+SeedVR2 3B,1x GB10,"512x512 to 2048x2048, CFG 1, Euler / simple",0.3916,1,2.5534563940018415,,,2.553,9.140,2.470,19.797,17.244,node-local,node-local,phase-audit/spark2/1xgb10-seedvr-upscale/seedvr2_3b

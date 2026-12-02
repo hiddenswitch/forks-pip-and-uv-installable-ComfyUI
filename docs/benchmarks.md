@@ -62,82 +62,55 @@ Workflow steps multiplied by the synchronized second-step time, calculated separ
 
 ### Model loading (s)
 
-Includes prompt encoding. Loading, decode and total times require a completed run with locally staged weights and no observed downloads. A dash marks an unavailable timing.
+Includes prompt encoding. Loading, decode and total times require a completed run with local weights and local trace output. Runs that downloaded weights are excluded. A dash marks an unavailable timing.
 
-| Model                                                         | RX 7600 | RTX 3060 | RTX 3090 | 1x GB10 | 2x GB10 |
-| ------------------------------------------------------------- | ------: | -------: | -------: | ------: | ------: |
-| PAN 2                                                         |       — |      9.2 |        — |    66.8 |    56.6 |
-| MAGI-2 Preview                                                |   377.1 |     43.9 |     44.4 |   186.9 |       — |
-| MAGI-2 Preview + Refiner                                      |       — |    252.9 |    235.9 |       — |       — |
-| Fibo 2.0 Dev                                                  |    73.1 |        — |        — |    24.4 |       — |
-| MOSS-Image SFT                                                |    26.1 |        — |        — |       — |       — |
-| Ming-Image 0.1 Design<br><sub>RX 7600 CPU text encoding</sub> |   208.4 |        — |        — |       — |       — |
-| Qwen-Image 2.1                                                |   109.1 |        — |        — |    30.6 |       — |
-| YuE2 3B                                                       |       — |        — |        — |    25.1 |       — |
-| Marigold V2 Depth                                             |   367.8 |     16.3 |     17.9 |    44.8 |       — |
-| MiniMax Music 3                                               |   260.9 |        — |        — |    70.3 |       — |
-| MiniMax H3 Video+Audio                                        |    28.8 |      4.7 |      3.7 |   100.9 |    66.1 |
-| Mage-Flow                                                     |       — |        — |        — |    23.2 |       — |
-| JoyAI Image Edit                                              |   486.3 |     12.0 |      8.4 |    44.7 |       — |
-| Boogu Image Edit                                              |   110.0 |      6.3 |        — |       — |       — |
-| Krea 2 Turbo                                                  |    70.5 |        — |        — |       — |       — |
-| Wan 2.1 SCAIL-2                                               |    40.9 |        — |        — |       — |       — |
-| Ideogram 4                                                    |   151.8 |        — |        — |    43.4 |    36.8 |
-| Qwen-Image Layered                                            |    83.4 |        — |        — |       — |       — |
-| Z-Image Turbo 6B                                              |    28.6 |        — |        — |       — |       — |
-| Flux.2 Dev 32B                                                |    39.3 |     13.8 |     10.9 |       — |       — |
-| SeedVR2 3B                                                    |       — |        — |        — |     9.1 |       — |
+| Model                  | 1x GB10 | 2x GB10 |
+| ---------------------- | ------: | ------: |
+| PAN 2                  |    66.8 |    56.6 |
+| MAGI-2 Preview         |   186.9 |       — |
+| Fibo 2.0 Dev           |    24.4 |       — |
+| Qwen-Image 2.1         |    30.6 |       — |
+| YuE2 3B                |    25.1 |       — |
+| Marigold V2 Depth      |    44.8 |       — |
+| MiniMax Music 3        |    70.3 |       — |
+| MiniMax H3 Video+Audio |   100.9 |    66.1 |
+| Mage-Flow              |    23.2 |       — |
+| JoyAI Image Edit       |    44.7 |       — |
+| Ideogram 4             |    43.4 |    36.8 |
+| SeedVR2 3B             |     9.1 |       — |
 
 ### Decode (s)
 
-| Model                                                    | RX 7600 | RTX 3060 | RTX 3090 | 1x GB10 | 2x GB10 |
-| -------------------------------------------------------- | ------: | -------: | -------: | ------: | ------: |
-| PAN 2<br><sub>RX 7600 CPU decode with swap</sub>         |       — |    208.0 |        — |   150.1 |   171.1 |
-| MAGI-2 Preview                                           |    48.7 |     22.5 |      7.2 |    16.2 |       — |
-| MAGI-2 Preview + Refiner                                 |       — |    288.9 |    105.4 |       — |       — |
-| Fibo 2.0 Dev<br><sub>RX 7600 CPU decode</sub>            |    19.7 |        — |        — |     0.7 |       — |
-| MOSS-Image SFT                                           |    30.6 |        — |        — |       — |       — |
-| Ming-Image 0.1 Design<br><sub>RX 7600 CPU decode</sub>   |    14.8 |        — |        — |       — |       — |
-| Qwen-Image 2.1<br><sub>RX 7600 CPU decode</sub>          |    58.3 |        — |        — |     2.1 |       — |
-| YuE2 3B                                                  |       — |        — |        — |     1.2 |       — |
-| Marigold V2 Depth                                        |       — |      0.7 |      0.2 |     0.8 |       — |
-| MiniMax Music 3                                          |     4.7 |        — |        — |     4.0 |       — |
-| MiniMax H3 Video+Audio<br><sub>RX 7600 FP16 decode</sub> |   119.4 |     96.3 |     29.7 |    40.2 |    41.2 |
-| Mage-Flow                                                |       — |        — |        — |     0.5 |       — |
-| JoyAI Image Edit<br><sub>RX 7600 CPU decode</sub>        |    14.6 |      0.5 |      0.2 |     1.3 |       — |
-| Boogu Image Edit<br><sub>RX 7600 CPU decode</sub>        |    20.1 |      1.1 |        — |       — |       — |
-| Krea 2 Turbo<br><sub>RX 7600 CPU decode</sub>            |    14.3 |        — |        — |       — |       — |
-| Wan 2.1 SCAIL-2<br><sub>RX 7600 CPU decode</sub>         | 1,303.3 |        — |        — |       — |       — |
-| Ideogram 4<br><sub>RX 7600 CPU decode</sub>              |    20.7 |        — |        — |     1.0 |     0.8 |
-| Qwen-Image Layered<br><sub>RX 7600 CPU decode</sub>      |    16.0 |        — |        — |       — |       — |
-| Z-Image Turbo 6B                                         |    31.5 |        — |        — |       — |       — |
-| Flux.2 Dev 32B                                           |    20.8 |      1.3 |      0.8 |       — |       — |
-| SeedVR2 3B                                               |       — |        — |        — |     2.5 |       — |
+| Model                                                    | 1x GB10 | 2x GB10 |
+| -------------------------------------------------------- | ------: | ------: |
+| PAN 2<br><sub>RX 7600 CPU decode with swap</sub>         |   150.1 |   171.1 |
+| MAGI-2 Preview                                           |    16.2 |       — |
+| Fibo 2.0 Dev<br><sub>RX 7600 CPU decode</sub>            |     0.7 |       — |
+| Qwen-Image 2.1<br><sub>RX 7600 CPU decode</sub>          |     2.1 |       — |
+| YuE2 3B                                                  |     1.2 |       — |
+| Marigold V2 Depth                                        |     0.8 |       — |
+| MiniMax Music 3                                          |     4.0 |       — |
+| MiniMax H3 Video+Audio<br><sub>RX 7600 FP16 decode</sub> |    40.2 |    41.2 |
+| Mage-Flow                                                |     0.5 |       — |
+| JoyAI Image Edit<br><sub>RX 7600 CPU decode</sub>        |     1.3 |       — |
+| Ideogram 4<br><sub>RX 7600 CPU decode</sub>              |     1.0 |     0.8 |
+| SeedVR2 3B                                               |     2.5 |       — |
 
 ### Estimated total (s)
 
 Measured two-step workflow time, adjusted by one measured second-step duration for each step added or removed. Includes first-use overhead, encoding and decode.
 
-| Model                    |   Steps |   RX 7600 | RTX 3060 | RTX 3090 |  1x GB10 | 2x GB10 |
-| ------------------------ | ------: | --------: | -------: | -------: | -------: | ------: |
-| PAN 2                    |      50 |         — |  6,283.5 |        — |  5,837.6 | 3,845.4 |
-| MAGI-2 Preview           |     100 | 114,246.2 | 64,377.1 | 24,190.2 | 53,455.5 |       — |
-| MAGI-2 Preview + Refiner | 100 + 5 |         — | 73,666.2 | 49,280.7 |        — |       — |
-| Fibo 2.0 Dev             |      50 |     454.3 |        — |        — |    160.4 |       — |
-| MOSS-Image SFT           |      50 |     281.8 |        — |        — |        — |       — |
-| Ming-Image 0.1 Design    |      12 |     295.5 |        — |        — |        — |       — |
-| Qwen-Image 2.1           |      25 |     370.3 |        — |        — |     88.9 |       — |
-| YuE2 3B                  |      32 |         — |        — |        — |     28.2 |       — |
-| Marigold V2 Depth        |       1 |     424.1 |     46.5 |     50.3 |     48.3 |       — |
-| MiniMax Music 3          |      30 |     318.0 |        — |        — |     86.2 |       — |
-| MiniMax H3 Video+Audio   |      20 |  19,978.3 |  1,498.3 |    506.2 |  1,343.0 |   775.7 |
-| Mage-Flow                |      30 |         — |        — |        — |     42.9 |       — |
-| JoyAI Image Edit         |      40 |   1,993.0 |    404.4 |    179.1 |    416.3 |       — |
-| Boogu Image Edit         |      25 |     259.7 |     65.5 |        — |        — |       — |
-| Krea 2 Turbo             |       8 |     151.3 |        — |        — |        — |       — |
-| Wan 2.1 SCAIL-2          |      40 |  40,533.9 |        — |        — |        — |       — |
-| Ideogram 4               |      12 |     416.2 |        — |        — |     87.0 |    77.3 |
-| Qwen-Image Layered       |      20 |     487.8 |        — |        — |        — |       — |
-| Z-Image Turbo 6B         |       8 |      94.0 |        — |        — |        — |       — |
-| Flux.2 Dev 32B           |      20 |     967.3 |    246.4 |    117.2 |        — |       — |
-| SeedVR2 3B               |       1 |         — |        — |        — |     17.2 |       — |
+| Model                  | Steps |  1x GB10 | 2x GB10 |
+| ---------------------- | ----: | -------: | ------: |
+| PAN 2                  |    50 |  5,837.6 | 3,845.4 |
+| MAGI-2 Preview         |   100 | 53,455.5 |       — |
+| Fibo 2.0 Dev           |    50 |    160.4 |       — |
+| Qwen-Image 2.1         |    25 |     88.9 |       — |
+| YuE2 3B                |    32 |     28.2 |       — |
+| Marigold V2 Depth      |     1 |     48.3 |       — |
+| MiniMax Music 3        |    30 |     86.2 |       — |
+| MiniMax H3 Video+Audio |    20 |  1,343.0 |   775.7 |
+| Mage-Flow              |    30 |     42.9 |       — |
+| JoyAI Image Edit       |    40 |    416.3 |       — |
+| Ideogram 4             |    12 |     87.0 |    77.3 |
+| SeedVR2 3B             |     1 |     17.2 |       — |
