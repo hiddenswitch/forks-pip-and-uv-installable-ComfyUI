@@ -44,7 +44,7 @@ reviews:
   path_filters:
     - "!comfy_api_nodes/apis/**"
     - "!**/generated/*.pyi"
-    - "!.ci/**"
+    - "!ci/**"
     - "!script_examples/**"
     - "!**/__pycache__/**"
     - "!**/*.ipynb"

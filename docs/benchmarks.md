@@ -32,7 +32,7 @@ Each stage runs two steps. Throughput is measured on the second step.
 
 ## Timing breakdown
 
-Times are in seconds. Loading includes prompt encoding and excludes downloads. Sampling includes both steps per stage. A dash means no measurement is available.
+Times are in seconds. Loading includes prompt encoding and excludes downloads. A dash means no measurement is available.
 
 ### Model loading (s)
 
@@ -62,33 +62,35 @@ Times are in seconds. Loading includes prompt encoding and excludes downloads. S
 | Flux.2 Dev 32B                                                |    39.28 |    13.77 |    10.95 |       — |       — |
 | SeedVR2 3B                                                    |   150.17 |     9.89 |    28.25 |    9.14 |       — |
 
-### Sampling (s)
+### Estimated sampling (s)
 
-| Model                    |  RX 7600 | RTX 3060 | RTX 3090 |  1x GB10 |   2x GB10 |
-| ------------------------ | -------: | -------: | -------: | -------: | --------: |
-| PAN 2                    |   616.44 |   250.80 |   703.92 |   240.09 |    148.28 |
-| MAGI-2 Preview           | 2,310.46 | 1,278.23 |   484.26 | 1,197.66 |  1,670.86 |
-| MAGI-2 Preview + Refiner |        — | 4,797.66 | 3,604.49 | 2,875.35 | 10,144.17 |
-| MiniMax H3 Image         |    27.42 |   496.42 |   385.27 |     1.66 |      2.38 |
-| Fibo 2.0 Dev             |    15.02 |   238.02 |   187.79 |     7.07 |         — |
-| MOSS-Image SFT           |     8.85 |   124.38 |   570.61 |     4.32 |         — |
-| Flux.3 Klein 4B          |     4.20 |   122.14 |   702.21 |     2.92 |         — |
-| Ming-Image 0.1 Design    |     6.22 |   144.34 |   224.19 |     3.50 |         — |
-| Qwen-Image 2.1           |    18.12 |   189.40 |   147.43 |     5.80 |         — |
-| YuE2 3B                  |     1.04 |    40.73 |    35.80 |     0.42 |         — |
-| Marigold V2 Depth        |    52.48 |    11.94 |     4.65 |     4.11 |         — |
-| MiniMax Music 3          |     3.14 |    68.80 |    55.51 |     1.28 |         — |
-| MiniMax H3 Video+Audio   | 1,975.97 |   139.74 |    45.77 |   115.65 |     69.65 |
-| Mage-Flow                |     4.10 |   104.99 |   296.72 |     2.32 |         — |
-| JoyAI Image Edit         |    79.39 |    23.79 |     9.63 |    19.35 |         — |
-| Boogu Image Edit         |    11.38 |     6.66 |   183.35 |     4.55 |         — |
-| Krea 2 Turbo             |    15.25 |   384.26 |   350.98 |     5.51 |      8.12 |
-| Wan 2.1 SCAIL-2          | 1,971.42 |   578.88 |   419.92 |   112.97 |         — |
-| Ideogram 4               |    38.91 |   464.82 |   420.52 |     8.31 |     10.33 |
-| Qwen-Image Layered       |    45.61 |   935.93 |   556.27 |    11.42 |     12.56 |
-| Z-Image Turbo 6B         |     6.58 |   126.08 |   446.54 |     3.24 |         — |
-| Flux.2 Dev 32B           |    89.26 |    24.23 |    16.18 |    12.04 |      9.82 |
-| SeedVR2 3B               |    11.44 |    82.07 |   285.24 |     7.49 |         — |
+Each estimate multiplies the workflow step count by the synchronized second-step time. The refiner uses its own step time. [Timing data](convrot-benchmark-timings.csv)
+
+| Model                    |   Steps |   RX 7600 | RTX 3060 | RTX 3090 |  1x GB10 |  2x GB10 |
+| ------------------------ | ------: | --------: | -------: | -------: | -------: | -------: |
+| PAN 2                    |      50 |  15,429.1 |  6,025.0 |  2,759.2 |  5,594.2 |  3,603.5 |
+| MAGI-2 Preview           |     100 | 113,784.0 | 64,301.4 | 24,104.3 | 53,114.6 | 82,607.4 |
+| MAGI-2 Preview + Refiner | 100 + 5 |         — | 73,050.9 | 48,876.5 | 60,821.1 | 75,338.9 |
+| MiniMax H3 Image         |       6 |      68.1 |      8.2 |      2.0 |      2.8 |      4.6 |
+| Fibo 2.0 Dev             |      50 |     333.4 |    129.9 |     67.5 |    133.2 |        — |
+| MOSS-Image SFT           |      25 |      98.6 |     39.9 |     19.1 |     40.0 |        — |
+| Flux.3 Klein 4B          |      16 |      26.3 |     11.0 |      5.4 |     10.6 |        — |
+| Ming-Image 0.1 Design    |      12 |      31.5 |     12.6 |      5.6 |     13.0 |        — |
+| Qwen-Image 2.1           |      25 |     180.8 |     56.3 |     24.7 |     54.4 |        — |
+| YuE2 3B                  |      32 |       5.5 |      2.1 |      1.5 |      1.4 |        — |
+| Marigold V2 Depth        |       1 |      27.5 |      3.2 |      0.7 |      1.6 |        — |
+| MiniMax Music 3          |      30 |      37.0 |      7.4 |     10.5 |     11.2 |        — |
+| MiniMax H3 Video+Audio   |      20 |  19,781.5 |  1,301.3 |    427.2 |  1,196.1 |    654.2 |
+| Mage-Flow                |      30 |      55.1 |     21.6 |      8.0 |     17.7 |        — |
+| JoyAI Image Edit         |      40 |   1,467.0 |    371.5 |    132.7 |    369.0 |        — |
+| Boogu Image Edit         |      25 |     110.8 |     42.3 |     18.5 |     38.9 |        — |
+| Krea 2 Turbo             |       8 |      46.4 |     19.1 |      7.5 |     19.1 |     14.9 |
+| Wan 2.1 SCAIL-2          |      40 |  39,115.1 |  3,098.4 |  1,077.8 |  2,161.9 |        — |
+| Ideogram 4               |      20 |     298.5 |     85.8 |     36.8 |     68.0 |     58.4 |
+| Qwen-Image Layered       |      20 |     363.5 |    163.2 |     46.0 |    102.5 |    106.6 |
+| Z-Image Turbo 6B         |       8 |      21.1 |      8.6 |      3.8 |      8.2 |        — |
+| Flux.2 Dev 32B           |      20 |     893.0 |    135.0 |     65.2 |    108.2 |     74.2 |
+| SeedVR2 3B               |       1 |       4.8 |      2.0 |      1.0 |      2.6 |        — |
 
 ### Decode (s)
 
@@ -117,3 +119,33 @@ Times are in seconds. Loading includes prompt encoding and excludes downloads. S
 | Z-Image Turbo 6B                                         |     31.47 |     4.90 |     7.75 |    1.83 |       — |
 | Flux.2 Dev 32B                                           |     20.75 |     1.26 |     0.82 |    0.83 |    0.73 |
 | SeedVR2 3B                                               |    435.18 |    15.28 |    31.71 |    2.47 |       — |
+
+### Estimated total (s)
+
+Includes loading, prompt encoding, sampling and decode. The measured two-step sampler time includes first-use overhead. Each additional step uses the measured second-step time. One-step workflows subtract that second step. Downloads are excluded.
+
+| Model                    |   Steps |   RX 7600 | RTX 3060 | RTX 3090 |  1x GB10 |  2x GB10 |
+| ------------------------ | ------: | --------: | -------: | -------: | -------: | -------: |
+| PAN 2                    |      50 |  30,529.2 |  6,252.0 |  3,478.7 |  5,827.4 |  3,835.3 |
+| MAGI-2 Preview           |     100 | 114,244.6 | 64,359.9 | 24,158.2 | 53,453.1 | 83,139.5 |
+| MAGI-2 Preview + Refiner | 100 + 5 |         — | 73,636.2 | 49,251.2 | 61,289.7 | 76,256.3 |
+| MiniMax H3 Image         |       6 |     124.1 |  1,288.8 |  1,243.0 |     82.5 |     91.0 |
+| Fibo 2.0 Dev             |      50 |     427.9 |    590.6 |    539.4 |    160.0 |        — |
+| MOSS-Image SFT           |      25 |     156.4 |    403.3 |    620.4 |        — |        — |
+| Flux.3 Klein 4B          |      16 |     408.5 |    619.3 |  1,555.5 |        — |        — |
+| Ming-Image 0.1 Design    |      12 |     255.7 |    611.9 |  1,277.8 |        — |        — |
+| Qwen-Image 2.1           |      25 |     351.9 |    439.4 |    373.1 |     88.6 |        — |
+| YuE2 3B                  |      32 |     484.7 |    137.8 |    101.7 |     28.0 |        — |
+| Marigold V2 Depth        |       1 |     392.8 |     25.7 |     22.1 |     48.1 |        — |
+| MiniMax Music 3          |      30 |     303.3 |    351.2 |    309.6 |     86.0 |        — |
+| MiniMax H3 Video+Audio   |      20 |  19,927.6 |  1,411.9 |    463.7 |  1,333.3 |    765.7 |
+| Mage-Flow                |      30 |   1,099.6 |    332.2 |  1,167.5 |     42.6 |        — |
+| JoyAI Image Edit         |      40 |   1,974.0 |    389.1 |    144.3 |    416.0 |        — |
+| Boogu Image Edit         |      25 |     243.4 |     53.0 |    462.3 |        — |        — |
+| Krea 2 Turbo             |       8 |     134.9 |    547.3 |    547.7 |        — |     51.3 |
+| Wan 2.1 SCAIL-2          |      40 |  40,475.0 |  3,756.4 |  1,604.4 |        — |        — |
+| Ideogram 4               |      20 |     480.1 |    747.4 |    616.2 |    113.9 |    100.4 |
+| Qwen-Image Layered       |      20 |     472.1 |  1,390.4 |    964.4 |        — |    159.3 |
+| Z-Image Turbo 6B         |       8 |      82.4 |    380.4 |  1,470.4 |        — |        — |
+| Flux.2 Dev 32B           |      20 |     953.0 |    160.8 |     86.6 |        — |        — |
+| SeedVR2 3B               |       1 |     592.0 |    105.2 |    344.2 |     16.5 |        — |

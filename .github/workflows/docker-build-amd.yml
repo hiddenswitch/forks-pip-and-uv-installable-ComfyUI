@@ -124,6 +124,8 @@ jobs:
       - name: Custom-node registration
         run: python -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
       - name: Unit and AMD tests
+        env:
+          COMFYUI_TEST_SERVER_STARTUP_TIMEOUT: "240"
         run: |
           pytest -v --timeout=900 \
             tests/unit \

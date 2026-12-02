@@ -41,11 +41,8 @@ class TestAsyncNodes:
         assert len(result_images) == 1, "Should have 1 image"
         assert np.array(result_images[0]).min() == 0 and np.array(result_images[0]).max() == 0, "Image should be black"
 
-    async def test_multiple_async_parallel_execution(self, client: ComfyClient, builder: GraphBuilder, skip_timing_checks):
+    async def test_multiple_async_parallel_execution(self, client: ComfyClient, builder: GraphBuilder):
         """Test that multiple async nodes execute in parallel."""
-        # Warmup execution to ensure server is fully initialized
-        await run_warmup(client)
-
         g = builder
         image = g.node("StubImage", content="BLACK", height=512, width=512, batch_size=1)
 
@@ -59,16 +56,9 @@ class TestAsyncNodes:
         _output2 = g.node("PreviewImage", images=sleep2.out(0))
         _output3 = g.node("PreviewImage", images=sleep3.out(0))
 
-        start_time = time.time()
         result = await client.run(g)
-        elapsed_time = time.time() - start_time
-
-        # Should take ~0.5s (max duration) not 1.2s (sum of durations)
-        if not skip_timing_checks:
-            assert elapsed_time < 0.8, f"Parallel execution took {elapsed_time}s, expected < 0.8s"
-
-        # Verify all nodes executed
-        assert result.did_run(sleep1) and result.did_run(sleep2) and result.did_run(sleep3)
+        intervals = [result.get_output(node)["interval"][0] for node in (sleep1, sleep2, sleep3)]
+        assert max(start for start, _ in intervals) < min(end for _, end in intervals)
 
     async def test_async_with_dependencies(self, client: ComfyClient, builder: GraphBuilder):
         """Test async nodes with proper dependency handling."""

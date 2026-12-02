@@ -1,1 +1,0 @@
-../../.agents/skills/comfyui-model-onboarding/SKILL.md

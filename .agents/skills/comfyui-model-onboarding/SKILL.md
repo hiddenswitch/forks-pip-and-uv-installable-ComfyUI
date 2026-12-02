@@ -133,8 +133,8 @@ from SandAI's repo. Parity tests compare against these references.
    (`tests/inference/mini_weights.py`), and the family in the `tp2` / `pp2` cases of
    `tests/inference/test_runtime_configurations.py`.
 6. **Real weights**: local runs only under `systemd-run --user --scope -p MemoryMax=<N>G
-   -p MemorySwapMax=0`; multi-host runs as JobSets under `.github/jobsets/` with results in
-   `release-artifacts/<family>-*.json` and `docs/distributed.md` (`6c2885979`, `33a27d8c9`).
+   -p MemorySwapMax=0`; run multi-host tests as JobSets. Keep raw results outside the repository
+   and document distributed model support in `docs/distributed.md`.
    Stage weights on node-local disk; streaming from shared SeaweedFS made the second step 18.3 s
    instead of 4.9 s.
 

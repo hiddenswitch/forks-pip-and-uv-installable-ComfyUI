@@ -4,5 +4,5 @@
 
 /CODEOWNERS @comfyanonymous
 /AGENTS.md @comfyanonymous
-/.ci/ @comfyanonymous
+/ci/ @comfyanonymous
 /.github/ @comfyanonymous

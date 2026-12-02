@@ -118,11 +118,6 @@ async def main():
     from comfy.api.components.schema.prompt import Prompt
     prompt = Prompt.validate(prompt_dict)
 
-    # Your prompt is ready to be processed.
-    # You should **not** be running the ComfyUI application (the thing you start with /main.py). You don't need it. You
-    # are not making any HTTP requests, you are not running a server, you are not connecting to anything, you are not
-    # executing the main.py from the ComfyUI git repository, you don't even need that Git repository located anywhere.
-
     from comfy.cli_args_types import Configuration
 
     # Let's specify some settings. Suppose this is the structure of your directories:

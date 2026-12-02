@@ -412,6 +412,8 @@ JSON-serializable parametrization is supported, but host pytest fixtures are
 not passed into the kernel.
 
 
+Update a pinned CI dependency with `ci/generate-locks.sh --upgrade-package PACKAGE` and commit the resulting locks in `ci/locks/`.
+
 ## Coverage lanes
 
 `python scripts/fast_coverage.py` runs the CPU unit selection. Add `--lanes
@@ -468,8 +470,7 @@ block alignment. The Qwen GGUF workflow and numerical Q4_K/Q5_K/Q6_K cases were
 verified with the local `libggml-base.so.0.12.0` build. Without the library, the GGUF
 workflow fails clearly and the three optional CPU numerical cases skip.
 Gated artifacts still require access through the configured Hugging Face account. Do not treat
-a collected workflow as covered unless it passes. See the
-[testing audit](testing-performance-audit.md) for results and outstanding failures.
+a collected workflow as covered unless it passes.
 
 The standalone numerical regression uses the complete original FLUX.1-dev header
 at revision `3de623fc3c33e44ffbe2bad470d0f45bccf2eb21`. It checks two widths, odd

@@ -1,5 +1,3 @@
-.claude/*
-!.claude/skills/
 main.exp
 main.lib
 main.obj
@@ -9,14 +7,10 @@ tests/**/temp
 .DS_Store
 /[Oo]utput/
 /[Ii]nput/
-!/input/example.png
 /[Mm]odels/*
-![Mm]odels/deepfloyd/put_deepfloyd_hugginface_repos_or_diffusers_cache_here
 
 /[Tt]emp/
 /[Cc]ustom_nodes/*
-![Cc]ustom_nodes/__init__.py
-!/custom_nodes/example_node.py.example
 **/put*here
 /extra_model_paths.yaml
 /.vs

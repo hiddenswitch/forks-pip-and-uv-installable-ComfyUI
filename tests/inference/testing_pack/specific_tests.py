@@ -419,14 +419,14 @@ class TestSleep(ComfyNodeABC):
 
     async def sleep(self, value, seconds, unique_id):
         pbar = ProgressBar(seconds, node_id=unique_id)
-        start = time.time()
+        start = time.monotonic()
         expiration = start + seconds
         now = start
         while now < expiration:
-            now = time.time()
+            now = time.monotonic()
             pbar.update_absolute(now - start)
             await asyncio.sleep(0.01)
-        return (value,)
+        return {"ui": {"interval": [(start, time.monotonic())]}, "result": (value,)}
 
 class TestParallelSleep(ComfyNodeABC):
     @classmethod

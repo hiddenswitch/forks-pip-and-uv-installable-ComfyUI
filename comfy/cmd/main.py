@@ -8,7 +8,6 @@ import shutil
 import sys
 import threading
 import time
-from pathlib import Path
 from typing import Optional
 
 from ..component_model.abstract_prompt_queue import AbstractPromptQueue
@@ -337,7 +336,7 @@ def database_failure_message(error, db_url):
 
 
 
-async def _start_comfyui(from_script_dir: Optional[Path] = None, configuration: Optional[Configuration] = None):
+async def _start_comfyui(configuration: Optional[Configuration] = None):
     from ..execution_context import context_configuration
     from ..cli_args import cli_args_configuration
     configuration = configuration or cli_args_configuration()
@@ -345,23 +344,14 @@ async def _start_comfyui(from_script_dir: Optional[Path] = None, configuration: 
         context_configuration(configuration),
         fc_cleanup_temp()
     ):
-        await __start_comfyui(from_script_dir=from_script_dir)
+        await __start_comfyui()
 
 
 @tracer.start_as_current_span("Start ComfyUI")
-async def __start_comfyui(from_script_dir: Optional[Path] = None):
-    """
-    Runs ComfyUI's frontend and backend like upstream.
-    :param from_script_dir: when set to a path, assumes that you are running ComfyUI's legacy main.py entrypoint at the root of the git repository located at the path
-    """
+async def __start_comfyui():
     args = current_execution_context().configuration
     if args.enable_asset_hashing and (args.disable_assets or not (args.enable_assets or args.windows_standalone_build)):
         logger.warning("--enable-asset-hashing is ignored because the assets system is off. Start ComfyUI with --enable-assets, and without --disable-assets, to use it.")
-    if not from_script_dir:
-        os_getcwd = os.getcwd()
-    else:
-        os_getcwd = str(from_script_dir)
-
     if args.temp_directory:
         temp_dir = os.path.join(os.path.abspath(args.temp_directory), "temp")
         logger.debug(f"Setting temp directory to: {temp_dir}")
@@ -396,7 +386,7 @@ async def __start_comfyui(from_script_dir: Optional[Path] = None):
 
     # configure extra model paths earlier
     try:
-        extra_model_paths_config_path = os.path.join(os_getcwd, "extra_model_paths.yaml")
+        extra_model_paths_config_path = os.path.join(os.getcwd(), "extra_model_paths.yaml")
         if os.path.isfile(extra_model_paths_config_path):
             load_extra_path_config(extra_model_paths_config_path)
     except NameError:

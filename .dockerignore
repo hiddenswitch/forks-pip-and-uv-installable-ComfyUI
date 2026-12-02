@@ -1,7 +1,6 @@
 .git
 .venv
 .benchmarks
-.ci
 .ci-repro
 .coverage*
 .pytest_cache
