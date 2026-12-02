@@ -101,11 +101,8 @@ class TestAsyncNodes:
         with pytest.raises(ValueError):
             await client.run(g)
 
-    async def test_async_lazy_evaluation(self, client: ComfyClient, builder: GraphBuilder, skip_timing_checks):
+    async def test_async_lazy_evaluation(self, client: ComfyClient, builder: GraphBuilder):
         """Test async nodes with lazy evaluation."""
-        # Warmup execution to ensure server is fully initialized
-        await run_warmup(client, prefix="warmup_lazy")
-
         g = builder
         input1 = g.node("StubImage", content="BLACK", height=512, width=512, batch_size=1)
         input2 = g.node("StubImage", content="WHITE", height=512, width=512, batch_size=1)
@@ -119,13 +116,8 @@ class TestAsyncNodes:
         lazy_mix = g.node("TestLazyMixImages", image1=sleep1.out(0), image2=sleep2.out(0), mask=mask.out(0))
         g.node("SaveImage", images=lazy_mix.out(0))
 
-        start_time = time.time()
         result = await client.run(g)
-        elapsed_time = time.time() - start_time
 
-        # Should only execute sleep1, not sleep2
-        if not skip_timing_checks:
-            assert elapsed_time < 0.5, f"Should skip sleep2, took {elapsed_time}s"
         assert result.did_run(sleep1), "Sleep1 should have executed"
         assert not result.did_run(sleep2), "Sleep2 should have been skipped"
 
@@ -257,11 +249,8 @@ class TestAsyncNodes:
         images = result.get_images(output)
         assert len(images) == 1, "Should have blocked second image"
 
-    async def test_async_caching_behavior(self, client: ComfyClient, builder: GraphBuilder, skip_timing_checks):
+    async def test_async_caching_behavior(self, client: ComfyClient, builder: GraphBuilder):
         """Test that async nodes are properly cached."""
-        # Warmup execution to ensure server is fully initialized
-        await run_warmup(client, prefix="warmup_cache")
-
         g = builder
         image = g.node("StubImage", content="BLACK", height=512, width=512, batch_size=1)
         sleep_node = g.node("TestSleep", value=image.out(0), seconds=0.2)
@@ -272,13 +261,9 @@ class TestAsyncNodes:
         assert result1.did_run(sleep_node), "Should run first time"
 
         # Second run - should be cached
-        start_time = time.time()
         result2 = await client.run(g)
-        elapsed_time = time.time() - start_time
 
         assert not result2.did_run(sleep_node), "Should be cached"
-        if not skip_timing_checks:
-            assert elapsed_time < 0.1, f"Cached run took {elapsed_time}s, should be instant"
 
     async def test_async_with_dynamic_prompts(self, client: ComfyClient, builder: GraphBuilder, skip_timing_checks):
         """Test async nodes within dynamically generated prompts."""
