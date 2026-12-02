@@ -1,4 +1,4 @@
-__version__ = "0.46.0.3"
+__version__ = "0.47.0.1"
 
 # This deals with workspace issues
 from comfy_compatibility.workspace import auto_patch_workspace_and_restart

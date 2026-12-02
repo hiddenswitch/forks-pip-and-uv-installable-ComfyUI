@@ -1610,8 +1610,13 @@ class PromptServer(ExecutorToClientProgress):
         # routes (the proxy + trust boundary now live in the wheel). Do it before
         # the '/' static catch-all below so those prefixes win, and before the
         # router freezes in start_multi_address().
-        if current_execution_context().configuration.enable_agent:
+        configuration = current_execution_context().configuration
+        if configuration.enable_agent:
             agent_host.register(self.app)
+            agent_host.check_frontend(
+                FrontendManager.served_version(self.web_root), configuration.front_end_version, configuration.front_end_root,
+                bundled=FrontendManager.serves_bundled(self.web_root),
+            )
         self.user_manager.add_routes(self.routes)
         self.model_file_manager.add_routes(self.routes)
         # todo: needs to use module directories

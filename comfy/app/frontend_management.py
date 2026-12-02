@@ -177,14 +177,47 @@ class FrontendManager:
         return "0.9.18"
 
     @classmethod
-    def default_frontend_path(cls) -> str:
+    def _package_frontend_path(cls) -> Optional[str]:
+        """The frontend bundled in comfyui-frontend-package, or None if the package can't be imported."""
         try:
             import comfyui_frontend_package
-
-            return str(importlib.resources.files(comfyui_frontend_package) / "static")
         except ImportError:
-            logger.error(f"comfyui-frontend-package is not installed.")
+            return None
+        return str(importlib.resources.files(comfyui_frontend_package) / "static")
+
+    @classmethod
+    def default_frontend_path(cls) -> str:
+        path = cls._package_frontend_path()
+        if path is None:
+            logger.error("comfyui-frontend-package is not installed.")
             return ""
+        return path
+
+    @classmethod
+    def serves_bundled(cls, web_root: str) -> bool:
+        """Whether web_root is the frontend bundled in comfyui-frontend-package."""
+        try:
+            package_path = cls._package_frontend_path()
+        except Exception:  # a broken install can raise anything on import
+            logging.warning("Could not import comfyui-frontend-package to identify the served frontend.", exc_info=True)
+            return False
+        return package_path is not None and web_root == package_path
+
+    @classmethod
+    def served_version(cls, web_root: str) -> Optional[str]:
+        """The version of the official frontend at web_root, or None if it isn't one we can identify."""
+        path = Path(web_root)
+        if path.parent.parent == Path(cls.CUSTOM_FRONTENDS_ROOT):
+            return path.name if path.parent.name.lower() == "comfy-org_comfyui_frontend" else None
+        if not cls.serves_bundled(web_root):
+            return None
+        try:
+            return importlib.metadata.version("comfyui-frontend-package")
+        except importlib.metadata.PackageNotFoundError:
+            return None
+        except Exception as e:  # unreadable metadata: report it, but an unknown version must not stop startup
+            logging.warning(f"Could not read the comfyui-frontend-package version: {e}")
+            return None
 
     @classmethod
     def template_asset_map(cls) -> Optional[Dict[str, str]]:
