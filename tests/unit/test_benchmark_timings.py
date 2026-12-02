@@ -61,6 +61,8 @@ def test_convrot_prepares_two_steps_per_sampler_and_representative_video_inputs(
     ):
         inputs = workflows[model][node_id]["inputs"]
         assert (inputs["width"], inputs["height"], inputs["length"]) == expected
+    h3 = workflows["minimax_h3_image"]["4"]["inputs"]
+    assert (h3["width"], h3["height"]) == (4096, 4096)
     for model in ("magi2_t2va", "magi2_refiner"):
         assert workflows[model]["7"]["inputs"]["seconds"] == 10.0
     for model, resize_id in (("joyimage", "8"), ("marigold_v2_depth", "2")):
@@ -111,6 +113,8 @@ def test_convrot_resume_requires_output_from_the_recorded_run(tmp_path, monkeypa
     calls = []
 
     def launch(*args, env, **kwargs):
+        assert "--disable-known-models" in args[0]
+        assert env["HF_HUB_OFFLINE"] == env["TRANSFORMERS_OFFLINE"] == "1"
         calls.append(None)
         Path(env["COMFY_BENCHMARK_PATH"]).write_text(json.dumps({"node_id": "8", "second_step_seconds": 1}))
         (directory / "traces.jsonl").write_text(json.dumps({
@@ -288,7 +292,7 @@ def test_allocator_override_reruns_cached_benchmark(tmp_path, monkeypatch):
     cached = {
         "output_files": ["sample.png"], "status": "success", "returncode": 0, "step2_seconds": 1.0,
         "step_measurements": [{"node_id": "1"}], "trace_summary": {"sampler_spans": [{"steps": 2}]},
-        "extra_args": [], "generation_args": spec["generation_args"],
+        "offline": True, "extra_args": [], "generation_args": spec["generation_args"],
     }
     (directory / "result.json").write_text(json.dumps(cached))
     popen = Mock()

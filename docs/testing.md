@@ -375,6 +375,8 @@ Key rules:
 
 ## Inference benchmark results
 
+Stage weights on the benchmark machine’s local disk before running `tests/convrot_benchmark.py`. Pass its models directory with `--extra-arg=--models-directory=/path/to/models`. The timed process runs offline.
+
 Inference fixtures use at least two sampling steps. The native workflow and
 custom-node example suites print a final table with synchronized second-iteration
 wall time, iterations per second, GPU/device, PyTorch version, requested TP/PP,

@@ -176,10 +176,10 @@ SUITE: list[dict[str, Any]] = [
         "id": "minimax_h3_image",
         "label": "MiniMax H3 Image",
         "workflow": "minimax-h3-image-0.json",
-        "generation_args": "1024×1024, 2 steps, CFG 1.0 (euler / simple)",
-        "expected_image_size": (1024, 1024),
+        "generation_args": "4096×4096, 2 steps, CFG 1.0 (euler / simple)",
+        "expected_image_size": (4096, 4096),
         "overrides": {
-            "4": {"width": 1024, "height": 1024},
+            "4": {"width": 4096, "height": 4096},
             "6": {"steps": 2},
         },
     },
@@ -790,6 +790,7 @@ def run_single_model(spec: dict[str, Any], repo_root: Path, out_dir: Path, extra
                 outputs = [name for name, (_, modified) in previous_media.items() if start <= modified <= end]
             if (
                 outputs and all(name in previous_media for name in outputs)
+                and existing.get("offline") is True
                 and existing.get("status") == "success"
                 and existing.get("returncode") == 0
                 and existing.get("step2_seconds") is not None
@@ -845,6 +846,7 @@ def run_single_model(spec: dict[str, Any], repo_root: Path, out_dir: Path, extra
         "--output-directory",
         str(model_dir),
         "--guess-settings",
+        "--disable-known-models",
         "--disable-all-custom-nodes",
         "--otel-exporter-otlp-endpoint",
         trace_file.resolve().as_uri(),
@@ -856,9 +858,8 @@ def run_single_model(spec: dict[str, Any], repo_root: Path, out_dir: Path, extra
     env["COMFY_BENCHMARK_PATH"] = str(steps_file.resolve())
     env["COMFY_BENCHMARK_CUDA_DEVICES"] = str(cuda_devices_file.resolve())
     env.update(allocator_env)
-    env["HF_HUB_DISABLE_XET"] = "1"
-    env["HF_HUB_DOWNLOAD_TIMEOUT"] = "600"
-    env["HF_HUB_ETAG_TIMEOUT"] = "60"
+    env["HF_HUB_OFFLINE"] = "1"
+    env["TRANSFORMERS_OFFLINE"] = "1"
 
     started = time.monotonic()
     with PeakMemoryTracker(cuda_devices_file) as tracker, log_file.open("w", encoding="utf-8") as log_stream:
@@ -896,6 +897,7 @@ def run_single_model(spec: dict[str, Any], repo_root: Path, out_dir: Path, extra
         "generation_args": spec["generation_args"],
         "checkpoints": checkpoints,
         "extra_args": extra_args,
+        "offline": True,
         "allocator_env": allocator_env,
         "status": "success" if success else "failed",
         "output_files": output_files,

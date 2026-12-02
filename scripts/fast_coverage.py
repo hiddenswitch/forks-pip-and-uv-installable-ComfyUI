@@ -31,6 +31,8 @@ UNIT_TESTS = [
     "tests/unit/test_unified_memory_file_backing.py",
     "tests/unit/test_flux3_integration.py",
     "tests/unit/test_model_downloader_uri.py",
+    "tests/unit/folder_paths_test",
+    "tests/unit/main_prestartup_test.py",
     "tests/unit/test_cache_control.py",
     "tests/unit/comfy_test/vbar_cast_failure_test.py",
     "tests/unit/test_workflow_convert.py::TestMapWidgets",
