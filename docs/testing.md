@@ -375,7 +375,7 @@ Key rules:
 
 ## Inference benchmark results
 
-Stage weights on the benchmark machine’s local disk before running `tests/convrot_benchmark.py`. Pass its models directory with `--extra-arg=--models-directory=/path/to/models`. The timed process runs offline.
+Stage weights on the benchmark machine’s local disk before running `tests/convrot_benchmark.py`. Pass its models directory with `--extra-arg=--models-directory=/path/to/models`. The timed process runs offline. Use a node-local temporary directory (`TMPDIR` on Linux). The runner copies traces and generated media to `--out-dir` after timing.
 
 Inference fixtures use at least two sampling steps. The native workflow and
 custom-node example suites print a final table with synchronized second-iteration

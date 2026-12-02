@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from typing import Any
@@ -791,6 +792,7 @@ def run_single_model(spec: dict[str, Any], repo_root: Path, out_dir: Path, extra
             if (
                 outputs and all(name in previous_media for name in outputs)
                 and existing.get("offline") is True
+                and existing.get("local_run_directory") is True
                 and existing.get("status") == "success"
                 and existing.get("returncode") == 0
                 and existing.get("step2_seconds") is not None
@@ -812,13 +814,9 @@ def run_single_model(spec: dict[str, Any], repo_root: Path, out_dir: Path, extra
         except (OSError, json.JSONDecodeError):
             pass
     result_file.unlink(missing_ok=True)
-    wf_file.write_text(json.dumps(workflow, indent=2), encoding="utf-8")
     steps_file = model_dir / "steps.jsonl"
-    log_file = model_dir / "run.log"
-    cuda_devices_file = model_dir / "cuda-devices.json"
-    for f in (trace_file, steps_file, cuda_devices_file):
-        if f.exists():
-            f.unlink()
+    for old in (trace_file, steps_file, model_dir / "cuda-devices.json"):
+        old.unlink(missing_ok=True)
 
     runner_code = "\n".join([
         "import os, sys",
@@ -836,36 +834,44 @@ def run_single_model(spec: dict[str, Any], repo_root: Path, out_dir: Path, extra
         "from comfy.cmd.cli import entrypoint",
         "entrypoint()",
     ])
-    cmd = [
-        sys.executable,
-        "-c",
-        runner_code,
-        "workflows",
-        "run",
-        str(wf_file),
-        "--output-directory",
-        str(model_dir),
-        "--guess-settings",
-        "--disable-known-models",
-        "--disable-all-custom-nodes",
-        "--otel-exporter-otlp-endpoint",
-        trace_file.resolve().as_uri(),
-        "--logging-level",
-        "INFO",
-        *extra_args,
-    ]
-    env = os.environ.copy()
-    env["COMFY_BENCHMARK_PATH"] = str(steps_file.resolve())
-    env["COMFY_BENCHMARK_CUDA_DEVICES"] = str(cuda_devices_file.resolve())
-    env.update(allocator_env)
-    env["HF_HUB_OFFLINE"] = "1"
-    env["TRANSFORMERS_OFFLINE"] = "1"
+    # Synchronous trace writes on a shared mount can dominate the measured workflow.
+    with tempfile.TemporaryDirectory(prefix="comfy-benchmark-") as scratch:
+        local_dir = Path(scratch).resolve()
+        local_workflow = local_dir / "workflow.json"
+        local_workflow.write_text(json.dumps(workflow, indent=2), encoding="utf-8")
+        cuda_devices_file = local_dir / "cuda-devices.json"
+        cmd = [
+            sys.executable,
+            "-c",
+            runner_code,
+            "workflows",
+            "run",
+            str(local_workflow),
+            "--output-directory",
+            str(local_dir),
+            "--guess-settings",
+            "--disable-known-models",
+            "--disable-all-custom-nodes",
+            "--otel-exporter-otlp-endpoint",
+            (local_dir / "traces.jsonl").as_uri(),
+            "--logging-level",
+            "INFO",
+            *extra_args,
+        ]
+        env = os.environ.copy()
+        env["COMFY_BENCHMARK_PATH"] = str(local_dir / "steps.jsonl")
+        env["COMFY_BENCHMARK_CUDA_DEVICES"] = str(cuda_devices_file)
+        env.update(allocator_env)
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
 
-    started = time.monotonic()
-    with PeakMemoryTracker(cuda_devices_file) as tracker, log_file.open("w", encoding="utf-8") as log_stream:
-        proc = subprocess.Popen(cmd, cwd=str(repo_root), env=env, stdout=log_stream, stderr=subprocess.STDOUT)
-        returncode = proc.wait()
-    wall_seconds = time.monotonic() - started
+        started = time.monotonic()
+        with PeakMemoryTracker(cuda_devices_file) as tracker, (local_dir / "run.log").open("w", encoding="utf-8") as log_stream:
+            proc = subprocess.Popen(cmd, cwd=str(repo_root), env=env, stdout=log_stream, stderr=subprocess.STDOUT)
+            returncode = proc.wait()
+        wall_seconds = time.monotonic() - started
+        output_files = [] if is_worker else sorted(_media_files(local_dir))
+        shutil.copytree(local_dir, model_dir, dirs_exist_ok=True)
 
     step_rows = [
         json.loads(line)
@@ -878,9 +884,6 @@ def run_single_model(spec: dict[str, Any], repo_root: Path, out_dir: Path, extra
     measured_ids = {str(row["node_id"]) for row in step_rows}
     missing_sampler_ids = sorted(sampler_ids - measured_ids) if not is_worker else []
 
-    output_files = [] if is_worker else sorted(
-        name for name, state in _media_files(model_dir).items() if previous_media.get(name) != state
-    )
     sampling_error = None if is_worker else _sampling_error(sampler_ids, step_rows, trace_summary)
     success = returncode == 0 and sampling_error is None and (is_worker or bool(output_files))
     output_error = None
@@ -898,6 +901,7 @@ def run_single_model(spec: dict[str, Any], repo_root: Path, out_dir: Path, extra
         "checkpoints": checkpoints,
         "extra_args": extra_args,
         "offline": True,
+        "local_run_directory": True,
         "allocator_env": allocator_env,
         "status": "success" if success else "failed",
         "output_files": output_files,
