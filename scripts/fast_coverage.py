@@ -28,6 +28,7 @@ UNIT_TESTS = [
     "tests/unit/test_process_pool.py",
     "tests/unit/test_workflow_interrupt.py",
     "tests/unit/test_release_models.py",
+    "tests/unit/test_preview_delivery.py",
     "tests/unit/test_unified_memory_file_backing.py",
     "tests/unit/test_flux3_integration.py",
     "tests/unit/test_model_downloader_uri.py",
