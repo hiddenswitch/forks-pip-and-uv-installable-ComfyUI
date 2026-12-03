@@ -256,3 +256,14 @@ yield 1024
 yield 1536
 # outputs: [512, 1024, 1536]
 ```
+
+## Queue thumbnails and output caching
+
+The preview frontend caches job outputs across queue refreshes and requests small thumbnails. Build it with Git, Node.js 26 and pnpm, then point the server at the build directory.
+
+```shell
+scripts/build-session-frontend.sh ~/.local/share/comfyui/session-frontend
+comfyui serve --front-end-root ~/.local/share/comfyui/session-frontend
+```
+
+The standard installation uses the frontend from PyPI.

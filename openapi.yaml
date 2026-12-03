@@ -624,6 +624,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Bad request (e.g. malformed pagination cursor).
+  /api/jobs/{job_id}/outputs:
+    get:
+      operationId: getJobOutputDescriptors
+      tags:
+      - queue
+      summary: Get stored job outputs
+      description: Returns files and text grouped by node and output key. Pending and running jobs return empty outputs.
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Stored output descriptors
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, outputs]
+                properties:
+                  id:
+                    type: string
+                  output_revision:
+                    type: string
+                    description: Revision of the stored outputs.
+                  outputs:
+                    type: object
+                    additionalProperties:
+                      type: object
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
   /api/jobs/{job_id}:
     get:
       operationId: getJobDetail
@@ -960,6 +1002,13 @@ paths:
       summary: View or download a file
       description: Serves a file (image, audio, or video) from the input/output/temp directory identified by the query parameters.
       parameters:
+      - name: res
+        in: query
+        description: Maximum thumbnail edge in pixels for eligible JPEG and PNG images.
+        schema:
+          type: integer
+          minimum: 64
+          maximum: 1024
       - name: filename
         in: query
         required: true
@@ -8425,6 +8474,13 @@ paths:
 
         '
       parameters:
+      - name: res
+        in: query
+        description: Maximum thumbnail edge in pixels for eligible JPEG and PNG images.
+        schema:
+          type: integer
+          minimum: 64
+          maximum: 1024
       - in: query
         name: filename
         schema:
@@ -14770,6 +14826,9 @@ components:
       properties:
         id:
           type: string
+        output_revision:
+          type: string
+          description: Changes whenever the server publishes outputs for this job.
         status:
           type: string
           enum:

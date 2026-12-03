@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 import copy
 import collections
 import typing
@@ -15,7 +16,8 @@ class History:
 
     def put(self, queue_item: QueueItem, outputs: dict, status: ExecutionStatus, meta: dict | None = None):
         self.history[queue_item.prompt_id] = HistoryEntry(prompt=public_queue_tuple(queue_item.queue_tuple),
-                                                          outputs=outputs,
+                                                          outputs=copy.deepcopy(outputs),
+                                                          output_revision=uuid.uuid4().hex,
                                                           status=ExecutionStatus(*status).as_dict(),
                                                           meta={} if meta is None else meta)
         while len(self.history) > self.maximum_history_size:

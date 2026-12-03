@@ -118,6 +118,7 @@ class Flags(TypedDict, total=False):
 
 
 class HistoryEntry(TypedDict):
+    output_revision: NotRequired[str]
     prompt: QueueTuple
     outputs: dict
     meta: NotRequired[dict]

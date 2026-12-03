@@ -1444,6 +1444,80 @@ class VAE:
         self._float32_copy = copy
         return copy
 
+    def _resident_wan_decode_memory(self, shape, memory_used):
+        # Wan 2.1 single-frame decoding skips the temporal feature cache and
+        # uses causal-zero convolutions. Try a smaller reservation only when
+        # it can avoid evicting other resident models. This is an optimistic
+        # admission budget, not a replacement for the conservative estimate.
+        if (type(self.first_stage_model) is not wan_vae.WanVAE
+                or len(shape) != 5 or tuple(shape[:3]) != (1, 16, 1)
+                or self.vae_dtype not in (torch.float16, torch.bfloat16)
+                or not model_management.is_device_cuda(self.device)
+                or not model_management.is_nvidia()
+                or model_management.DISABLE_SMART_MEMORY
+                or self.patcher.is_dynamic()
+                or getattr(self.first_stage_model, "comfy_decode_estimate_is_reliable", False)):
+            return None
+
+        # Do not override a custom or subsequently recalibrated estimator.
+        unit = shape[3] * shape[4] * 64 * model_management.dtype_size(self.vae_dtype)
+        if memory_used != 2200 * unit or unit <= 0:
+            return None
+        if (self.patcher.current_loaded_device() != self.device
+                or self.patcher.loaded_size() < self.patcher.model_size()):
+            return None
+
+        # Retain most of the conservative budget for convolution and
+        # attention workspace variability, rather than estimating just activations.
+        budget = 1500 * unit
+        free = model_management.get_free_memory(self.device)
+        reserve = model_management.extra_reserved_memory()
+        minimum = model_management.minimum_inference_memory()
+        if not (max(minimum, budget + reserve) <= free < max(minimum, memory_used + reserve)):
+            return None
+
+        # A failed trial is a performance hint only. Avoid repeating it at
+        # essentially the same free-memory level. Keep just one geometry,
+        # without retaining tensors or sharing state across VAE clones.
+        failed = getattr(self, "_wan_decode_admission_failure", None)
+        key = (tuple(shape), self.vae_dtype, self.device)
+        if failed is not None and failed[0] == key and free < failed[1] + minimum:
+            return None
+        return budget, free
+
+    def _decode_untiled(self, samples_in, vae_options, memory_used):
+        pixel_samples = None
+        with model_prefetch.pause_malloc_graph():
+            model_management.load_models_gpu([self.patcher], memory_required=memory_used, force_full_load=self.disable_offload)
+        free_memory = self.patcher.get_free_memory(self.device)
+        batch_number = int(free_memory / memory_used)
+        batch_number = max(1, batch_number)
+
+        if getattr(self.first_stage_model, "comfy_decode_estimate_is_reliable", False) and memory_used > free_memory:
+            logger.info("VAE decode exceeds available memory. Using tiled decoding.")
+            return None
+
+        # Pre-allocate output for VAEs that support direct buffer writes
+        preallocated = False
+        if getattr(self.first_stage_model, 'comfy_has_chunked_io', False):
+            with model_prefetch.pause_malloc_graph():
+                pixel_samples = torch.empty(self.first_stage_model.decode_output_shape(samples_in.shape, **vae_options), device=self.output_device, dtype=self.vae_output_dtype())
+            preallocated = True
+
+        for x in range(0, samples_in.shape[0], batch_number):
+            samples = samples_in[x:x + batch_number].to(device=self.device, dtype=self.vae_dtype)
+            if preallocated:
+                self.first_stage_model.decode(samples, output_buffer=pixel_samples[x:x+batch_number], **vae_options)
+            else:
+                out = self.first_stage_model.decode(samples, **vae_options).to(device=self.output_device, dtype=self.vae_output_dtype(), copy=True)
+                if pixel_samples is None:
+                    with model_prefetch.pause_malloc_graph():
+                        pixel_samples = torch.empty((samples_in.shape[0],) + tuple(out.shape[1:]), device=self.output_device, dtype=self.vae_output_dtype())
+                pixel_samples[x:x+batch_number].copy_(out)
+                del out
+            self.process_output(pixel_samples[x:x+batch_number])
+        return pixel_samples
+
     def decode(self, samples_in, vae_options={}, latent_format=None):
         """latent_format names a model's latent basis (LATENT["latent_format"]) that this VAE maps to its own input."""
         self.throw_exception_if_invalid()
@@ -1460,35 +1534,23 @@ class VAE:
         with model_management.cuda_device_context(self.device):
             try:
                 memory_used = self.memory_used_decode(samples_in.shape, self.vae_dtype)
-                with model_prefetch.pause_malloc_graph():
-                    model_management.load_models_gpu([self.patcher], memory_required=memory_used, force_full_load=self.disable_offload)
-                free_memory = self.patcher.get_free_memory(self.device)
-                batch_number = int(free_memory / memory_used)
-                batch_number = max(1, batch_number)
-
-                if getattr(self.first_stage_model, "comfy_decode_estimate_is_reliable", False) and memory_used > free_memory:
-                    logger.info("VAE decode exceeds available memory. Using tiled decoding.")
-                    do_tile = True
-                else:
-                    # Pre-allocate output for VAEs that support direct buffer writes
-                    preallocated = False
-                    if getattr(self.first_stage_model, 'comfy_has_chunked_io', False):
-                        with model_prefetch.pause_malloc_graph():
-                            pixel_samples = torch.empty(self.first_stage_model.decode_output_shape(samples_in.shape, **vae_options), device=self.output_device, dtype=self.vae_output_dtype())
-                        preallocated = True
-
-                    for x in range(0, samples_in.shape[0], batch_number):
-                        samples = samples_in[x:x + batch_number].to(device=self.device, dtype=self.vae_dtype)
-                        if preallocated:
-                            self.first_stage_model.decode(samples, output_buffer=pixel_samples[x:x+batch_number], **vae_options)
-                        else:
-                            out = self.first_stage_model.decode(samples, **vae_options).to(device=self.output_device, dtype=self.vae_output_dtype(), copy=True)
-                            if pixel_samples is None:
-                                with model_prefetch.pause_malloc_graph():
-                                    pixel_samples = torch.empty((samples_in.shape[0],) + tuple(out.shape[1:]), device=self.output_device, dtype=self.vae_output_dtype())
-                            pixel_samples[x:x+batch_number].copy_(out)
-                            del out
-                        self.process_output(pixel_samples[x:x+batch_number])
+                resident_attempt = self._resident_wan_decode_memory(samples_in.shape, memory_used)
+                if resident_attempt is not None:
+                    resident_memory, free = resident_attempt
+                    try:
+                        pixel_samples = self._decode_untiled(samples_in, vae_options, resident_memory)
+                    except Exception as e:
+                        model_management.raise_non_oom(e)
+                        self._wan_decode_admission_failure = ((tuple(samples_in.shape), self.vae_dtype, self.device), free)
+                    if pixel_samples is None:
+                        # The failed attempt's frame and traceback are gone.
+                        # Retry full-frame decoding with the original memory
+                        # reservation before changing the output via tiling.
+                        logger.info("Retrying Wan single-frame VAE decode with the conservative memory reservation.")
+                        model_management.soft_empty_cache()
+                if pixel_samples is None:
+                    pixel_samples = self._decode_untiled(samples_in, vae_options, memory_used)
+                do_tile = pixel_samples is None
             except Exception as e:
                 model_management.raise_non_oom(e)
                 logger.warning("Warning: Ran out of memory when regular VAE decoding, retrying with tiled VAE decoding.")

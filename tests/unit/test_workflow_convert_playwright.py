@@ -733,22 +733,27 @@ class TestFrontendParity:
             pytest.skip("Chromium is unavailable")
         workflow = _load_template_workflow("image_p_h3_image_edit")
         source = next(node for node in workflow["nodes"] if node["type"] == "PrimitiveStringMultiline")
-        source["widgets_values"][0] = "Change the lighting to moonlight."
-        outputs = _app_page.evaluate("""async workflow => {
+        prompt = "Change the lighting to moonlight."
+        outputs = _app_page.evaluate("""async ([workflow, sourceId, prompt]) => {
             const app = window.comfyAPI.app.app;
             const outputs = [];
             for (let i = 0; i < 2; i++) {
                 await app.loadGraphData(workflow, true, true);
+                if (i === 0) {
+                    const widget = app.graph.getNodeById(sourceId).widgets.find(w => w.name === "value");
+                    widget.value = prompt;
+                    widget.callback?.(prompt);
+                }
                 const result = await app.graphToPrompt();
                 outputs.push(result.output);
                 workflow = result.workflow;
             }
             return outputs;
-        }""", workflow)
+        }""", [workflow, source["id"], prompt])
         for output in outputs:
             inputs = next(node["inputs"] for node in output.values() if node["class_type"] == "TextGenerateV2")
             assert inputs["prompt"] == [str(source["id"]), 0]
-            assert source["widgets_values"][0] in output[str(source["id"])]["inputs"].values()
+            assert prompt in output[str(source["id"])]["inputs"].values()
             image_id, slot = inputs["images.image1"]
             assert output[image_id]["class_type"] == "LoadImage"
             assert slot == 0

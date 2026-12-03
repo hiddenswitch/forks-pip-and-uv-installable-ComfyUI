@@ -2380,6 +2380,9 @@ class JobListItem(BaseModel):
         extra='allow',
     )
     id: str
+    output_revision: str | None = Field(
+        None, description='Changes whenever the server publishes outputs for this job.'
+    )
     status: Status16
     create_time: float
     execution_start_time: float | None = None

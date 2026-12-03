@@ -28,6 +28,7 @@ class JobStatus:
     FAILED = 'failed'
     CANCELLED = 'cancelled'
 
+    TERMINAL = frozenset({COMPLETED, FAILED, CANCELLED})
     ALL = [PENDING, IN_PROGRESS, COMPLETED, FAILED, CANCELLED]
 
 
@@ -55,17 +56,19 @@ PREVIEWABLE_MEDIA_TYPES = frozenset({'images', 'video', 'audio', '3d', 'text'})
 
 # 3D file extensions for preview fallback (no dedicated media_type exists)
 THREE_D_EXTENSIONS = frozenset({'.obj', '.fbx', '.gltf', '.glb', '.usdz'})
+_THREE_D_EXTENSION_LENGTH = max(map(len, THREE_D_EXTENSIONS))
 
 # Text file extensions for preview fallback (the formats SaveText can produce)
 TEXT_EXTENSIONS = frozenset({'.txt', '.md', '.json'})
 
 
 def has_3d_extension(filename: str) -> bool:
-    lower = filename.lower()
+    # Custom UI outputs can be large report strings. Only inspect the suffix.
+    lower = filename[-_THREE_D_EXTENSION_LENGTH:].lower()
     return any(lower.endswith(ext) for ext in THREE_D_EXTENSIONS)
 
 
-def normalize_output_item(item):
+def normalize_output_item(item, media_type=None):
     """Normalize a single output list item for the jobs API.
 
     Returns the normalized item, or None to exclude it.
@@ -74,7 +77,7 @@ def normalize_output_item(item):
     if item is None:
         return None
     if isinstance(item, str):
-        if has_3d_extension(item):
+        if media_type != 'text' and has_3d_extension(item):
             return {'filename': item, 'type': 'output', 'subfolder': '', 'mediaType': '3d'}
         return None
     if isinstance(item, dict):
@@ -103,11 +106,54 @@ def normalize_outputs(outputs: dict) -> dict:
             for item in items:
                 if item is None:
                     continue
-                norm = normalize_output_item(item)
+                norm = normalize_output_item(item, media_type)
                 normalized_items.append(norm if norm is not None else item)
             normalized_node[media_type] = normalized_items
         normalized[node_id] = normalized_node
     return normalized
+
+
+def _descriptor_item(item, media_type: str) -> Optional[dict]:
+    if not isinstance(item, dict):
+        return normalize_output_item(item, media_type)
+    if isinstance(item.get('filename'), str) or (
+        media_type == 'text' and isinstance(item.get('content'), str)
+    ):
+        return item
+    return None
+
+
+def project_job_outputs(outputs: dict) -> dict:
+    """Return file descriptors and text using the same node and output keys as job detail."""
+    projected = {}
+    for node_id, node_outputs in outputs.items():
+        if not isinstance(node_outputs, dict):
+            continue
+        node = {}
+        for media_type, items in node_outputs.items():
+            if media_type == 'text' and isinstance(items, str):
+                node[media_type] = items
+                continue
+            if media_type == 'animated':
+                if isinstance(items, (list, tuple)):
+                    node[media_type] = items
+                continue
+            if not isinstance(items, (list, tuple)):
+                continue
+            selected = []
+            for item in items:
+                if media_type == 'text' and isinstance(item, str):
+                    selected.append(item)
+                    continue
+                normalized = _descriptor_item(item, media_type)
+                if normalized is not None:
+                    selected.append(normalized)
+            if selected:
+                node[media_type] = selected
+        if node and (len(node) > 1 or 'animated' not in node):
+            projected[node_id] = node
+    return projected
+
 
 # Text preview truncation limit (1024 characters) to prevent preview_output bloat
 TEXT_PREVIEW_MAX_LENGTH = 1024
@@ -157,7 +203,7 @@ def is_previewable(media_type: str, item: dict) -> bool:
     # Check format field (MIME type).
     # Maintains backwards compatibility with how custom node outputs are handled in the frontend.
     fmt = item.get('format', '')
-    if fmt and (fmt.startswith('video/') or fmt.startswith('audio/')):
+    if isinstance(fmt, str) and fmt.startswith(('video/', 'audio/')):
         return True
 
     # Check for 3D and text files by extension
@@ -208,26 +254,19 @@ def normalize_queue_item(item, status: str) -> dict:
     })
 
 
-def normalize_history_item(prompt_id: str, history_item: dict, include_outputs: bool = False) -> dict:
-    """Convert history item dict to unified job dict."""
+def _normalize_history_metadata(prompt_id: str, history_item: dict) -> dict:
     prompt_tuple = history_item['prompt']
 
     if isinstance(prompt_tuple, dict):
         priority = prompt_tuple.get("priority", 0)
         extra_data = prompt_tuple.get("extra_data", {})
-        prompt = prompt_tuple.get("prompt") if include_outputs else {}
     else:
         priority = prompt_tuple[0]
         extra_data = prompt_tuple[3] if len(prompt_tuple) > 3 else {}
-        prompt = prompt_tuple[2] if include_outputs and len(prompt_tuple) > 2 else {}
     create_time, workflow_id = _extract_job_metadata(extra_data)
 
     status_info = history_item.get('status', {})
     status_str = status_info.get('status_str') if status_info else None
-
-    outputs = history_item.get('outputs', {})
-    outputs_count, preview_output = get_outputs_summary(outputs)
-    previewable_outputs_count = count_previewable_outputs(outputs)
 
     execution_error = None
     execution_start_time = None
@@ -260,9 +299,6 @@ def normalize_history_item(prompt_id: str, history_item: dict, include_outputs: 
         'status': status,
         'priority': priority,
         'create_time': create_time,
-        'outputs_count': outputs_count,
-        'previewable_outputs_count': previewable_outputs_count,
-        'preview_output': preview_output,
     }
     job.update(prune_dict({
         'execution_start_time': execution_start_time,
@@ -271,9 +307,26 @@ def normalize_history_item(prompt_id: str, history_item: dict, include_outputs: 
         'workflow_id': workflow_id,
     }))
 
+    return job
+
+
+def _add_history_outputs(job: dict, outputs: dict) -> None:
+    job['outputs_count'], job['preview_output'] = get_outputs_summary(outputs)
+    job['previewable_outputs_count'] = count_previewable_outputs(outputs)
+
+
+def normalize_history_item(prompt_id: str, history_item: dict, include_outputs: bool = False) -> dict:
+    job = _normalize_history_metadata(prompt_id, history_item)
+    outputs = history_item.get('outputs', {})
+    _add_history_outputs(job, outputs)
     if include_outputs:
+        item = history_item['prompt']
+        if isinstance(item, dict):
+            prompt, extra_data = item.get('prompt'), item.get('extra_data', {})
+        else:
+            prompt, extra_data = item[2], item[3] if len(item) > 3 else {}
         job['outputs'] = normalize_outputs(outputs)
-        job['execution_status'] = status_info
+        job['execution_status'] = history_item.get('status', {})
         job['execution_meta'] = history_item.get('meta', {})
         job['workflow'] = {
             'prompt': prompt,
@@ -309,13 +362,13 @@ def get_outputs_summary(outputs: dict) -> tuple[int, Optional[dict]]:
             continue
         for media_type, items in node_outputs.items():
             # 'animated' is a boolean flag, not actual output items
-            if media_type == 'animated' or not isinstance(items, list):
+            if media_type == 'animated' or not isinstance(items, (list, tuple)):
                 continue
 
             for item in items:
                 if not isinstance(item, dict):
                     # Handle text outputs (non-dict items like strings or tuples)
-                    normalized = normalize_output_item(item)
+                    normalized = normalize_output_item(item, media_type)
                     if normalized is None:
                         # Not a 3D file string — check for text preview
                         if media_type == 'text':
@@ -340,7 +393,7 @@ def get_outputs_summary(outputs: dict) -> tuple[int, Optional[dict]]:
                 if preview_output is not None:
                     continue
 
-                if is_previewable(media_type, item):
+                if _descriptor_item(item, media_type) is not None and is_previewable(media_type, item):
                     enriched = {
                         **item,
                         'nodeId': node_id,
@@ -373,14 +426,11 @@ def count_previewable_outputs(outputs: dict) -> int:
         if not isinstance(node_outputs, dict):
             continue
         for media_type, items in node_outputs.items():
-            if media_type == 'animated' or not isinstance(items, list):
+            if media_type == 'animated' or not isinstance(items, (list, tuple)):
                 continue
             for item in items:
-                if not isinstance(item, dict):
-                    item = normalize_output_item(item)
-                    if item is None:
-                        continue
-                if is_previewable(media_type, item):
+                item = _descriptor_item(item, media_type)
+                if item is not None and is_previewable(media_type, item):
                     count += 1
     return count
 
@@ -511,12 +561,11 @@ def get_all_jobs(
         for item in queued:
             jobs.append(normalize_queue_item(item, JobStatus.PENDING))
 
-    history_statuses = {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
-    requested_history_statuses = history_statuses & set(status_filter)
+    requested_history_statuses = JobStatus.TERMINAL.intersection(status_filter)
     if requested_history_statuses:
         for prompt_id, history_item in history.items():
-            job = normalize_history_item(prompt_id, history_item)
-            if job.get('status') in requested_history_statuses:
+            job = _normalize_history_metadata(prompt_id, history_item)
+            if job['status'] in requested_history_statuses:
                 jobs.append(job)
 
     if workflow_id:
@@ -530,6 +579,13 @@ def get_all_jobs(
         jobs = jobs[offset:]
     if limit is not None:
         jobs = jobs[:limit]
+
+    for job in jobs:
+        if job['status'] in JobStatus.TERMINAL:
+            entry = history[job['id']]
+            _add_history_outputs(job, entry.get('outputs', {}))
+            if entry.get('output_revision') is not None:
+                job['output_revision'] = entry['output_revision']
 
     return (jobs, total_count)
 

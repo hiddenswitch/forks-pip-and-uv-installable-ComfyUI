@@ -19,6 +19,7 @@ import threading
 import time
 import traceback
 import typing
+import uuid
 
 from opentelemetry.trace import Status
 from opentelemetry.trace import StatusCode
@@ -1723,12 +1724,12 @@ class PromptQueue(AbstractPromptQueue):
 
             history_entry: HistoryEntry = {
                 "prompt": public_queue_tuple(prompt.queue_tuple if isinstance(prompt, QueueItem) else prompt),
-                "outputs": copy.deepcopy(outputs_),
+                **copy.deepcopy(history_result),
+                "output_revision": uuid.uuid4().hex,
             }
             if status_dict is not None:
                 history_entry["status"] = status_dict
             self.history[prompt[1]] = history_entry
-            self.history[prompt[1]].update(history_result)
             self.server.queue_updated()
             if queue_item.completed:
                 queue_item.completed.set_result(outputs_)
@@ -1793,6 +1794,22 @@ class PromptQueue(AbstractPromptQueue):
                     self.server.queue_updated()
                     return True
         return False
+
+    def get_job_list_snapshot(self, include_history):
+        with self.mutex:
+            return (*self.get_current_queue_volatile(), self.history.copy() if include_history else {})
+
+    def get_job_outputs_snapshot(self, prompt_id):
+        """Read a job's published outputs and their revision under the queue lock."""
+        with self.mutex:
+            if prompt_id in self.currently_running:
+                return {}, None
+            if any(item.prompt_id == prompt_id for item in self.queue):
+                return {}, None
+            item = self.history.get(prompt_id)
+            if item is not None:
+                return item.get('outputs', {}), item.get('output_revision')
+            return None
 
     def get_history(self, prompt_id=None, max_items=None, offset=-1, map_function=None):
         with self.mutex:

@@ -73,3 +73,27 @@ def test_interruption_stays_cancelled_in_jobs():
     job = normalize_history_item('cancelled', history.copy('cancelled')['cancelled'])
     assert job['status'] == 'cancelled'
     assert job['execution_end_time'] == 125
+
+
+@pytest.mark.asyncio
+async def test_distributed_snapshots_follow_republished_job():
+    from comfy.distributed.distributed_prompt_queue import DistributedPromptQueue
+
+    queue = DistributedPromptQueue(is_callee=False)
+    item = QueueItem(QueueTuple(0, 'same', {}, {}, []), None)
+    status = ExecutionStatus('success', True, [])
+    outputs = {'1': {'text': ['first']}}
+    queue._caller_history.put(item, outputs, status)
+    _, _, snapshot = queue.get_job_list_snapshot(include_history=True)
+    first_revision = snapshot['same']['output_revision']
+    outputs['1']['text'][0] = 'second'
+    queue._caller_local_in_progress['same'] = item
+    assert queue.get_job_list_snapshot(include_history=False) == ([], [item.queue_tuple], {})
+    assert queue.get_job_outputs_snapshot('same') == ({}, None)
+    del queue._caller_local_in_progress['same']
+    queue._caller_history.put(item, outputs, status)
+    published, revision = queue.get_job_outputs_snapshot('same')
+    assert published == outputs
+    assert revision != first_revision
+    assert snapshot['same']['outputs']['1']['text'] == ['first']
+    assert queue.get_job_outputs_snapshot('unknown') is None

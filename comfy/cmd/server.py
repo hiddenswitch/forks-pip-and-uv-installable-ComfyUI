@@ -23,6 +23,7 @@ import logging
 import mimetypes
 import os
 import socket
+import stat
 import struct
 import sys
 import traceback
@@ -69,10 +70,12 @@ from comfy_execution.jobs import cancel_job
 from comfy_execution.jobs import get_all_jobs
 from comfy_execution.jobs import get_job
 from comfy_execution.jobs import get_job_create_times
+from comfy_execution.jobs import project_job_outputs
 from comfy_execution.jobs import validate_job_id
 
 from . import execution
 from . import folder_paths
+from ..app import view_thumbnails
 from ..app.node_replace_manager import NodeReplaceManager
 from ..app.assets.manager import AssetManager, default_asset_manager
 from ..client.client_types import FileOutput
@@ -343,6 +346,7 @@ class PromptServer(ExecutorToClientProgress):
         # todo: this is probably read by custom nodes elsewhere
         self.supports: List[str] = ["custom_nodes_from_web"]
         self.prompt_queue: AbstractPromptQueue | AsyncAbstractPromptQueue | None = execution.PromptQueue(self)
+        self.view_thumbnails = view_thumbnails.ViewThumbnails()
         self.loop: AbstractEventLoop = loop
         self.messages: asyncio.Queue = asyncio.Queue()
         self.client_session: Optional[aiohttp.ClientSession] = None
@@ -716,11 +720,36 @@ class PromptServer(ExecutorToClientProgress):
                     except ValueError:
                         return web.Response(status=400)
 
-                if os.path.isfile(file):
-                    # todo: any image file we upload that browsers don't support, we should encode a preview
-                    # todo: image handling has to be a little bit more standardized, sometimes we want a Pillow Image, sometimes
-                    # we want something that will render to the user, sometimes we want tensors
-                    if 'preview' in request.rel_url.query or file.endswith(".exr"):
+                try:
+                    source_stat = os.stat(file)
+                except (OSError, ValueError):
+                    return web.Response(status=404)
+
+                if stat.S_ISREG(source_stat.st_mode):
+                    res = request.rel_url.query.get('res', '')
+                    can_resize = (
+                        res.isascii() and res.isdecimal() and len(res) <= 4
+                        and view_thumbnails.MIN_SIZE <= int(res) <= view_thumbnails.MAX_SIZE
+                        and 'channel' not in request.rel_url.query
+                        and filename.lower().endswith(view_thumbnails.IMAGE_EXTENSIONS)
+                    )
+                    if can_resize:
+                        preview = request.rel_url.query.get('preview')
+                        webp, quality = False, None
+                        if preview is not None:
+                            preview_info = preview.split(';')
+                            webp = preview_info[0] != 'jpeg'
+                            try:
+                                quality = max(0, min(100, int(preview_info[-1])))
+                            except ValueError:
+                                quality = 90
+                        thumbnail = await self.view_thumbnails.response(
+                            request, file, view_thumbnails.SourceVersion.from_stat(source_stat),
+                            size=int(res), webp=webp, quality=quality,
+                        )
+                        if thumbnail is not None:
+                            return thumbnail
+                    elif 'preview' in request.rel_url.query or file.endswith(".exr"):
                         with open_image(file) as img:
                             preview_info = request.rel_url.query.get("preview", "jpeg;90").split(';')
                             image_format = preview_info[0]
@@ -989,14 +1018,14 @@ class PromptServer(ExecutorToClientProgress):
                         status=400
                     )
 
-            running, queued = self.prompt_queue.get_current_queue_volatile()
-            history = self.prompt_queue.get_history()
-
-            running = _remove_sensitive_from_queue(running)
-            queued = _remove_sensitive_from_queue(queued)
+            running, queued, history = self.prompt_queue.get_job_list_snapshot(
+                include_history=status_filter is None or not JobStatus.TERMINAL.isdisjoint(status_filter)
+            )
 
             jobs, total = get_all_jobs(
-                running, queued, history,
+                _remove_sensitive_from_queue(running),
+                _remove_sensitive_from_queue(queued),
+                history,
                 status_filter=status_filter,
                 workflow_id=workflow_id,
                 sort_by=sort_by,
@@ -1041,6 +1070,18 @@ class PromptServer(ExecutorToClientProgress):
                 )
 
             return web.json_response(job)
+
+        @routes.get("/api/jobs/{job_id}/outputs")
+        async def get_job_outputs(request):
+            job_id = request.match_info["job_id"]
+            snapshot = self.prompt_queue.get_job_outputs_snapshot(job_id)
+            if snapshot is None:
+                return web.json_response({"error": "Job not found"}, status=404)
+            outputs, revision = snapshot
+            body = {"id": job_id, "outputs": project_job_outputs(outputs)}
+            if revision is not None:
+                body["output_revision"] = revision
+            return web.json_response(body)
 
         def _cancel_job_by_id(job_id):
             """Cancel a single job by id using the queue's existing mechanics.

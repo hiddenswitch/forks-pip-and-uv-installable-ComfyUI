@@ -121,6 +121,19 @@ class AbstractPromptQueue(metaclass=ABCMeta):
         """
         pass
 
+    def get_job_list_snapshot(self, include_history: bool):
+        return (*self.get_current_queue_volatile(), self.get_history() if include_history else {})
+
+    def get_job_outputs_snapshot(self, prompt_id: str):
+        running, queued = self.get_current_queue_volatile()
+        for item in (*running, *queued):
+            if (item.prompt_id if isinstance(item, QueueItem) else item[1]) == prompt_id:
+                return {}, None
+        entry = self.get_history(prompt_id).get(prompt_id)
+        if entry is not None:
+            return entry['outputs'], entry.get('output_revision')
+        return None
+
     def get_current_queue_volatile(self) -> AbstractPromptQueueGetCurrentQueueItems:
         """
         A workaround to "improve performance with large number of queued prompts",

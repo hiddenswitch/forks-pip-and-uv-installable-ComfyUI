@@ -188,6 +188,17 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
         """
         return [], [item.queue_tuple for item in self._caller_local_in_progress.values()]
 
+    def get_job_list_snapshot(self, include_history):
+        return (*self.get_current_queue(), self._caller_history.history.copy() if include_history else {})
+
+    def get_job_outputs_snapshot(self, prompt_id):
+        if prompt_id in self._caller_local_in_progress:
+            return {}, None
+        entry = self._caller_history.history.get(prompt_id)
+        if entry is not None:
+            return entry['outputs'], entry.get('output_revision')
+        return None
+
     def get_tasks_remaining(self) -> int:
         """
         In a distributed queue, shows only the items that this caller is currently waiting for
