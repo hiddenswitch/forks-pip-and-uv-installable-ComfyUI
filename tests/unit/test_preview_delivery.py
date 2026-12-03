@@ -5,13 +5,13 @@ from PIL import Image
 
 from comfy.cmd import latent_preview
 from comfy.cli_args_types import LatentPreviewMethod
+from comfy.execution_context import context_execute_prompt, current_execution_context
 from comfy.latent_formats import SD15
 from comfy_execution.progress import BinaryEventTypes, WebUIProgressHandler
 
 
 @pytest.mark.parametrize("installed", [False, True])
 def test_taesd_uses_local_decoder_or_falls_back(monkeypatch, installed):
-    monkeypatch.setattr(latent_preview.args, "preview_method", LatentPreviewMethod.TAESD)
     filename = "taesd_decoder.safetensors"
     monkeypatch.setattr(latent_preview.folder_paths, "get_filename_list", lambda folder: [filename] if installed else [])
     resolve = Mock(return_value=filename)
@@ -19,7 +19,9 @@ def test_taesd_uses_local_decoder_or_falls_back(monkeypatch, installed):
     decoder = Mock()
     monkeypatch.setattr(latent_preview, "TAESD", decoder)
 
-    previewer = latent_preview.get_previewer("cpu", SD15())
+    ctx = current_execution_context()
+    with context_execute_prompt(ctx.server, "prompt", ctx.progress_registry, preview_method_override=LatentPreviewMethod.TAESD):
+        previewer = latent_preview.get_previewer("cpu", SD15())
 
     if installed:
         resolve.assert_called_once_with("vae_approx", filename, latent_preview.KNOWN_APPROX_VAES)

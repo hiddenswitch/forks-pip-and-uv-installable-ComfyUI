@@ -124,7 +124,11 @@ def _assert_fresh_server_nodes(base, expected):
                     time.sleep(1)
             else:
                 raise AssertionError('Server readiness timeout: ' + log_path.read_text(errors='replace')[-12000:])
-            assert expected <= info.keys(), f'Nodes missing from fresh server: {sorted(expected - info.keys())}'
+            missing = expected - info.keys()
+            assert not missing, (
+                f'Nodes missing from fresh server: {sorted(missing)}\n'
+                + log_path.read_text(errors='replace')[-16000:]
+            )
             assert 'IPAdapterPlus is not installed' not in json.dumps(info)
             with urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=30) as response:
                 assert response.status == 200
