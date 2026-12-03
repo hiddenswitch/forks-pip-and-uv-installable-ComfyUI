@@ -37,7 +37,7 @@ def test_issue_64_unload_clone_ignores_manageable_without_clone_identity(monkeyp
     target = _model_patcher()
     unrelated_model = _StubManageable()
     unrelated = model_management.LoadedModel(unrelated_model)
-    model_management.current_loaded_models.append(unrelated)
+    monkeypatch.setattr(model_management, "current_loaded_models", [unrelated])
     keep_loaded = None
 
     def capture_free_memory(memory_required, device, keep_loaded_arg):
@@ -45,10 +45,7 @@ def test_issue_64_unload_clone_ignores_manageable_without_clone_identity(monkeyp
         keep_loaded = keep_loaded_arg
 
     monkeypatch.setattr(model_management, "free_memory", capture_free_memory)
-    try:
-        model_management._unload_model_and_clones(target)
-    finally:
-        model_management.current_loaded_models.clear()
+    model_management._unload_model_and_clones(target)
 
     assert keep_loaded == [unrelated]
 
@@ -59,7 +56,7 @@ def test_issue_65_unloading_resident_clone_invalidates_caller_residency(monkeypa
     resident.model_load()
     caller_clone = resident_patcher.clone()
     assert caller_clone.loaded_size() == caller_clone.model_size()
-    model_management.current_loaded_models.append(resident)
+    monkeypatch.setattr(model_management, "current_loaded_models", [resident])
 
     def unload_except_kept(memory_required, device, keep_loaded):
         unloaded = []
@@ -80,13 +77,10 @@ def test_issue_65_unloading_resident_clone_invalidates_caller_residency(monkeypa
         return load(*args, **kwargs)
 
     monkeypatch.setattr(caller_clone, "load", record_load)
-    try:
-        model_management._unload_model_and_clones(caller_clone)
-        assert resident_patcher.loaded_size() == 0
-        assert caller_clone.loaded_size() == 0
+    model_management._unload_model_and_clones(caller_clone)
+    assert resident_patcher.loaded_size() == 0
+    assert caller_clone.loaded_size() == 0
 
-        model_management._load_models_gpu([caller_clone], force_full_load=True)
-        assert load_calls == 1
-        assert caller_clone.loaded_size() == caller_clone.model_size()
-    finally:
-        model_management.current_loaded_models.clear()
+    model_management._load_models_gpu([caller_clone], force_full_load=True)
+    assert load_calls == 1
+    assert caller_clone.loaded_size() == caller_clone.model_size()

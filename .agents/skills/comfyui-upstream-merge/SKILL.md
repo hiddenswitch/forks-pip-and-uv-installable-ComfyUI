@@ -21,7 +21,8 @@ and read their bodies; good examples are `c21040627`, `3e6191ffd`, `cf72794f5`, 
 2. `git merge --no-ff comfyui/master`. Never resolve a whole directory with "ours". Upstream renames
    that need moving (`comfy_extras/nodes_*.py` → `comfy_extras/nodes/`, `tests-unit/` →
    `tests/unit/`, root modules → `comfy/cmd/`) keep the fork's location and package-relative imports.
-3. `requirements.txt` stays deleted. Move upstream pin bumps into `pyproject.toml`, then
+3. `requirements.txt` stays deleted. Preserve the fork’s dependency ranges in `pyproject.toml`. Keep the frontend unpinned.
+   Apply updates to existing exact pins, then run
    `ci/generate-locks.sh --upgrade-package <pkg> ...` and check that only those package families moved
    (diff torch and triton across all seven locks; `--upgrade` alone moves them).
 4. When upstream removes a feature, remove it from the fork's own surfaces too (CLI/typer options,

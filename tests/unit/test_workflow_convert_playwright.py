@@ -23,6 +23,7 @@ from functools import cache
 from importlib.metadata import distributions, version as pkg_version
 from importlib.resources import files
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -255,7 +256,7 @@ def _get_static_dir() -> Path:
     return Path(comfyui_frontend_package.__path__[0]) / "static"
 
 
-def _start_static_server(port: int, object_info_json: str) -> asyncio.AbstractEventLoop:
+def _start_static_server(port: int, extension_dirs) -> asyncio.AbstractEventLoop:
     """Start an aiohttp server in a background thread, return the event loop."""
     import aiohttp
     from aiohttp import web
@@ -292,6 +293,20 @@ def _start_static_server(port: int, object_info_json: str) -> asyncio.AbstractEv
     app = web.Application()
     app.router.add_get("/", _index_handler)
     app.router.add_get("/ws", _ws_handler)
+    extension_urls = []
+    for name, directory in extension_dirs.items():
+        base_url = "/extensions/" + quote(name)
+        app.router.add_static(base_url, directory)
+        extension_urls.extend(
+            f"{base_url}/{script.relative_to(directory).as_posix()}"
+            for script in sorted(Path(directory).rglob("*.js"))
+        )
+
+    async def _extensions_handler(request):
+        return web.json_response(extension_urls)
+
+    app.router.add_get("/api/extensions", _extensions_handler)
+    app.router.add_get("/extensions", _extensions_handler)
     app.router.add_static("/", static_dir)
 
     loop = asyncio.new_event_loop()
@@ -350,9 +365,9 @@ def _server_port():
 
 
 @pytest.fixture(scope="session")
-def _static_server(_server_port, _object_info_json):
+def _static_server(_server_port, _real_nodes):
     """Start the static file server for the session."""
-    loop, stop_event = _start_static_server(_server_port, _object_info_json)
+    loop, stop_event = _start_static_server(_server_port, _real_nodes.EXTENSION_WEB_DIRS)
     yield _server_port
     if stop_event is not None:
         loop.call_soon_threadsafe(stop_event.set)
@@ -451,7 +466,6 @@ def _app_page(_static_server, _object_info_json, _real_nodes):
         page.route("**/settings/**", _handle_json_empty_dict)
         page.route("**/settings", _handle_json_empty_dict)
         page.route("**/embeddings", _handle_json_empty_list)
-        page.route("**/extensions", _handle_json_empty_list)
         page.route("**/prompt", _handle_prompt)
         page.route("**/users", _handle_users)
         page.route("**/workflow_templates", _handle_workflow_templates)
@@ -714,6 +728,31 @@ def _get_frontend_output(
 @pytest.mark.slow
 @pytest.mark.skipif(not _real_nodes_available(), reason="node system not available")
 class TestFrontendParity:
+    def test_h3_edit_preserves_connected_prompt_after_reopening(self, _app_page):
+        if _app_page is None:
+            pytest.skip("Chromium is unavailable")
+        workflow = _load_template_workflow("image_p_h3_image_edit")
+        source = next(node for node in workflow["nodes"] if node["type"] == "PrimitiveStringMultiline")
+        source["widgets_values"][0] = "Change the lighting to moonlight."
+        outputs = _app_page.evaluate("""async workflow => {
+            const app = window.comfyAPI.app.app;
+            const outputs = [];
+            for (let i = 0; i < 2; i++) {
+                await app.loadGraphData(workflow, true, true);
+                const result = await app.graphToPrompt();
+                outputs.push(result.output);
+                workflow = result.workflow;
+            }
+            return outputs;
+        }""", workflow)
+        for output in outputs:
+            inputs = next(node["inputs"] for node in output.values() if node["class_type"] == "TextGenerateV2")
+            assert inputs["prompt"] == [str(source["id"]), 0]
+            assert source["widgets_values"][0] in output[str(source["id"])]["inputs"].values()
+            image_id, slot = inputs["images.image1"]
+            assert output[image_id]["class_type"] == "LoadImage"
+            assert slot == 0
+
     @pytest.mark.parametrize("template_id", _ui_template_ids())
     def test_convert_matches_frontend(self, template_id, _app_page, _real_nodes):
         from comfy.component_model.workflow_convert import convert_ui_to_api

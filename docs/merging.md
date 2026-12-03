@@ -1,5 +1,12 @@
 # Upstream merge compatibility
 
+## Dependency ranges
+
+Preserve dependency ranges during merges. When a supported version breaks a
+workflow, reproduce the failure, fix it, and run the original workflow and
+the full local regression suites against that version. Keep the frontend
+dependency open to newer releases.
+
 ## PromptServer references
 
 Built-in nodes report execution progress through the current execution context,

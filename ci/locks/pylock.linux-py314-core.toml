@@ -226,9 +226,9 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/ab/b2/407ae48b1ea01a6
 
 [[packages]]
 name = "comfyui-frontend-package"
-version = "1.59.17"
-sdist = { url = "https://files.pythonhosted.org/packages/79/6c/5d944f623f4595aee8bd2b4a490574ab9db15dceb48b7e561038b1fbafb3/comfyui_frontend_package-1.59.17.tar.gz", upload-time = 2026-12-02T01:21:01Z, size = 29534322, hashes = { sha256 = "08455563bb814ced3aa505f164edde88f012d91bb4571855cb74b30e898688ea" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/75/b9/ad02b9e0ddd7aa4960bd9d64b7bb8b67b7e180934ac1e30a54fb5dc49c20/comfyui_frontend_package-1.59.17-py3-none-any.whl", upload-time = 2026-12-02T01:20:58Z, size = 30583612, hashes = { sha256 = "16dc63f20a909f14c61807e9ea60c640cdfc6e733e872211fbe2865d3b941b1f" } }]
+version = "1.60.3"
+sdist = { url = "https://files.pythonhosted.org/packages/5f/9f/2767e9d083dc25fb2f821daf87cad1db60cdc08fee3aba1f3389ed2ff1de/comfyui_frontend_package-1.60.3.tar.gz", upload-time = 2026-12-02T01:26:28Z, size = 29647681, hashes = { sha256 = "6921bec7226dd2eae37b3f2ac7036aba4d7d6af26ee348762b30d780e1e33de8" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/be/e5/f2fa96a589d8b2f44e4846eee92a68c6e01169fabf5cde0d59c590888057/comfyui_frontend_package-1.60.3-py3-none-any.whl", upload-time = 2026-12-02T01:26:26Z, size = 30717440, hashes = { sha256 = "382cd7cdc06b13815232e3f644de75f39334e55d3c4e4212682d0e4e68c84786" } }]
 
 [[packages]]
 name = "comfyui-manager"
