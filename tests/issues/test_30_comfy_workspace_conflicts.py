@@ -84,7 +84,8 @@ def comfyui_workspace(tmp_path_factory):
     # 4. Install comfystream with the specific comfyui override
     overrides_content = f"comfyui@git+{COMFYUI_LTS_REPO}@{COMFYUI_LTS_COMMIT}"
     overrides_file = workspace_root / "overrides.txt"
-    overrides_file.write_text(overrides_content)
+    # The pinned LTS parser passes None to ConfigArgParse._open_config_files.
+    overrides_file.write_text(f"{overrides_content}\nconfigargparse==1.7.7\n")
 
     # Using an absolute path for the overrides file is safest for shell execution.
     install_comfystream_cmd_str = (

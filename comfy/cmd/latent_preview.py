@@ -111,13 +111,14 @@ def get_previewer(device, latent_format):
     if method is not None and method != LatentPreviewMethod.NoPreviews:
         # TODO previewer methods
         taesd_decoder_path = None
-        if latent_format.taesd_decoder_name is not None:
+        if method == LatentPreviewMethod.TAESD and latent_format.taesd_decoder_name is not None:
             taesd_decoder_path = next(
                 (fn for fn in folder_paths.get_filename_list("vae_approx")
                  if fn.startswith(latent_format.taesd_decoder_name)),
-                ""
+                None
             )
-            taesd_decoder_path = get_or_download("vae_approx", taesd_decoder_path, KNOWN_APPROX_VAES)
+            if taesd_decoder_path is not None:
+                taesd_decoder_path = get_or_download("vae_approx", taesd_decoder_path, KNOWN_APPROX_VAES)
 
         if method == LatentPreviewMethod.Auto:
             method = LatentPreviewMethod.Latent2RGB

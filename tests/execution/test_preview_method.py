@@ -27,7 +27,7 @@ SERVER_URL = os.environ.get("COMFYUI_SERVER", "http://localhost:8988")
 SERVER_HOST = SERVER_URL.replace("http://", "").replace("https://", "")
 
 # Use existing inference graph fixture
-GRAPH_FILE = files("tests.inference").joinpath("graphs", "default_graph_sdxl1_0.json")
+GRAPH_FILE = files("tests.inference.workflows").joinpath("default-0.json")
 
 
 def is_server_running() -> bool:
@@ -151,7 +151,7 @@ class PreviewMethodClient:
 
 
 def load_graph() -> dict:
-    """Load the SDXL graph fixture with randomized seed."""
+    """Load the default graph fixture with randomized seed."""
     with open(GRAPH_FILE) as f:
         graph = json.load(f)
     return randomize_seed(graph)  # Avoid caching
@@ -198,13 +198,8 @@ class TestPreviewMethodExecution:
 
         result = client.wait_for_execution(response["prompt_id"])
 
-        # Should complete (may error if model missing, but that's separate)
-        assert result["completed"] or result["error"] is not None
-        # Execution should take some time (sampling)
-        if result["completed"]:
-            assert result["execution_time"] > 0.5, "Execution too fast - likely didn't run"
-            # latent2rgb should produce previews
-            print(f"latent2rgb: {result['preview_count']} previews in {result['execution_time']:.2f}s")  # noqa: T201
+        assert result["completed"], result["error"]
+        assert result["preview_count"] > 0
 
     def test_execution_with_taesd(self, client, graph):
         """
@@ -218,11 +213,8 @@ class TestPreviewMethodExecution:
 
         result = client.wait_for_execution(response["prompt_id"])
 
-        assert result["completed"] or result["error"] is not None
-        if result["completed"]:
-            assert result["execution_time"] > 0.5
-            # taesd should also produce previews
-            print(f"taesd: {result['preview_count']} previews in {result['execution_time']:.2f}s")  # noqa: T201
+        assert result["completed"], result["error"]
+        assert result["preview_count"] > 0
 
     def test_execution_with_none_preview(self, client, graph):
         """

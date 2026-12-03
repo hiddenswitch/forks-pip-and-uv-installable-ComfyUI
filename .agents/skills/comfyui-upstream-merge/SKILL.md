@@ -33,8 +33,12 @@ and read their bodies; good examples are `c21040627`, `3e6191ffd`, `cf72794f5`, 
    trailers.
 7. Check: `ruff check comfy/ comfy_extras/ comfy_api/ comfy_api_nodes/ comfy_compatibility/ comfy_execution/`,
    `pylint --disable=W4902 <paths>` (custom checkers in `tests/*_checker.py`, see `docs/linting.md`),
-   the affected unit tests, imports of every changed node module, and no new duplicate `node_id`s
-   compared with develop.
+   imports of every changed node module, and no new duplicate `node_id`s compared with develop.
+   Before pushing, run the full local unit, server-process, execution, custom-node registration,
+   and browser parity suites with the candidate's CPU lock. Use the commands in
+   `.github/workflows/test-latest.yml`. On a CUDA host, also run the CUDA tests with a CUDA build
+   of PyTorch. Point `COMFYUI_SERVER` at the local candidate server with the default workflow’s
+   checkpoint installed so the execution suite exercises live previews. Targeted tests can reproduce an issue while the broad suites run.
 8. Commit with a body that states the non-textual carry-overs; open a PR to develop.
 
 ## Release procedure (vA.B.C.N, A.B.C = tracked upstream version)

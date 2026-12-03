@@ -97,12 +97,9 @@ def test_openrouter_new_models_use_authoritative_gateway_billing():
     assert not hasattr(nodes_openrouter, "_calculate_price")
 
 
-@pytest.mark.parametrize(
-    "node",
-    [
-        nodes_runway.RunwayImageToVideoNodeGen3a,
-        nodes_runway.RunwayFirstLastFrameNode,
-    ],
-)
-def test_runway_gen3a_nodes_are_deprecated(node):
-    assert node.define_schema().is_deprecated is True
+@pytest.mark.asyncio
+async def test_runway_extension_registers_current_nodes():
+    nodes = await nodes_runway.RunwayExtension().get_node_list()
+    node_ids = {node.define_schema().node_id for node in nodes}
+    assert "RunwayImageToVideoNodeGen4" in node_ids
+    assert node_ids.isdisjoint({"RunwayImageToVideoNodeGen3a", "RunwayFirstLastFrameNode"})

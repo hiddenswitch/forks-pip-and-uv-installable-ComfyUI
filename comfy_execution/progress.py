@@ -174,6 +174,8 @@ class WebUIProgressHandler(ProgressHandler):
                     message,
                     self.server_instance.client_id,
                 )
+            elif not isinstance(image, dict):
+                self.server_instance.send_sync(BinaryEventTypes.UNENCODED_PREVIEW_IMAGE, image, self.server_instance.client_id)
 
     @override
     def finish_handler(self, node_id: str, state: NodeProgressState, prompt_id: str):
