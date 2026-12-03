@@ -169,7 +169,7 @@ def test_command_kills_spawned_descendants(tmp_path, parent_exit):
         while state.exists():
             try:
                 status = state.read_text().split()[2]
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):
                 break
             if status == "Z":
                 break
