@@ -28,11 +28,13 @@ class SourceVersion:
     inode: int
     size: int
     modified_ns: int
-    changed_ns: int
+    change_or_birth_ns: int | None
 
     @classmethod
     def from_stat(cls, stat):
-        return cls(stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        # Windows stat(path) and fstat(fd) can report different ctimes for the same file.
+        stamp = getattr(stat, 'st_birthtime_ns', None) if os.name == 'nt' else stat.st_ctime_ns
+        return cls(stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stamp)
 
 
 @dataclass(frozen=True)
