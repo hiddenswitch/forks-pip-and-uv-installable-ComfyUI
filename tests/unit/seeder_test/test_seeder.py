@@ -761,12 +761,21 @@ def test_paused_ms_accumulates_across_pauses(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    pause_s = 0.05
+    wait = scan_seeder._run_gate.wait
+
+    def resume_after_wait_starts():
+        timer = threading.Timer(0.05, scan_seeder.resume)
+        timer.start()
+        try:
+            return wait(timeout=5)
+        finally:
+            timer.join()
+
+    monkeypatch.setattr(scan_seeder._run_gate, "wait", resume_after_wait_starts)
 
     def fast_phase_paused_twice(roots):
         for _ in range(2):
             assert scan_seeder.pause()
-            threading.Timer(pause_s, scan_seeder.resume).start()
             assert scan_seeder._check_pause_and_cancel(_ScanStage.FAST_SCAN) is False
         return 0, 0, 0
 
@@ -777,8 +786,7 @@ def test_paused_ms_accumulates_across_pauses(
         scan_seeder._run_scan()
 
     [completed] = events_named(caplog, "seeder.scan_completed")
-    # Each wait starts just after its timer, so allow a little under 2 * 50 ms.
-    assert completed["paused_ms"] >= 80
+    assert completed["paused_ms"] >= 99
     assert completed["paused_ms"] <= completed["elapsed_ms"]
 
 
