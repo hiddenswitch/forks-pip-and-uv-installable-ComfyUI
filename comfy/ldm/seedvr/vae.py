@@ -48,7 +48,8 @@ from enum import Enum
 
 from ... import model_management
 from ... import model_prefetch
-from ... import ops
+from ... import ops as comfy_ops
+from ...ops import manual_cast as ops
 from ... import quant_ops
 import comfy_kitchen
 
@@ -64,7 +65,7 @@ def _fp16_accumulate_wanted(x):
     """The kitchen conv accumulates in fp16 (1.4-1.9x over cuDNN on this decoder, 73.9 -> 58 dB
     against fp32); it is taken only when the user opted into fp16 accumulation, as the MiniMax H3
     VAE and the fp16 GEMMs do."""
-    return ops._fp16_linear_wanted(x)
+    return comfy_ops._fp16_linear_wanted(x)
 
 
 def _ndhwc_like(t):
@@ -84,7 +85,6 @@ def _ndhwc_filter(conv):
     if conv.weight.is_cuda and not conv.weight.is_contiguous(memory_format=_CL):
         with model_prefetch.pause_malloc_graph():
             conv.weight.data = conv.weight.data.contiguous(memory_format=_CL)
-ops = ops.manual_cast
 
 
 def _seedvr2_clamped_spatial_overlap(overlap, tile_size):
@@ -557,13 +557,13 @@ def causal_norm_wrapper(norm_layer: nn.GroupNorm, x: torch.Tensor, silu: bool = 
     """Per-frame GroupNorm of a (b, c, t, h, w) tensor, with the SiLU folded in where the kernel does both."""
     if _ck_eligible(x) and norm_layer.affine:
         # accepts either layout and emits channels_last_3d, which is where the convolution wants its input
-        weight, bias, offload_stream = ops.cast_bias_weight(norm_layer, x, offloadable=True)
+        weight, bias, offload_stream = comfy_ops.cast_bias_weight(norm_layer, x, offloadable=True)
         try:
             return comfy_kitchen.group_norm_silu_pad3d(
                 x, weight, bias, norm_layer.num_groups, norm_layer.eps, (0, 0, 0, 0, 0), silu,
             )
         finally:
-            ops.uncast_bias_weight(norm_layer, weight, bias, offload_stream)
+            comfy_ops.uncast_bias_weight(norm_layer, weight, bias, offload_stream)
     b, c, t, h, w = x.shape
     x = x.transpose(1, 2).reshape(b * t, c, h, w)
     if x.numel() * x.element_size() / 1024**3 > get_norm_limit():
@@ -574,8 +574,8 @@ def causal_norm_wrapper(norm_layer: nn.GroupNorm, x: torch.Tensor, silu: bool = 
             )
         num_groups_per_chunk = norm_layer.num_groups // num_chunks
 
-        weights = ops.cast_to_input(norm_layer.weight, x).chunk(num_chunks, dim=0)
-        biases = ops.cast_to_input(norm_layer.bias, x).chunk(num_chunks, dim=0)
+        weights = comfy_ops.cast_to_input(norm_layer.weight, x).chunk(num_chunks, dim=0)
+        biases = comfy_ops.cast_to_input(norm_layer.bias, x).chunk(num_chunks, dim=0)
         x = list(x.chunk(num_chunks, dim=1))
         for i, (w, bias) in enumerate(zip(weights, biases)):
             x[i] = F.group_norm(x[i], num_groups_per_chunk, w, bias, norm_layer.eps)
@@ -661,7 +661,7 @@ class InflatedCausalConv3d(ops.Conv3d):
     def _ck_conv(self, padded):
         """Run an already-padded channels_last_3d input through the conv, kitchen or cuDNN."""
         _ndhwc_filter(self)
-        weight, bias, offload_stream = ops.cast_bias_weight(self, padded, offloadable=True)
+        weight, bias, offload_stream = comfy_ops.cast_bias_weight(self, padded, offloadable=True)
         try:
             weight_cl = weight.contiguous(memory_format=_CL)
             if _fp16_accumulate_wanted(padded):
@@ -669,7 +669,7 @@ class InflatedCausalConv3d(ops.Conv3d):
             # cuDNN keeps channels_last_3d in and out, so the layout still saves its transposes
             return F.conv3d(padded, weight_cl, bias, stride=tuple(self.stride))
         finally:
-            ops.uncast_bias_weight(self, weight, bias, offload_stream)
+            comfy_ops.uncast_bias_weight(self, weight, bias, offload_stream)
 
     def _symmetric_padding(self):
         return tuple(p for p in reversed(self.padding) for _ in range(2))
@@ -723,7 +723,7 @@ class InflatedCausalConv3d(ops.Conv3d):
                 memory_cache.push_frames(self, buf[:, :, -cache_size:], cache_size)
 
         _ndhwc_filter(self)
-        weight, bias, offload_stream = ops.cast_bias_weight(self, buf, offloadable=True)
+        weight, bias, offload_stream = comfy_ops.cast_bias_weight(self, buf, offloadable=True)
         try:
             weight_cl = weight.contiguous(memory_format=_CL)
             stride = sd, sh, sw = tuple(self.stride)
@@ -748,7 +748,7 @@ class InflatedCausalConv3d(ops.Conv3d):
                                               residual=None if fused_residual is None else fused_residual[:, :, z0:z1],
                                               stride=stride, out=out[:, :, z0:z1])
         finally:
-            ops.uncast_bias_weight(self, weight, bias, offload_stream)
+            comfy_ops.uncast_bias_weight(self, weight, bias, offload_stream)
         if residual is not None and fused_residual is None:
             out += residual
         return out
@@ -766,7 +766,7 @@ class InflatedCausalConv3d(ops.Conv3d):
         write_body(buf)
         del write_body
         _ndhwc_filter(self)
-        weight, bias, offload_stream = ops.cast_bias_weight(self, buf, offloadable=True)
+        weight, bias, offload_stream = comfy_ops.cast_bias_weight(self, buf, offloadable=True)
         try:
             tap = weight[:, :, 2:] if has_memory else weight.sum(dim=2, keepdim=True)
             tap = tap.contiguous(memory_format=_CL)
@@ -798,7 +798,7 @@ class InflatedCausalConv3d(ops.Conv3d):
                 memory_cache.for_each_frame(self, halo_tap, count=2)
                 memory_cache.keep_last(self, 2)
         finally:
-            ops.uncast_bias_weight(self, weight, bias, offload_stream)
+            comfy_ops.uncast_bias_weight(self, weight, bias, offload_stream)
         if residual is not None:
             out += residual
         return out
@@ -817,7 +817,7 @@ class InflatedCausalConv3d(ops.Conv3d):
         _, ph, pw = self.padding
         like, shape = x.new_empty(0), x.shape
         del x
-        gw, gb, offload_stream = ops.cast_bias_weight(norm, like, offloadable=True)
+        gw, gb, offload_stream = comfy_ops.cast_bias_weight(norm, like, offloadable=True)
 
         def write_body(dst):
             comfy_kitchen.group_norm_silu_pad3d(
@@ -827,7 +827,7 @@ class InflatedCausalConv3d(ops.Conv3d):
         try:
             return self._ck_buffered(like, shape, memory_state, memory_cache, write_body, residual=residual)
         finally:
-            ops.uncast_bias_weight(norm, gw, gb, offload_stream)
+            comfy_ops.uncast_bias_weight(norm, gw, gb, offload_stream)
 
     def memory_limit_conv(
         self,
@@ -1020,7 +1020,7 @@ class Upsample3D(nn.Module):
                 dst.narrow(dim, hi, dst.size(dim) - hi).zero_()
         core = dst[:, :, :, ph:ph + h_out, pw:pw + w_out]
         _ndhwc_filter(self.upscale_conv)
-        weight, bias, offload_stream = ops.cast_bias_weight(self.upscale_conv, x, offloadable=True)
+        weight, bias, offload_stream = comfy_ops.cast_bias_weight(self.upscale_conv, x, offloadable=True)
         try:
             for i in range(sr):
                 for j in range(sr):
@@ -1038,7 +1038,7 @@ class Upsample3D(nn.Module):
                             frames[:, :, t + 1::tr].copy_(y[:, :, 1:])
                         del y
         finally:
-            ops.uncast_bias_weight(self.upscale_conv, weight, bias, offload_stream)
+            comfy_ops.uncast_bias_weight(self.upscale_conv, weight, bias, offload_stream)
 
     def frames_apply(self, x, memory_state):
         return x.size(2) == 1 and x.is_contiguous(memory_format=_CL) and self.conv._ck_buffered_applies(x, memory_state)

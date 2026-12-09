@@ -323,7 +323,7 @@ def test_causal_memory_cache_offload_round_trips_across_slices():
     next slice reads them (which the one-ahead prefetch assumes), and free() unpins the host buffers."""
     keys = [f"conv{i}" for i in range(6)]
     tails = {k: _cache_tail(128) for k in keys}
-    pinned_before = vae_mod.comfy.model_management.TOTAL_PINNED_MEMORY
+    pinned_before = vae_mod.model_management.TOTAL_PINNED_MEMORY
     resident = _AlwaysPackedCache()
     offloaded = _AlwaysPackedCache(offload=True)
     for slice_idx in range(3):
@@ -337,7 +337,7 @@ def test_causal_memory_cache_offload_round_trips_across_slices():
             assert torch.equal(a, b), f"{k} slice {slice_idx}: offloaded tail differs"
     assert offloaded.pop("conv0") is not None and "conv0" not in offloaded
     offloaded.free()
-    assert vae_mod.comfy.model_management.TOTAL_PINNED_MEMORY == pinned_before
+    assert vae_mod.model_management.TOTAL_PINNED_MEMORY == pinned_before
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="offload moves tails between CUDA and host memory")
@@ -371,9 +371,9 @@ def test_seedvr2_encode_off_cuda_runs_frame_chunks_in_place():
 
 
 def _plan(free_gib, tail_gib=1, compiler=True, room_on_host=True, dtype=torch.float16, vram_state="NORMAL_VRAM", latents=80):
-    mm = vae_mod.comfy.model_management
+    mm = vae_mod.model_management
     gib = 1024 ** 3
-    with patch.object(vae_mod.comfy.model_prefetch, "malloc_graph_enabled", lambda dev: compiler), \
+    with patch.object(vae_mod.model_prefetch, "malloc_graph_enabled", lambda dev: compiler), \
             patch.object(mm, "vram_state", mm.VRAMState[vram_state]), \
             patch.object(mm, "is_device_cuda", lambda dev: True), \
             patch.object(mm, "extra_reserved_memory", lambda: 0), \
