@@ -25,7 +25,7 @@ from comfy import sd1_clip
 from comfy.ldm.ideogram4.model import Ideogram4Transformer2DModel
 from comfy.nodes.base_nodes import ConditioningZeroOut
 from comfy.text_encoders import flux, llama
-from comfy_extras.nodes.nodes_custom_sampler import (CFGOverride, DualModelGuider, KSamplerSelect, RandomNoise,
+from comfy_extras.nodes.nodes_custom_sampler import (BasicGuider, CFGOverride, DualModelGuider, KSamplerSelect, RandomNoise,
                                                      SamplerCustomAdvanced)
 from comfy_extras.nodes.nodes_ideogram4 import Ideogram4Scheduler
 
@@ -182,8 +182,8 @@ def test_flux2_text_encoder_without_padding_is_unchanged():
 
 
 # ideogram4 scheduler.LogitNormalSchedule, get_schedule_for_resolution and make_step_intervals, verbatim
-def _official_ideogram4_schedule(width, height, mu, std):
-    mean = mu + 0.5 * math.log((height * width) / (512 * 512))
+def _official_ideogram4_schedule(width, height, mu, std, alpha=0.5):
+    mean = mu + alpha * math.log((height * width) / (512 * 512))
 
     def schedule(t):
         t = t.to(torch.float64)
@@ -198,10 +198,10 @@ def _official_ideogram4_schedule(width, height, mu, std):
     return schedule
 
 
-def _official_ideogram4_sigmas(width, height, steps, mu, std):
+def _official_ideogram4_sigmas(width, height, steps, mu, std, alpha=0.5):
     # pipeline_ideogram4.__call__: for i in range(num_steps - 1, -1, -1): t = schedule(step_intervals[i + 1]),
     # s = schedule(step_intervals[i]); the reference time runs 0 (noise) to 1 (clean), sigma = 1 - t
-    schedule = _official_ideogram4_schedule(width, height, mu, std)
+    schedule = _official_ideogram4_schedule(width, height, mu, std, alpha)
     step_intervals = torch.linspace(0.0, 1.0, steps + 1, dtype=torch.float32)
     return torch.stack([1 - schedule(step_intervals[i:i + 1])[0] for i in range(steps, -1, -1)])
 
@@ -234,6 +234,49 @@ def tiny_ideogram4(monkeypatch):
         state_dict = {k: (torch.randn_like(v) * 0.05).float() for k, v in model.state_dict().items()}
         models.append(comfy.sd.load_diffusion_model_state_dict(state_dict, model_options={"dtype": torch.float32}))
     return models
+
+
+@pytest.mark.parametrize("convrot", [False, True])
+def test_ideogram46_samples_with_and_without_reference(monkeypatch, convrot):
+    monkeypatch.setattr(comfy.supported_models.Ideogram46, "unet_extra_config", dict(TINY_IDEOGRAM4))
+    net = Ideogram4Transformer2DModel(in_channels=128, ref_in_channels=512, num_layers=2,
+                                     operations=comfy.ops.disable_weight_init, **TINY_IDEOGRAM4)
+    rng = torch.Generator().manual_seed(46)
+    state = {k: torch.randn(v.shape, generator=rng) * 0.1 for k, v in net.state_dict().items()}
+    if convrot:
+        key = "layers.0.attention.qkv"
+        weight = comfy.quant_ops.QuantizedTensor.from_float(
+            state[key + ".weight"], "TensorWiseINT8Layout", per_channel=True, convrot=True, convrot_groupsize=64)
+        state[key + ".weight"] = weight._qdata
+        state[key + ".weight_scale"] = weight._params.scale
+        state[key + ".comfy_quant"] = torch.tensor(list(b'{"format":"int8_tensorwise","convrot":true,"convrot_groupsize":64}'), dtype=torch.uint8)
+    model = comfy.sd.load_diffusion_model_state_dict(state, model_options={"dtype": torch.float32})
+    assert isinstance(model.model.model_config, comfy.supported_models.Ideogram46)
+    text = torch.randn(1, 8, 24, generator=rng)
+    reference = torch.randn(1, 128, 3, 5, generator=rng)
+    latent = {"samples": torch.zeros(1, 128, 4, 4)}
+    sigmas = Ideogram4Scheduler.execute(12, 1024, 1024, 1.25, 2.25, alpha=0.25).args[0]
+    # ideogram-oss/ideogram4.6 V4_6_TURBO_12 and pipeline_ideogram4_6.py at 8d4685de.
+    expected_sigmas = _official_ideogram4_sigmas(1024, 1024, 12, 1.25, 2.25, 0.25)
+    torch.testing.assert_close(sigmas, expected_sigmas, rtol=0, atol=0)
+    outputs = []
+    for metadata in ({}, {"reference_latents": [reference]}):
+        guider = BasicGuider.execute(model, [[text, metadata]]).args[0]
+        samples = SamplerCustomAdvanced.execute(RandomNoise.execute(7).args[0], guider,
+                                               KSamplerSelect.execute("euler").args[0], sigmas, latent).args[0]["samples"]
+        assert samples.shape == latent["samples"].shape and samples.isfinite().all()
+        device = model.load_device
+        z = comfy.sample.prepare_noise(latent["samples"], 7).to(device)
+        dtype = model.model.get_dtype_inference()
+        refs = [model.model.process_latent_in(reference).to(device, dtype)] if metadata else None
+        with torch.no_grad():
+            for sigma, next_sigma in zip(expected_sigmas, expected_sigmas[1:]):
+                velocity = -model.model.diffusion_model(z.to(dtype), sigma.reshape(1).to(device),
+                                                       context=text.to(device, dtype), ref_latents=refs).float()
+                z = z + velocity * (sigma - next_sigma).item()
+        torch.testing.assert_close(samples, model.model.process_latent_out(z.cpu()), rtol=1e-5, atol=1e-6)
+        outputs.append(samples)
+    assert not torch.allclose(*outputs)
 
 
 def test_ideogram4_cfg_override_last_steps_is_the_polish_schedule():

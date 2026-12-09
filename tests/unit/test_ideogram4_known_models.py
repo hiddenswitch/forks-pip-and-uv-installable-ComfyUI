@@ -3,6 +3,10 @@ from comfy.nodes.base_nodes import DiffusersLoader
 
 
 IDEOGRAM4_MODEL_NAMES = {
+    "ideogram_4.6_bf16.safetensors",
+    "ideogram_4.6_int8_convrot.safetensors",
+    "qwen3vl_8b_int8_convrot.safetensors",
+    "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
     "ideogram4_fp8_scaled.safetensors",
     "ideogram4_nvfp4_mixed.safetensors",
     "ideogram4_unconditional_fp8_scaled.safetensors",

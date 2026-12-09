@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextvars
 from typing import Optional
 
 from comfy import execution_context as core_execution_context
@@ -15,6 +16,10 @@ Attributes:
     list_index: The index in a list being processed (for operations on batches/lists)
 """
 
+
+# Set for the whole execution of a prompt, including the async tasks it spawns. Several prompts can
+# be in flight at once, so per-prompt state (caches, progress) is looked up through this.
+current_prompt_id: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("current_prompt_id", default=None)
 
 def get_executing_context() -> Optional[ExecutionContext]:
     """

@@ -232,7 +232,7 @@ class ExternalTensorParallelRuntime:
                         elif model_command["kind"] == "unload":
                             patcher.partially_unload(patcher.offload_device, model_command["memory_to_free"])
                         elif model_command["kind"] == "reset_dynamic_buffers":
-                            patcher.reset_dynamic_buffers()
+                            patcher.reset_dynamic_buffers(model_command.get("release_pins", False))
                         elif model_command["kind"] == "configure_torch_compile":
                             from comfy_api.torch_helpers.torch_compile import compile_model_for_execution
                             new_exec_model, strategy = compile_model_for_execution(

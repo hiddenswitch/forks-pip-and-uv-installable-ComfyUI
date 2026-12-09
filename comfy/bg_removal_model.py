@@ -1,8 +1,6 @@
 from .utils import load_torch_file
-import json
-import logging
-import os
 import torch
+import logging
 
 from . import clip_model
 from . import model_management
@@ -10,27 +8,15 @@ from . import ops
 from . import storage
 from .background_removal import birefnet
 from .model_patcher import CoreModelPatcher
+from .background_removal import birefnet_v2
 
-BG_REMOVAL_MODELS = {
-    "birefnet": birefnet.BiRefNet
-}
 
 class BackgroundRemovalModel():
-    def __init__(self, json_config, fast_disk=False):
-        with open(json_config) as f:
-            config = json.load(f)
-
-        self.image_size = config.get("image_size", 1024)
-        self.image_mean = config.get("image_mean", [0.0, 0.0, 0.0])
-        self.image_std = config.get("image_std", [1.0, 1.0, 1.0])
-        self.model_type = config.get("model_type", "birefnet")
-        self.config = config.copy()
-        model_class = BG_REMOVAL_MODELS.get(self.model_type)
-
+    def __init__(self, model_class, working_dtypes, fast_disk=False, **kwargs):
         self.load_device = model_management.text_encoder_device()
         offload_device = model_management.text_encoder_offload_device()
-        self.dtype = model_management.text_encoder_dtype(self.load_device)
-        self.model = model_class(config, self.dtype, offload_device, ops.manual_cast)
+        self.dtype = torch.bfloat16 if torch.bfloat16 in working_dtypes and model_management.should_use_bf16(self.load_device) else torch.float32
+        self.model = model_class(dtype=self.dtype, device=offload_device, operations=ops.manual_cast, **kwargs)
         self.model.eval()
 
         self.patcher = CoreModelPatcher(self.model, load_device=self.load_device, offload_device=offload_device, fast_disk=fast_disk)
@@ -44,15 +30,9 @@ class BackgroundRemovalModel():
     def encode_image(self, image, image_size=None):
         model_management.load_model_gpu(self.patcher)
         H, W = image.shape[1], image.shape[2]
-        pixel_values = clip_model.clip_preprocess(image.to(self.load_device), size=image_size or self.image_size, mean=self.image_mean, std=self.image_std, crop=False)
+        pixel_values = clip_model.clip_preprocess(image.to(device=self.load_device, dtype=torch.float32), size=image_size or 1024, mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225], crop=False).to(self.dtype)
 
-        if pixel_values.shape[0] > 1:
-            out = torch.cat([
-                self.model(pixel_values=pixel_values[i:i+1])
-                for i in range(pixel_values.shape[0])
-            ], dim=0)
-        else:
-            out = self.model(pixel_values=pixel_values)
+        out = torch.cat([self.model(pixel_values=pixel_values[i:i + 1]) for i in range(pixel_values.shape[0])], dim=0).float()
         out = torch.nn.functional.interpolate(out, size=(H, W), mode="bicubic", antialias=False)
 
         mask = out.sigmoid().to(device=model_management.intermediate_device(), dtype=model_management.intermediate_dtype())
@@ -60,12 +40,14 @@ class BackgroundRemovalModel():
 
 
 def load_background_removal_model(sd):
+    fast_disk = storage.state_dict_fast_disk(sd)
     if "bb.layers.1.blocks.0.attn.relative_position_index" in sd:
-        json_config = os.path.join(os.path.join(os.path.dirname(os.path.realpath(__file__)), "background_removal"), "birefnet.json")
+        bg_model = BackgroundRemovalModel(birefnet.BiRefNet, [torch.float32], fast_disk=fast_disk)
+    elif "decoder.pyramid_necks.0.weight" in sd:
+        bg_model = BackgroundRemovalModel(birefnet_v2.BiRefNetV2, [torch.bfloat16, torch.float32], fast_disk=fast_disk, lite="bb.layer.0.mlp.gate_proj.weight" in sd)
     else:
         return None
 
-    bg_model = BackgroundRemovalModel(json_config, fast_disk=storage.state_dict_fast_disk(sd))
     m, u = bg_model.load_sd(sd)
     if len(m) > 0:
         logging.warning("missing background removal: {}".format(m))

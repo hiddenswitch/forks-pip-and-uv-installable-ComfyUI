@@ -341,8 +341,8 @@ class RemoteModelParallelRankModel(ModelManageableStub):
         del filter_prefix
         return {}
 
-    def reset_dynamic_buffers(self):
-        self.executor.remote_rank_command(self.rank, {"kind": "reset_dynamic_buffers"})
+    def reset_dynamic_buffers(self, release_pins=False):
+        self.executor.remote_rank_command(self.rank, {"kind": "reset_dynamic_buffers", "release_pins": release_pins})
 
     def patch_model(self, device_to=None, lowvram_model_memory=0, load_weights=True, force_patch_weights=False):
         del load_weights
@@ -506,7 +506,7 @@ def _run_worker(operations, coordinator, patcher, span_name, execution_model=Non
                         elif model_command["kind"] == "unload":
                             patcher.partially_unload(patcher.offload_device, model_command["memory_to_free"])
                         elif model_command["kind"] == "reset_dynamic_buffers":
-                            patcher.reset_dynamic_buffers()
+                            patcher.reset_dynamic_buffers(model_command.get("release_pins", False))
                         elif model_command["kind"] == "configure_torch_compile":
                             from comfy_api.torch_helpers.torch_compile import (
                                 compile_model_for_execution,

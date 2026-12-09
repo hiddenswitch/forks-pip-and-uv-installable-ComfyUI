@@ -21,7 +21,6 @@ from math import isclose
 from typing import Callable
 from typing import Optional
 import collections
-import contextlib
 import copy
 import dataclasses
 import inspect
@@ -94,9 +93,6 @@ class PromptModelTracker:
     def __init__(self):
         self.models = {}
 
-    def start(self):
-        self.end()
-
     def add(self, outputs):
         if isinstance(outputs, collections.abc.Mapping):
             outputs = outputs.values()
@@ -125,12 +121,13 @@ class PromptModelTracker:
                 if not isinstance(model, ModelPatcher) or not model.is_dynamic():
                     continue
                 key = (id(model.model), model.load_device)
-                self.models[key] = model
-                model.set_in_use_by_current_prompt(True)
+                if key not in self.models:
+                    model.acquire_prompt_ref()
+                    self.models[key] = model
 
     def end(self):
         for model in self.models.values():
-            model.set_in_use_by_current_prompt(False)
+            model.release_prompt_ref()
         self.models.clear()
 
 def set_model_options_patch_replace(model_options, patch, name, block_name, number, transformer_index=None):
@@ -567,7 +564,7 @@ class ModelPatcher(ModelManageable, PatchSupport, metaclass=_ModelPatcherFactory
     def is_dynamic(self):
         return False
 
-    def reset_dynamic_buffers(self):
+    def reset_dynamic_buffers(self, release_pins=False):
         return
 
     def model_size(self):
@@ -1191,6 +1188,8 @@ class ModelPatcher(ModelManageable, PatchSupport, metaclass=_ModelPatcherFactory
             self.pinned.remove(key)
 
     def unpin_all_weights(self):
+        for callback in self.get_all_callbacks(CallbacksMP.ON_UNLOAD_RAM):
+            callback(self)
         for key in list(self.pinned):
             self.unpin_weight(key)
 
@@ -1723,18 +1722,6 @@ class ModelPatcher(ModelManageable, PatchSupport, metaclass=_ModelPatcherFactory
     def set_additional_models(self, key: str, models: list['ModelPatcher']):
         self.additional_models[key] = models
 
-    @contextlib.contextmanager
-    def writable_models(self, conds, noise_shape, model_options):
-        with contextlib.ExitStack() as stack:
-            for patcher in [self] + self.get_additional_models_with_key("multigpu"):
-                if not patcher.is_dynamic():
-                    continue
-                model = patcher.model.get_writable_model(conds, noise_shape, model_options, patcher.load_device)
-                if model is not None:
-                    with model_management.cuda_device_context(patcher.load_device):
-                        stack.enter_context(patcher.writable_model(model))
-            yield
-
     def remove_additional_models(self, key: str):
         if key in self.additional_models:
             self.additional_models.pop(key)
@@ -2163,43 +2150,39 @@ class ModelPatcherDynamic(ModelPatcher):
                 "hostbuf_size": 0,
                 "failed": False,
                 "active": False,
-                "current_prompt": False,
+                "prompt_refs": 0,
             }
 
     def is_dynamic(self):
         return True
 
-    @contextlib.contextmanager
-    def writable_model(self, model):
-        state, file = utils.create_safetensors(model.state_dict())
-        patcher = None
-        try:
-            model.load_state_dict(state, assign=True)
-            patcher = ModelPatcherDynamic(model, self.load_device, torch.device("cpu"), fast_disk=self.fast_disk)
-            self.set_additional_models("writable", [patcher])
-            # Loading reverses this list; the writable model gets priority over its owner.
-            model_management.load_models_gpu([patcher, self])
-            patcher.set_in_use_by_current_prompt(True)
-            yield patcher
-        finally:
-            with model_management.cuda_device_context(self.load_device):
-                # The final forward may still be using the allocation graph's pages.
-                model_management.synchronize()
-                model_prefetch.cleanup_prefetch_queues()
-                model_prefetch.cleanup_malloc_graph()
-                if patcher is not None:
-                    self.remove_additional_models("writable")
-                    vbar = model.dynamic_vbars.pop(patcher.load_device, None)
-                    if vbar is not None:
-                        vbar.close()
-                    for module in model.modules():
-                        for pin in getattr(module, "_pins", {}).values():
-                            pin["dirty"] = False
-                    model_management.unload_model_and_clones(patcher, unload_additional_models=False)
-                file.close()
+    def discard_writes(self):
+        """Forget resident and pinned writes without flushing them to the backing file."""
+        for module in self.model.modules():
+            if hasattr(module, "_v_signature"):
+                module._v_signature = None
+        pin_state = self.model.dynamic_pins[self.load_device]
+        for subset in ("weights", "weights-loaded", "weights-fast"):
+            for module, _ in pin_state[subset][1]:
+                module._pins[subset]["dirty"] = False
 
-    def set_in_use_by_current_prompt(self, in_use):
-        self.model.dynamic_pins[self.load_device]["current_prompt"] = in_use
+    def flush_writes(self):
+        """Write every value of a writable model back to its backing file without evicting it."""
+        for m in self.model.modules():
+            if hasattr(m, "_v") and m._v_signature is not None:
+                m.writeback(m._v_weight)
+        pin_state = self.model.dynamic_pins[self.load_device]
+        for subset in ("weights", "weights-loaded", "weights-fast"):
+            for module, _ in pin_state[subset][1]:
+                pinned_memory.flush_pin(module, module._pins[subset])
+
+    def acquire_prompt_ref(self):
+        self.model.dynamic_pins[self.load_device]["prompt_refs"] += 1
+
+    def release_prompt_ref(self):
+        pin_state = self.model.dynamic_pins[self.load_device]
+        assert pin_state["prompt_refs"] > 0
+        pin_state["prompt_refs"] -= 1
 
     def _vbar_get(self, create=False):
         if self.load_device == torch.device("cpu"):
@@ -2251,6 +2234,7 @@ class ModelPatcherDynamic(ModelPatcher):
         raise RuntimeError("unpin_weight invalid for dymamic weight loading")
 
     def unpin_all_weights(self):
+        super().unpin_all_weights()
         self.partially_unload_ram(1e32)
 
     def __del__(self):
@@ -2602,8 +2586,11 @@ class ModelPatcherDynamic(ModelPatcher):
         return freed
 
     def partially_unload_ram(self, ram_to_unload, subsets=[ "weights-fast", "patches-fast", "weights-loaded", "patches-loaded", "weights", "patches" ]):
-        freed = 0
         pin_state = self.model.dynamic_pins[self.load_device]
+        if ram_to_unload > 0 and any(pin_state[subset][1] for subset in subsets):
+            for callback in self.get_all_callbacks(CallbacksMP.ON_UNLOAD_RAM):
+                callback(self)
+        freed = 0
         for subset in subsets:
             hostbuf, stack, stack_split, pinned_size, *_ = pin_state[subset]
             while len(stack) > 0:
@@ -2628,7 +2615,7 @@ class ModelPatcherDynamic(ModelPatcher):
                     return freed
         return freed
 
-    def reset_dynamic_buffers(self):
+    def reset_dynamic_buffers(self, release_pins=False):
         pin_state = self.model.dynamic_pins[self.load_device]
         if pin_state["active"]:
             for subset in ("weights", "weights-loaded", "weights-fast"):
@@ -2638,7 +2625,8 @@ class ModelPatcherDynamic(ModelPatcher):
                     if not bucket:
                         del buckets[size]
 
-        pin_state["active"] = False
+        if release_pins:
+            pin_state["active"] = False
         self.partially_unload_ram(1e30, subsets=["patches", "patches-loaded", "patches-fast"])
         for subset in ("patches", "patches-loaded", "patches-fast"):
             pin_state[subset] = (comfy_aimdo.host_buffer.HostBuffer(0, 8 * 1024 * 1024, pin_state["hostbuf_size"]), [], [-1], [0], [0], {})

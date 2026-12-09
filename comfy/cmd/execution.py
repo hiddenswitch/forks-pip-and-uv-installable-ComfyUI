@@ -92,6 +92,7 @@ from comfy_compatibility.vanilla import vanilla_environment_node_execution_hooks
 from comfy_execution.asset_enrichment import emit_cached_output
 from comfy_execution.asset_enrichment import register_executed_outputs
 from comfy_execution.asset_enrichment import take_asset_previews
+from comfy_execution.utils import current_prompt_id
 from comfy_execution.media_enrichment import enrich_output_with_media_metadata
 from comfy_execution.cache_provider import _get_cache_providers
 from comfy_execution.cache_provider import _has_cache_providers
@@ -686,8 +687,10 @@ async def _execute(server, dynprompt: DynamicPrompt, caches: CacheSet, current_i
                 if len(required_inputs) > 0:
                     for i in required_inputs:
                         execution_list.make_input_strong_link(unique_id, i)
+                    get_progress_state().pending_progress(unique_id)
                     return RecursiveExecutionTuple(ExecutionResult.PENDING, None, None)
                 if execution_list.is_staged_node_blocked():
+                    get_progress_state().pending_progress(unique_id)
                     return (ExecutionResult.PENDING, None, None)
 
             def execution_block_cb(block):
@@ -714,14 +717,13 @@ async def _execute(server, dynprompt: DynamicPrompt, caches: CacheSet, current_i
                 GraphBuilder.set_default_prefix(unique_id, call_index, 0)
 
             def release_node_memory():
+                actions = []
                 if memory_management.aimdo_enabled:
-                    actions = []
                     if logger.isEnabledFor(logging.DEBUG) and hasattr(comfy_aimdo, "control"):
                         actions.append(comfy_aimdo.control.analyze)
-                    model_prefetch.run_cleanup(
-                        *actions, model_prefetch.cleanup_prefetch_queues,
-                        model_management.reset_cast_buffers, comfy_aimdo.model_vbar.vbars_reset_watermark_limits,
-                    )
+                    actions.extend((model_prefetch.cleanup_prefetch_queues, lambda: model_management.reset_cast_buffers(release_pins=True),
+                                    comfy_aimdo.model_vbar.vbars_reset_watermark_limits))
+                model_prefetch.run_cleanup(*actions, model_management.cleanup_ephemeral_models)
 
             with model_prefetch.cleanup_on_exit(release_node_memory):
                 output_data, output_ui, has_subgraph, has_pending_tasks = await get_output_data(prompt_id, unique_id, obj, input_data_all, execution_block_cb=execution_block_cb, pre_execute_cb=pre_execute_cb, v3_data=v3_data)
@@ -847,6 +849,30 @@ class CacheArgs(TypedDict):
     lru: NotRequired[float]
 
 
+class PromptRun:
+    """State and results of one prompt execution."""
+    def __init__(self, prompt_id, client_id):
+        self.prompt_id = prompt_id
+        self.client_id = client_id
+        self.blocked = False
+        self.interrupted = False
+        self.last_node_id = None
+        self.model_tracker = model_patcher_module.PromptModelTracker()
+        self.pending_async_nodes = {} # TODO - Unify this with pending_subgraph_results
+        self.status_messages = []
+        self.success = True
+        self.history_result = {}
+
+    def can_progress(self):
+        if not self.blocked:
+            return True
+        # A finished async node makes the run ready again as soon as the event loop processes it
+        for results in self.pending_async_nodes.values():
+            if all(r.done() for r in results if isinstance(r, asyncio.Task)):
+                return True
+        return False
+
+
 class PromptExecutor:
     def __init__(self, server: ExecutorToClientProgress, cache_type: CacheType | Literal[False] = False, cache_args: Optional[CacheArgs] = None, asset_manager: AssetManager | None = None):
         self.status_messages = []
@@ -856,31 +882,75 @@ class PromptExecutor:
         self.cache_type = cache_type
         self.server = server
         self.asset_manager = asset_manager if asset_manager is not None else NoAssets(current_execution_context().configuration)
-        self.prompt_model_tracker = model_patcher_module.PromptModelTracker()
+        self.runs = []
+        self.turn_holder = None
+        self.turn_changed = asyncio.Condition()
         self.raise_exceptions = False
         self.reset()
         self.history_result: HistoryResultDict | None = None
 
     def reset(self):
+        assert not self.runs
         self.success = True
         self.caches = CacheSet(cache_type=self.cache_type, cache_args=self.cache_args)
         self.status_messages = []
 
-    def add_message(self, event, data: dict, broadcast: bool):
+    def interrupt(self, prompt_id=None):
+        """Interrupt the in-flight prompt with this id, or every in-flight prompt."""
+        for run in self.runs:
+            if prompt_id is None or run.prompt_id == prompt_id:
+                run.interrupted = True
+                if run is self.turn_holder:
+                    interruption.interrupt_current_processing()
+
+    def can_start(self):
+        """A new prompt may start only while every in-flight prompt is blocked on async work."""
+        return self.turn_holder is None and not any(run.can_progress() for run in self.runs)
+
+    async def wait_for_start(self):
+        async with self.turn_changed:
+            await self.turn_changed.wait_for(self.can_start)
+
+    async def acquire_turn(self, run):
+        # Let the loop process finished async work first so an earlier run that is ready reclaims the turn.
+        await asyncio.sleep(0)
+        def earlier_runs_blocked():
+            # Evaluated on every wake-up: a run that finished meanwhile has left self.runs.
+            return self.turn_holder is None and not any(r.can_progress() for r in self.runs[:self.runs.index(run)])
+        async with self.turn_changed:
+            self.turn_changed.notify_all()
+            await self.turn_changed.wait_for(earlier_runs_blocked)
+            self.turn_holder = run
+        run.blocked = False
+        interruption.interrupt_current_processing(run.interrupted)
+        self.server.client_id = run.client_id
+        self.server.last_prompt_id = run.prompt_id
+        self.server.last_node_id = run.last_node_id
+
+    async def release_turn(self, run, blocked=False):
+        run.blocked = blocked
+        run.last_node_id = self.server.last_node_id
+        run.interrupted = interruption.processing_interrupted()
+        if self.turn_holder is run:
+            self.turn_holder = None
+        async with self.turn_changed:
+            self.turn_changed.notify_all()
+
+    def add_message(self, run, event, data: dict, broadcast: bool):
         data = {
             **data,
             # todo: use a real time library
             "timestamp": int(time.time() * 1000),
         }
-        self.status_messages.append((event, data))
-        if self.server.client_id is not None or broadcast:
-            self.server.send_sync(event, data, self.server.client_id)
+        run.status_messages.append((event, data))
+        if run.client_id is not None or broadcast:
+            self.server.send_sync(event, data, run.client_id)
 
     @property
     def execution_status(self) -> ExecutionStatus:
         return ExecutionStatus('success' if self.success else 'error', self.success, copy.deepcopy(self.status_messages))
 
-    def handle_execution_error(self, prompt_id, prompt, current_outputs, executed, error, ex):
+    def handle_execution_error(self, run, prompt, current_outputs, executed, error, ex):
         current_span = get_current_span()
         current_span.set_status(Status(StatusCode.ERROR))
         current_span.record_exception(ex)
@@ -897,15 +967,15 @@ class PromptExecutor:
         # on the exception type
         if isinstance(ex, interruption.InterruptProcessingException):
             mes: ExecutionInterruptedMessage = {
-                "prompt_id": prompt_id,
+                "prompt_id": run.prompt_id,
                 "node_id": node_id,
                 "node_type": class_type,
                 "executed": list(executed),
             }
-            self.add_message("execution_interrupted", mes, broadcast=True)
+            self.add_message(run, "execution_interrupted", mes, broadcast=True)
         else:
             mes: ExecutionErrorMessage = {
-                "prompt_id": prompt_id,
+                "prompt_id": run.prompt_id,
                 "node_id": node_id,
                 "node_type": class_type,
                 "executed": list(executed),
@@ -915,7 +985,7 @@ class PromptExecutor:
                 "current_inputs": error["current_inputs"],
                 "current_outputs": list(current_outputs),
             }
-            self.add_message("execution_error", mes, broadcast=False)
+            self.add_message(run, "execution_error", mes, broadcast=False)
 
         if ex is not None and self.raise_exceptions:
             raise ex
@@ -925,7 +995,7 @@ class PromptExecutor:
             execute_outputs = []
         if extra_data is None:
             extra_data = {}
-        asyncio.run(self.execute_async(prompt, prompt_id, extra_data, execute_outputs))
+        return asyncio.run(self.execute_async(prompt, prompt_id, extra_data, execute_outputs))
 
     def _notify_prompt_lifecycle(self, event: str, prompt_id: str):
         if not _has_cache_providers():
@@ -954,8 +1024,12 @@ class PromptExecutor:
         reset_progress_state(prompt_id, dynamic_prompt)
         extra_data_preview_method = extra_data.get("preview_method", None)
         preview_method_override = LatentPreviewMethod.from_string(extra_data_preview_method) if extra_data_preview_method is not None else None
-        with context_execute_prompt(self.server, prompt_id, progress_registry=ProgressRegistry(prompt_id, dynamic_prompt), inference_mode=inference_mode, preview_method_override=preview_method_override):
-            await self._execute_async(dynamic_prompt, prompt_id, extra_data, execute_outputs)
+        with context_execute_prompt(self.server, prompt_id, progress_registry=ProgressRegistry(prompt_id, dynamic_prompt, extra_data.get("client_id")), inference_mode=inference_mode, preview_method_override=preview_method_override):
+            token = current_prompt_id.set(prompt_id)
+            try:
+                return await self._execute_async(dynamic_prompt, prompt_id, extra_data, execute_outputs, inference_mode)
+            finally:
+                current_prompt_id.reset(token)
 
     async def _execute_async(self, prompt: DynamicPrompt, prompt_id, extra_data=None, execute_outputs: list[str] = None, inference_mode: bool = True):
         if execute_outputs is None:
@@ -963,25 +1037,17 @@ class PromptExecutor:
         if extra_data is None:
             extra_data = {}
 
-        interruption.interrupt_current_processing(False)
-        self.prompt_model_tracker.start()
-
-        if "client_id" in extra_data:
-            self.server.client_id = extra_data["client_id"]
-        else:
-            self.server.client_id = None
-
-        self.status_messages = []
-        self.success = True
-        self.add_message("execution_start", {"prompt_id": prompt_id}, broadcast=False)
-
-        self._notify_prompt_lifecycle("start", prompt_id)
+        run = PromptRun(prompt_id, extra_data.get("client_id"))
+        self.runs.append(run)
         ram_headroom = int(self.cache_args.get("ram", 0) * (1024 ** 3))
         ram_inactive_headroom = int(self.cache_args.get("ram_inactive", self.cache_args.get("ram", 0)) * (1024 ** 3))
         ram_release_callback = self.caches.outputs.ram_release if self.cache_type == CacheType.RAM_PRESSURE else None
-        memory_management.set_ram_cache_release_state(ram_release_callback, ram_headroom)
 
         try:
+            await self.acquire_turn(run)
+            self.add_message(run, "execution_start", {"prompt_id": prompt_id}, broadcast=False)
+            self._notify_prompt_lifecycle("start", prompt_id)
+            memory_management.set_ram_cache_release_state(ram_release_callback, ram_headroom)
             with torch.inference_mode() if inference_mode else nullcontext():
                 dynamic_prompt = prompt
                 prompt: dict = prompt.original_prompt
@@ -1005,7 +1071,7 @@ class PromptExecutor:
 
                 # A forced output node counts as uncached while planning, so a node
                 # that consumes its result waits for it to run again.
-                execution_list = ExecutionList(dynamic_prompt, self.caches.outputs, self.prompt_model_tracker.add,
+                execution_list = ExecutionList(dynamic_prompt, self.caches.outputs, run.model_tracker.add,
                                                force_rerun=force_rerun if current_execution_context().configuration.force_output_rerun else None)
                 current_outputs = self.caches.outputs.all_node_ids()
                 for node_id in list(execute_outputs):
@@ -1018,27 +1084,30 @@ class PromptExecutor:
                 ]
 
                 model_management.cleanup_models_gc()
-                self.add_message("execution_cached",
+                self.add_message(run, "execution_cached",
                                  {"nodes": cached_nodes, "prompt_id": prompt_id},
                                  broadcast=False)
                 pending_subgraph_results = {}
-                pending_async_nodes = {}  # TODO - Unify this with pending_subgraph_results
                 ui_node_outputs = {}
 
                 while not execution_list.is_empty():
+                    # Each node is a scheduling point: an earlier prompt that became ready goes first,
+                    # and a later prompt may start while this one waits for async nodes.
+                    await self.release_turn(run, blocked=execution_list.is_blocked())
                     node_id, error, ex = await execution_list.stage_node_execution()
                     node_id: str
+                    await self.acquire_turn(run)
                     if error is not None:
-                        self.success = False
-                        self.handle_execution_error(prompt_id, dynamic_prompt.original_prompt, current_outputs, executed, error, ex)
+                        run.success = False
+                        self.handle_execution_error(run, dynamic_prompt.original_prompt, current_outputs, executed, error, ex)
                         break
 
                     assert node_id is not None, "Node ID should not be None at this point"
 
-                    result, error, ex = await execute(self.server, dynamic_prompt, self.caches, node_id, extra_data, executed, prompt_id, execution_list, pending_subgraph_results, pending_async_nodes, ui_node_outputs, self.asset_manager)
-                    self.success = result != ExecutionResult.FAILURE
+                    result, error, ex = await execute(self.server, dynamic_prompt, self.caches, node_id, extra_data, executed, prompt_id, execution_list, pending_subgraph_results, run.pending_async_nodes, ui_node_outputs, self.asset_manager)
+                    run.success = result != ExecutionResult.FAILURE
                     if result == ExecutionResult.FAILURE:
-                        self.handle_execution_error(prompt_id, dynamic_prompt.original_prompt, current_outputs, executed, error, ex)
+                        self.handle_execution_error(run, dynamic_prompt.original_prompt, current_outputs, executed, error, ex)
                         break
                     elif result == ExecutionResult.PENDING:
                         execution_list.unstage_node_execution()
@@ -1069,14 +1138,14 @@ class PromptExecutor:
                         cached = await self.caches.outputs.get(node_id)
                         if cached is not None:
                             emit_cached_output(self.server, node_id, _node_meta(dynamic_prompt, node_id), cached, prompt_id, ui_node_outputs, self.asset_manager)
-                    self.add_message("execution_success", { "prompt_id": prompt_id }, broadcast=False)
+                    self.add_message(run, "execution_success", { "prompt_id": prompt_id }, broadcast=False)
 
                 ui_outputs = {}
                 meta_outputs = {}
                 for node_id, ui_info in ui_node_outputs.items():
                     ui_outputs[node_id] = ui_info["output"]
                     meta_outputs[node_id] = ui_info["meta"]
-                self.history_result = {
+                run.history_result = {
                     "outputs": ui_outputs,
                     "meta": meta_outputs,
                 }
@@ -1084,11 +1153,20 @@ class PromptExecutor:
                 if model_management.DISABLE_SMART_MEMORY:
                     model_management.unload_all_models()
         finally:
+            self.runs.remove(run)
+            for cache in self.caches.all:
+                cache.end_prompt()
             if self.cache_type == CacheType.RAM_PRESSURE:
                 detail("RAM cache evictions: prompt=%s active=%s full=%s", prompt_id, self.caches.outputs.active_evictions, self.caches.outputs.full_evictions)
-            memory_management.set_ram_cache_release_state(None, 0)
-            self.prompt_model_tracker.end()
+            if not self.runs:
+                memory_management.set_ram_cache_release_state(None, 0)
+            run.model_tracker.end()
             self._notify_prompt_lifecycle("end", prompt_id)
+            await self.release_turn(run)
+            self.success = run.success
+            self.status_messages = run.status_messages
+            self.history_result = run.history_result
+        return run
 
     @property
     def outputs_ui(self) -> dict | None:
@@ -1689,6 +1767,7 @@ class PromptQueue(AbstractPromptQueue):
             heapq.heappush(self.queue, item)
             self.server.queue_updated()
             self.not_empty.notify()
+            self.on_change()
 
     def get(self, timeout=None) -> typing.Optional[typing.Tuple[QueueTuple, str]]:
         with self.not_empty:
@@ -1733,6 +1812,7 @@ class PromptQueue(AbstractPromptQueue):
             self.server.queue_updated()
             if queue_item.completed:
                 queue_item.completed.set_result(outputs_)
+            self.on_change()
 
     # Note: slow
     def get_current_queue(self) -> AbstractPromptQueueGetCurrentQueueItems:
@@ -1753,18 +1833,14 @@ class PromptQueue(AbstractPromptQueue):
         """Interrupt the running prompt with this id, atomically.
 
         Checks the live running set and signals the interrupt under the queue
-        mutex, so the worker cannot move the job to done (and start the next
-        prompt) in between. Returns True if a matching job was running and an
-        interrupt was signalled, False otherwise. The atomicity is what keeps a
-        cancel from landing on an unrelated prompt that started after a separate
-        is-running check: the global interrupt flag is reset at the start of
-        every prompt (execute_async), so a job that finishes before consuming
-        the flag cannot leak the interrupt onto its successor.
+        mutex, so the worker cannot move the job to done in between. Returns
+        True if a matching job was running and an interrupt was signalled,
+        False otherwise.
         """
         with self.mutex:
             for item in self.currently_running.values():
                 if item.prompt_id == prompt_id:
-                    interruption.interrupt_current_processing()
+                    self.interrupt_prompt(prompt_id)
                     return True
         return False
 
@@ -1850,6 +1926,7 @@ class PromptQueue(AbstractPromptQueue):
         with self.mutex:
             self.flags[name] = data
             self.not_empty.notify()
+            self.on_change()
 
     def get_flags(self, reset=True):
         with self.mutex:

@@ -5,7 +5,7 @@ import torch.nn as nn
 
 from .vae_modules import (AttnBlock1D, Downsample1D, ResnetBlock1D,
                           Upsample1D, nonlinearity)
-from .distributions import DiagonalGaussianDistribution
+from ...modules.distributions.distributions import DiagonalGaussianDistribution
 
 from ....ops import disable_weight_init as ops
 

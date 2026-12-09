@@ -22,6 +22,7 @@ from .ldm.magi2 import model as magi2_model
 from .ldm.magi2 import refiner as magi2_refiner
 from .ldm.magi2 import sampling as magi2_sampling
 from .ldm.pan2.model import PAN2 as PAN2Model
+from .ldm.direct3d_v3.model import Direct3DV3 as Direct3DV3Model
 from enum import Enum
 from typing import Any
 from typing import Optional
@@ -501,6 +502,10 @@ class BaseModel(torch.nn.Module):
     def context_window_modality_dims(self, latent_shapes, dim):
         """Temporal dim of each stream of a packed multimodal latent for context windows."""
         return [dim] * len(latent_shapes)
+
+    def denoise_mask_conds(self, denoise_mask, latent_shapes):
+        """Model conds derived from the sampling denoise mask, rebuilt when a sampler masks a sub-latent."""
+        return {}
 
     def extra_conds(self, **kwargs):
         out = {}
@@ -2226,6 +2231,22 @@ class Trellis2(BaseModel):
                 out[key] = conds.CONDConstant(value)
         return out
 
+class Direct3DV3(BaseModel):
+    def __init__(self, model_config, model_type=ModelType.FLOW, device=None):
+        super().__init__(model_config, model_type, device=device, unet_model=Direct3DV3Model)
+
+    def extra_conds(self, **kwargs):
+        out = super().extra_conds(**kwargs)
+        if "direct3d_coords" not in kwargs:
+            raise ValueError("Direct3D-V3 needs positive and negative conditioning from the Direct3D-V3 Conditioning node.")
+        for k in ("direct3d_coords", "direct3d_coord_counts", "direct3d_resolution"):
+            out[k] = conds.CONDConstant(kwargs[k])
+        if "direct3d_view_weights" in kwargs:
+            out["direct3d_view_weights"] = conds.CONDConstant(kwargs["direct3d_view_weights"])
+            out["direct3d_view_turns"] = conds.CONDConstant(kwargs["direct3d_view_turns"])
+        if "direct3d_view_context" in kwargs:
+            out["direct3d_view_context"] = conds.CONDRegular(kwargs["direct3d_view_context"])
+        return out
 
 class WAN21_FlowRVS(WAN21):
     def __init__(self, model_config, model_type=ModelType.IMG_TO_IMG_FLOW, image_to_video=False, device=None):
@@ -2437,6 +2458,11 @@ class Hunyuan3Dv2_1(BaseModel):
             out['guidance'] = conds.CONDRegular(torch.FloatTensor([guidance]))
         return out
 
+class MiniMaxH3Payload(conds.CONDConstant):
+    def can_concat(self, other):
+        # H3 packs one sample per forward, including when CFG branches share their references.
+        return False
+
 
 class MiniMaxH3(BaseModel):
     def __init__(self, model_config, model_type=ModelType.FLOW_AV, device=None, unet_model=minimax_model.MiniMaxH3Model):
@@ -2525,7 +2551,7 @@ class MiniMaxH3(BaseModel):
 
         denoise_mask = kwargs.get("denoise_mask", None)
         if denoise_mask is not None:
-            out.update(self._denoise_mask_conds(denoise_mask, latent_shapes))
+            out.update(self.denoise_mask_conds(denoise_mask, latent_shapes))
 
         if cross_attn is not None and latent_shapes is not None and len(latent_shapes) > 1:
             video_shape = latent_shapes[0]
@@ -2534,7 +2560,7 @@ class MiniMaxH3(BaseModel):
                 (video_shape[4] + 1) // 2 * 2, latent_shapes[1][-1],
                 keyframes=payload.get("keyframes"), refs=payload.get("refs"),
             )
-        out["minimax_payload"] = CONDConstant(payload)
+        out["minimax_payload"] = MiniMaxH3Payload(payload)
         return out
 
     @staticmethod
@@ -2573,7 +2599,7 @@ class MiniMaxH3(BaseModel):
         a0, a1 = audio_window.index_list[0], audio_window.index_list[-1] + 1
         rescale = FRAME_RESCALE
         keyframes = []
-        for kf in payload["keyframes"]:
+        for kf in payload.get("keyframes") or []:
             f = kf["resolved_frame_index"]
             latent = kf.get("latent")
             if latent is not None:
@@ -2593,15 +2619,27 @@ class MiniMaxH3(BaseModel):
                 j0, j1 = max(0, math.ceil(a0 - t)), min(audio.shape[-1], math.ceil(a1 - t))
                 if j1 > j0:
                     keyframes.append({"resolved_frame_index": (t + j0 - a0) / rescale, "audio_latent": audio[..., j0:j1]})
+        refs = []
+        for blk in payload.get("refs") or []:
+            # a reference video as long as the target, like the draft of an IC upscale, follows its timeline
+            if blk["kind"] in ("video", "video_audio") and blk["latent_t"] == window.total_frames:
+                latent = window.get_tensor(blk["latent"])
+                blk = dict(blk, latent=latent, latent_t=latent.shape[2])
+                if blk["ref_audio_t"]:
+                    audio = blk["audio_latent"][..., a0:a1]
+                    blk.update(audio_latent=audio if audio.shape[-1] else None, ref_audio_t=audio.shape[-1])
+            refs.append(blk)
         payload = {k: v for k, v in payload.items() if k != "layout"}  # forward rebuilds it for the window
         payload["keyframes"] = keyframes
-        payload.update(self._cond_latents(keyframes, payload.get("refs")))
+        payload["refs"] = refs
+        payload.update(self._cond_latents(keyframes, refs))
         return payload
 
     def resize_cond_for_context_window(self, cond_key, cond_value, window, x_in, device, retain_index_list=[]):
         if cond_key == "audio_denoise_mask":
             return cond_value._copy_with(window.get_window_for_modality(1).get_tensor(cond_value.cond, device))
-        if cond_key == "minimax_payload" and cond_value.cond.get("keyframes"):
+        if cond_key == "minimax_payload" and (cond_value.cond.get("keyframes") or any(
+                r["kind"] in ("video", "video_audio") and r["latent_t"] == window.total_frames for r in cond_value.cond.get("refs") or [])):
             return cond_value._copy_with(self._window_payload(cond_value.cond, window))
         return super().resize_cond_for_context_window(cond_key, cond_value, window, x_in, device, retain_index_list=retain_index_list)
 
@@ -2635,7 +2673,7 @@ class MiniMaxH3(BaseModel):
             out['audio_denoise_mask'] = masks[1][:1].amax(dim=1, keepdim=True)
         return out
 
-    def _denoise_mask_conds(self, denoise_mask, latent_shapes):
+    def denoise_mask_conds(self, denoise_mask, latent_shapes):
         return {name: conds.CONDRegular(value) for name, value in self._denoise_mask_values(denoise_mask, latent_shapes).items()}
 
     def scale_latent_inpaint(self, sigma, noise, latent_image, x=None, denoise_mask=None, **kwargs):
@@ -3049,7 +3087,7 @@ class QwenImage21(QwenImage):
         transformer_options = model_options.get("transformer_options", {})
         options = transformer_options.get("qwen_image21_cache", {})
         model = self.diffusion_model
-        if options.get("device", "auto") != "auto" or not model.can_cache_prefix(transformer_options):
+        if options.get("device", "auto") != "auto" or not self.current_patcher.is_dynamic() or not model.can_cache_prefix(transformer_options):
             return None
 
         heads = model.transformer_blocks[0].attn.heads
@@ -3109,6 +3147,7 @@ class Ideogram4(BaseModel):
     def __init__(self, model_config, model_type=ModelType.FLOW, device=None):
         super().__init__(model_config, model_type, device=device, unet_model=Ideogram4Transformer2DModel)
         self.model_sampling = ModelSamplingIdeogram4(model_config)
+        self.memory_usage_factor_conds = ("ref_latents",)
 
     def extra_conds(self, **kwargs):
         out = super().extra_conds(**kwargs)
@@ -3122,6 +3161,16 @@ class Ideogram4(BaseModel):
             if torch.numel(attention_mask) != attention_mask.sum():
                 out['attention_mask'] = conds.CONDRegular(attention_mask)
         out['c_crossattn'] = conds.CONDRegular(cross_attn)
+        ref_latents = kwargs.get("reference_latents", None)
+        if ref_latents is not None:
+            out['ref_latents'] = conds.CONDList([self.process_latent_in(lat) for lat in ref_latents])
+        return out
+
+    def extra_conds_shapes(self, **kwargs):
+        out = {}
+        ref_latents = kwargs.get("reference_latents", None)
+        if ref_latents is not None:  # a reference token covers 2x2 latent cells, odd sizes are padded
+            out['ref_latents'] = list([1, 16, sum(map(lambda a: ((a.shape[-2] + 1) // 2) * ((a.shape[-1] + 1) // 2), ref_latents))])
         return out
 
 class Krea2(BaseModel):
@@ -3201,6 +3250,9 @@ class MOSSImage(BaseModel):
 class PAN2(BaseModel):
     def __init__(self, model_config, model_type=ModelType.FLOW, device=None):
         super().__init__(model_config, model_type, device=device, unet_model=PAN2Model)
+        if "pdd_sigmas" in model_config.unet_config:
+            # a PDD student samples on the grid its heads were distilled for
+            self.model_sampling = minimax_sampling.MiniMaxH3ImageModelSampling(model_config)
 
     def extra_conds(self, **kwargs):
         out = super().extra_conds(**kwargs)

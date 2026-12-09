@@ -14,6 +14,7 @@ class ServerStub(ExecutorToClientProgress):
 
     def __init__(self):
         self.client_id = str(uuid.uuid4())
+        self.workflow_metadata = {}
         self.last_node_id = None
         self.last_prompt_id = None
 

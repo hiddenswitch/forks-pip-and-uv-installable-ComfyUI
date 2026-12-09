@@ -694,6 +694,7 @@ def serve(
     distributed_queue_worker: bool = typer.Option(False, "--distributed-queue-worker/--no-distributed-queue-worker", help="Workers will pull requests off the AMQP URL."),
     distributed_queue_frontend: bool = typer.Option(False, "--distributed-queue-frontend/--no-distributed-queue-frontend", help="Frontends will start the web UI and connect to the provided AMQP URL to submit prompts."),
     distributed_queue_name: str = typer.Option("comfyui", "--distributed-queue-name", help="This name will be used by the frontends and workers to exchange prompt requests and replies."),
+    max_concurrent_workflows: int = typer.Option(1, "--max-concurrent-workflows", min=1),
     max_queue_size: int = typer.Option(65536, "--max-queue-size", help="The API will reject prompt requests if the queue's size exceeds this value."),
     front_end_version: str = typer.Option(DEFAULT_VERSION_STRING, "--front-end-version", help="Specifies the version of the frontend to be used. Format: [owner]/[repo]@[version]."),
     front_end_root: Optional[str] = typer.Option(None, "--front-end-root", help="The local filesystem path to the directory where the frontend is located. Overrides --front-end-version."),

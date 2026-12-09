@@ -392,8 +392,8 @@ class RemotePipelineStageModel(ModelManageableStub):
     def manages_own_device_memory(self):
         return self.self_managed_device
 
-    def reset_dynamic_buffers(self):
-        self.executor.remote_stage_command(self.rank, {"kind": "reset_dynamic_buffers"})
+    def reset_dynamic_buffers(self, release_pins=False):
+        self.executor.remote_stage_command(self.rank, {"kind": "reset_dynamic_buffers", "release_pins": release_pins})
 
     def add_patches(self, patches, strength_patch=1.0, strength_model=1.0):
         del patches, strength_patch, strength_model
@@ -509,7 +509,7 @@ def _run_worker_commands(coordinator, rank, world_size, device, patcher):
                             stage_command["memory_to_free"],
                         )
                     elif stage_command["kind"] == "reset_dynamic_buffers":
-                        patcher.reset_dynamic_buffers()
+                        patcher.reset_dynamic_buffers(stage_command.get("release_pins", False))
                     else:
                         raise RuntimeError(
                             f"Unknown pipeline stage model command: {stage_command!r}"

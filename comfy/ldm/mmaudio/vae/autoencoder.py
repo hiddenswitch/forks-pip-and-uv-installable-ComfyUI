@@ -5,7 +5,7 @@ import torch.nn as nn
 
 from .... import audio as comfy_audio
 from .bigvgan import BigVGANVocoder
-from .distributions import DiagonalGaussianDistribution
+from ...modules.distributions.distributions import DiagonalGaussianDistribution
 from .vae import VAE_16k
 
 def dynamic_range_compression_torch(x, C=1, clip_val=1e-5, *, norm_fn):

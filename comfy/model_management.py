@@ -772,6 +772,8 @@ except:
 
 current_loaded_models: Final[List["LoadedModel"]] = []
 
+EPHEMERAL_MODELS = []
+
 DIRTY_MMAPS = set()
 
 
@@ -862,7 +864,7 @@ def models_for_pin_eviction(active, current_prompt=None):
         if pin_state is None:
             continue
         if ((active is None or pin_state["active"] == active) and
-            (current_prompt is None or pin_state["current_prompt"] == current_prompt)):
+            (current_prompt is None or (pin_state["prompt_refs"] > 0) == current_prompt)):
             yield model
 
 def free_model_pins(size, subsets, current_prompt, active, registrations=False):
@@ -1196,6 +1198,10 @@ def _free_memory(memory_required, device, keep_loaded=[], for_dynamic=False, pin
     for i in range(len(current_loaded_models) - 1, -1, -1):
         shift_model = current_loaded_models[i]
         if _loaded_model_is_reclaimable(shift_model, device, keep_loaded):
+            model = shift_model.model
+            if for_dynamic and model.is_dynamic() and model.model.dynamic_pins[model.load_device]["active"]:
+                memory_required -= model.loaded_size()
+                continue
             can_unload.append((-shift_model.model_offloaded_memory(), sys.getrefcount(shift_model.model), shift_model.model_memory(), i))
             shift_model.currently_used = False
 
@@ -1526,6 +1532,14 @@ def archive_model_dtypes(model):
         for buf_name, buf in module.named_buffers(recurse=False):
             setattr(module, f"{buf_name}_comfy_model_dtype", buf.dtype)
 
+
+def register_ephemeral_model(state):
+    """Keep a model state loaded until the node ends, then release whatever was not flushed."""
+    EPHEMERAL_MODELS.append(state)
+
+def cleanup_ephemeral_models():
+    while EPHEMERAL_MODELS:
+        EPHEMERAL_MODELS.pop().release()
 
 def cleanup_models():
     to_delete = []
@@ -2029,7 +2043,7 @@ def cleanup_vbar_casts():
     if first_error is not None:
         raise first_error
 
-def reset_cast_buffers():
+def reset_cast_buffers(release_pins=False):
     global LARGEST_CASTED_WEIGHT
     global LARGEST_AIMDO_CASTED_WEIGHT
 
@@ -2051,7 +2065,7 @@ def reset_cast_buffers():
     for loaded_model in current_loaded_models:
         model = loaded_model.model
         if model is not None and model.is_dynamic():
-            model.reset_dynamic_buffers()
+            model.reset_dynamic_buffers(release_pins)
 
     STREAM_CAST_BUFFERS.clear()
     STREAM_AIMDO_CAST_BUFFERS.clear()

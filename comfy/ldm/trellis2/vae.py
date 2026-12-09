@@ -5,10 +5,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 from fractions import Fraction
 from typing import List, Any, Dict, Optional, overload, Union
-import comfy.ops
-from comfy.ldm.trellis2.flexgemm import TorchHashMap, sparse_submanifold_conv3d
+from ... import ops
+from .flexgemm import TorchHashMap, sparse_submanifold_conv3d
 
-ops = comfy.ops.disable_weight_init
+ops = ops.disable_weight_init
 
 
 def pixel_shuffle_3d(x: torch.Tensor, scale_factor: int) -> torch.Tensor:
@@ -53,8 +53,8 @@ def sparse_conv3d_forward(self, x):
     neighbor_cache_key = f'SubMConv3d_neighbor_cache_{Kw}x{Kh}x{Kd}_dilation{self.dilation}'
     neighbor_cache = x.get_spatial_cache(neighbor_cache_key)
     feats = x.feats
-    weight = comfy.ops.cast_to(self.weight, feats.dtype, feats.device)
-    bias = comfy.ops.cast_to(self.bias, feats.dtype, feats.device) if self.bias is not None else None
+    weight = ops.cast_to(self.weight, feats.dtype, feats.device)
+    bias = ops.cast_to(self.bias, feats.dtype, feats.device) if self.bias is not None else None
 
     out, neighbor_cache_ = sparse_submanifold_conv3d(
         x.feats,
@@ -938,13 +938,13 @@ def flexible_dual_grid_to_mesh(
     if split_weight is None:
         # if split 1
         atempt_triangles_0 = quad_indices[:, quad_split_1]
-        normals0 = torch.cross(mesh_vertices[atempt_triangles_0[:, 1]] - mesh_vertices[atempt_triangles_0[:, 0]], mesh_vertices[atempt_triangles_0[:, 2]] - mesh_vertices[atempt_triangles_0[:, 0]])
-        normals1 = torch.cross(mesh_vertices[atempt_triangles_0[:, 2]] - mesh_vertices[atempt_triangles_0[:, 1]], mesh_vertices[atempt_triangles_0[:, 3]] - mesh_vertices[atempt_triangles_0[:, 1]])
+        normals0 = torch.cross(mesh_vertices[atempt_triangles_0[:, 1]] - mesh_vertices[atempt_triangles_0[:, 0]], mesh_vertices[atempt_triangles_0[:, 2]] - mesh_vertices[atempt_triangles_0[:, 0]], dim=1)
+        normals1 = torch.cross(mesh_vertices[atempt_triangles_0[:, 2]] - mesh_vertices[atempt_triangles_0[:, 1]], mesh_vertices[atempt_triangles_0[:, 3]] - mesh_vertices[atempt_triangles_0[:, 1]], dim=1)
         align0 = (normals0 * normals1).sum(dim=1, keepdim=True).abs()
         # if split 2
         atempt_triangles_1 = quad_indices[:, quad_split_2]
-        normals0 = torch.cross(mesh_vertices[atempt_triangles_1[:, 1]] - mesh_vertices[atempt_triangles_1[:, 0]], mesh_vertices[atempt_triangles_1[:, 2]] - mesh_vertices[atempt_triangles_1[:, 0]])
-        normals1 = torch.cross(mesh_vertices[atempt_triangles_1[:, 2]] - mesh_vertices[atempt_triangles_1[:, 1]], mesh_vertices[atempt_triangles_1[:, 3]] - mesh_vertices[atempt_triangles_1[:, 1]])
+        normals0 = torch.cross(mesh_vertices[atempt_triangles_1[:, 1]] - mesh_vertices[atempt_triangles_1[:, 0]], mesh_vertices[atempt_triangles_1[:, 2]] - mesh_vertices[atempt_triangles_1[:, 0]], dim=1)
+        normals1 = torch.cross(mesh_vertices[atempt_triangles_1[:, 2]] - mesh_vertices[atempt_triangles_1[:, 1]], mesh_vertices[atempt_triangles_1[:, 3]] - mesh_vertices[atempt_triangles_1[:, 1]], dim=1)
         align1 = (normals0 * normals1).sum(dim=1, keepdim=True).abs()
         # select split
         mesh_triangles = torch.where(align0 > align1, atempt_triangles_0, atempt_triangles_1).reshape(-1, 3)

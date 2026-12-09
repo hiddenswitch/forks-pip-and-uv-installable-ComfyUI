@@ -134,6 +134,7 @@ cache_group.add_argument("--cache-none", action="store_true", help="Reduced RAM/
 cache_group.add_argument("--high-ram", action="store_true", help="Can improve performance slightly on high RAM or on systems where pagefile use is preferred over model loading.")
 
 parser.add_argument("--force-output-rerun", action="store_true", help="Re-execute output nodes (OUTPUT_NODE=True) on every run even when their result is cached, so they write their output files again. Upstream nodes stay cached. API nodes are excluded because re-running them repeats a paid external call. Intended for multi-tenant servers that remove output files after each job.")
+parser.add_argument("--max-concurrent-workflows", type=int, default=1, metavar="N", help="Maximum number of workflows in flight. Must be at least 1. Default is 1 (no concurrency).")
 
 attn_group = parser.add_mutually_exclusive_group()
 attn_group.add_argument("--use-split-cross-attention", action="store_true", help="Use split cross attention.")

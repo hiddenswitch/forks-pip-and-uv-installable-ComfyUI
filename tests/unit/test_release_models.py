@@ -68,7 +68,7 @@ def test_yue2_detection_requires_complete_signature():
     keys = ("vae2llm.weight", "llm2vae.weight", "latent_pos_embed.pe",
             "model.layers.0.self_attn.qkv_proj.weight", "time_embedder.mlp.0.weight")
     state = {key: torch.empty(1, device="meta") for key in keys}
-    assert model_detection.detect_unet_config(state, "") == {"audio_model": "yue2"}
+    assert model_detection.detect_unet_config(state, "") == {"audio_model": "yue2", "config": {"num_hidden_layers": 1}}
     for key in keys:
         assert model_detection.detect_unet_config({k: v for k, v in state.items() if k != key}, "") is None
 

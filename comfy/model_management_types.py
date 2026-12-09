@@ -228,7 +228,7 @@ class ModelManageable(HooksSupport, TrainingSupport, Protocol):
         """Return True when residency decisions execute in another process."""
         ...
 
-    def reset_dynamic_buffers(self): ...
+    def reset_dynamic_buffers(self, release_pins=False): ...
 
 
 class ModelManageableStub(HooksSupportStub, TrainingSupportStub, ModelManageable, metaclass=ABCMeta):
@@ -335,7 +335,7 @@ class ModelManageableStub(HooksSupportStub, TrainingSupportStub, ModelManageable
     def manages_own_device_memory(self) -> bool:
         return False
 
-    def reset_dynamic_buffers(self):
+    def reset_dynamic_buffers(self, release_pins=False):
         pass
 
     def partially_load(self, device_to: torch.device, extra_memory: int = 0, force_patch_weights: bool = False):

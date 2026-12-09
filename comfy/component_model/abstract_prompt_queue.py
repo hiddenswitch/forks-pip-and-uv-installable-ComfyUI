@@ -16,6 +16,13 @@ class AbstractPromptQueue(metaclass=ABCMeta):
     get is intended to be used by a worker.
     """
 
+    def on_change(self):
+        pass
+
+    def interrupt_prompt(self, prompt_id=None):
+        from ..interruption import interrupt_current_processing
+        interrupt_current_processing()
+
     @abstractmethod
     def size(self) -> int:
         """

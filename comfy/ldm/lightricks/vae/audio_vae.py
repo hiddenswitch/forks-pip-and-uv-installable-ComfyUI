@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import json
 import torch
 
-from ...mmaudio.vae.distributions import DiagonalGaussianDistribution
+from ...modules.distributions.distributions import DiagonalGaussianDistribution
 from ..symmetric_patchifier import AudioPatchifier
 from ..vocoders.vocoder import Vocoder
 from ..vocoders.vocoder import VocoderWithBWE

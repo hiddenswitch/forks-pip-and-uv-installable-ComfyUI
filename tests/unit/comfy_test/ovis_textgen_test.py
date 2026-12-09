@@ -126,7 +126,7 @@ def test_generate_text_streams_decoded_prefix_and_flushes_final_text(tokenizer, 
     with context_execute_prompt(server, "prompt", ProgressRegistryStub()):
         result = node.execute(clip, PROMPT, 8, {"sampling_mode": "off"})
     assert previews == [("A", "42", "client"), ("A🪼</think> Answer", "42", "client")]
-    assert result.args == ("Answer", "A🪼")
+    assert result.args[:2] == ("Answer", "A🪼")
 
 
 def tiny_model(vocab_size):

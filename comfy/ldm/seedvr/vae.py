@@ -3,9 +3,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch import Tensor
-from comfy.utils import ProgressBar
+from ...utils import ProgressBar
 
-from comfy.ldm.seedvr.constants import (
+from .constants import (
     BYTEDANCE_BLOCK_OUT_CHANNELS,
     BYTEDANCE_GN_CHUNKS_FP16,
     BYTEDANCE_GN_CHUNKS_FP32,
@@ -38,7 +38,7 @@ from comfy.ldm.seedvr.constants import (
     SEEDVR2_MIN_TILE_LATENT,
     SEEDVR2_TILE_MEM_HEADROOM,
 )
-from comfy.ldm.modules.diffusionmodules.model import vae_attention
+from ..modules.diffusionmodules.model import vae_attention
 
 import collections
 import contextlib
@@ -46,10 +46,10 @@ import dataclasses
 import math
 from enum import Enum
 
-import comfy.model_management
-import comfy.model_prefetch
-import comfy.ops
-import comfy.quant_ops
+from ... import model_management
+from ... import model_prefetch
+from ... import ops
+from ... import quant_ops
 import comfy_kitchen
 
 _CL = torch.channels_last_3d
@@ -64,7 +64,7 @@ def _fp16_accumulate_wanted(x):
     """The kitchen conv accumulates in fp16 (1.4-1.9x over cuDNN on this decoder, 73.9 -> 58 dB
     against fp32); it is taken only when the user opted into fp16 accumulation, as the MiniMax H3
     VAE and the fp16 GEMMs do."""
-    return comfy.ops._fp16_linear_wanted(x)
+    return ops._fp16_linear_wanted(x)
 
 
 def _ndhwc_like(t):
@@ -82,9 +82,9 @@ def _match_layout(t, ref):
 def _ndhwc_filter(conv):
     """Store a resident filter NDHWC once, so cast_bias_weight hands it back without a per-call copy."""
     if conv.weight.is_cuda and not conv.weight.is_contiguous(memory_format=_CL):
-        with comfy.model_prefetch.pause_malloc_graph():
+        with model_prefetch.pause_malloc_graph():
             conv.weight.data = conv.weight.data.contiguous(memory_format=_CL)
-ops = comfy.ops.manual_cast
+ops = ops.manual_cast
 
 
 def _seedvr2_clamped_spatial_overlap(overlap, tile_size):
@@ -114,7 +114,7 @@ def tiled_vae(x, vae_model, tile_size=(512, 512), tile_overlap=(64, 64), encode=
         target_d = max(1, d * sf_t - (sf_t - 1))
         target_h, target_w = h * sf_s, w * sf_s
     stride_h, stride_w = max(1, ti_h - ov_h), max(1, ti_w - ov_w)
-    storage_device = comfy.model_management.intermediate_device()
+    storage_device = model_management.intermediate_device()
 
     def run(tile):
         tile = tile.contiguous()
@@ -233,9 +233,9 @@ class CausalMemoryCache:
         """The one stream this cache copies on, so copies reusing a host buffer stay ordered;
         it starts after the compute queued so far. None copies on the compute stream."""
         if self._stream is None:
-            self._stream = comfy.model_management.get_data_stream(device)
+            self._stream = model_management.get_data_stream(device)
         if self._stream is not None:
-            self._stream.wait_stream(comfy.model_management.current_stream(device))
+            self._stream.wait_stream(model_management.current_stream(device))
         return self._stream
 
     def _host_like(self, t):
@@ -243,7 +243,7 @@ class CausalMemoryCache:
         if spare:
             return spare.pop()
         host = torch.empty(t.shape, dtype=t.dtype, device="cpu")
-        if comfy.model_management.pin_memory(host, evict_active=False):
+        if model_management.pin_memory(host, evict_active=False):
             self._pinned.append(host)
         return host
 
@@ -255,7 +255,7 @@ class CausalMemoryCache:
             self._landing[0].synchronize()
         self._device = tensors[0].device
         stream = self._transfer_stream(self._device)
-        host = [comfy.model_management.cast_to(t, None, torch.device("cpu"), non_blocking=True, stream=stream, r=self._host_like(t))
+        host = [model_management.cast_to(t, None, torch.device("cpu"), non_blocking=True, stream=stream, r=self._host_like(t))
                 for t in tensors]
         event = torch.cuda.Event()
         event.record(stream)
@@ -281,10 +281,10 @@ class CausalMemoryCache:
         # allocated on the compute stream, which the copy then waits on: queued work may still be releasing the block
         qdata = torch.empty_like(hq, device=device)
         stream = self._transfer_stream(device)
-        comfy.model_management.cast_to(hq, None, device, non_blocking=True, stream=stream, r=qdata)
+        model_management.cast_to(hq, None, device, non_blocking=True, stream=stream, r=qdata)
         if params is not None:
             scale = torch.empty_like(params.scale, device=device)
-            comfy.model_management.cast_to(params.scale, None, device, non_blocking=True, stream=stream, r=scale)
+            model_management.cast_to(params.scale, None, device, non_blocking=True, stream=stream, r=scale)
             params = dataclasses.replace(params, scale=scale)
         event = torch.cuda.Event()
         event.record(stream)
@@ -337,7 +337,7 @@ class CausalMemoryCache:
 
     def __setitem__(self, key, value):
         if self.compiled:
-            with comfy.model_prefetch.pause_malloc_graph():
+            with model_prefetch.pause_malloc_graph():
                 self._store(key, value if self._packable(value) else value.clone())
         else:
             self._store(key, value)
@@ -350,7 +350,7 @@ class CausalMemoryCache:
             while g > 4 and c % g:
                 g //= 4
             # rows of the NDHWC view are tokens: the rotation spreads each token's outliers over its channels
-            qdata, params = comfy.quant_ops.TensorWiseINT8Layout.quantize(
+            qdata, params = quant_ops.TensorWiseINT8Layout.quantize(
                 value.permute(0, 2, 3, 4, 1).reshape(-1, c), is_weight=True, per_channel=True, convrot=True, convrot_groupsize=g)
         elif self.offload and value.is_cuda and value.dim() == 5 and value.is_contiguous(memory_format=_CL):
             # too small to be worth packing, but off the GPU all the same: long-lived small blocks
@@ -393,10 +393,10 @@ class CausalMemoryCache:
         qdata, params, (b, c, t, h, w) = self.packed[key]
         if self.offload:
             qdata, params, event = self._staged.pop(key, None) or self._bring_back(key, self._device)
-            comfy.model_management.current_stream(self._device).wait_event(event)
+            model_management.current_stream(self._device).wait_event(event)
         if params is None:   # parked unpacked, NDHWC
             return qdata.permute(0, 4, 1, 2, 3)
-        flat = comfy.quant_ops.TensorWiseINT8Layout.dequantize(qdata, params)
+        flat = quant_ops.TensorWiseINT8Layout.dequantize(qdata, params)
         return flat.view(b, t, h, w, c).permute(0, 4, 1, 2, 3)
 
     def pop(self, key, default=None):
@@ -412,7 +412,7 @@ class CausalMemoryCache:
         entry = self.packed.pop(key, None)
         staged = self._staged.pop(key, None)
         if staged is not None:   # its GPU copy is freed on the compute stream
-            comfy.model_management.current_stream(self._device).wait_event(staged[2])
+            model_management.current_stream(self._device).wait_event(staged[2])
         if entry is not None and self.offload:
             for t in (entry[0],) if entry[1] is None else (entry[0], entry[1].scale):
                 self._spare.setdefault((t.shape, t.dtype), []).append(t)
@@ -424,25 +424,25 @@ class CausalMemoryCache:
         if not self.compiled:
             yield
             return
-        parked = comfy.model_prefetch.malloc_graph_recording()
-        with comfy.model_prefetch.malloc_graph_scope(device):
+        parked = model_prefetch.malloc_graph_recording()
+        with model_prefetch.malloc_graph_scope(device):
             yield
         if not parked:
-            comfy.model_prefetch.cleanup_malloc_graph()
+            model_prefetch.cleanup_malloc_graph()
 
     def next_slice(self, device, stage=None, frames=None):
         """Close the open slice scope and open one for ``frames`` latents through ``stage``; none to only close."""
         if self.compiled:
-            comfy.model_prefetch.prefetch_queue_pop(None, device, None, malloc_scope="slice")
+            model_prefetch.prefetch_queue_pop(None, device, None, malloc_scope="slice")
             if stage is not None:
-                comfy.model_prefetch.prefetch_queue_pop(None, device, stage, malloc_scope=f"slice{frames}")
+                model_prefetch.prefetch_queue_pop(None, device, stage, malloc_scope=f"slice{frames}")
 
     def free(self):
         """Unpin the host buffers at the end of the pass; the cache is empty afterwards."""
         if self._pinned:
             torch.cuda.synchronize(self._device)   # no copy may still be using a buffer when it is unpinned
         for t in self._pinned:
-            comfy.model_management.unpin_memory(t)
+            model_management.unpin_memory(t)
         self._pinned, self._spare, self._staged, self._landing = [], {}, {}, None
         self.plain, self.packed, self._rings, self._order = {}, {}, {}, []
 
@@ -458,7 +458,7 @@ def _eager_factor(dtype, factor):
 def _offload_caches_for(frame_pixels):
     """Whether a pass over this frame area keeps its packed caches in host memory: when there is
     room for them, reclaiming RAM from inactive models if needed."""
-    return comfy.model_management.ensure_pin_budget(frame_pixels * SEEDVR2_CACHE_BYTES_PER_FRAME_PIXEL, evict_active=False)
+    return model_management.ensure_pin_budget(frame_pixels * SEEDVR2_CACHE_BYTES_PER_FRAME_PIXEL, evict_active=False)
 
 
 def _plan_pass(device, free_memory, frame_pixels, latents, working_bytes, slice_bytes, tail_bytes, dtype):
@@ -466,14 +466,14 @@ def _plan_pass(device, free_memory, frame_pixels, latents, working_bytes, slice_
     whole. Otherwise fp16 keeps the caches on the device under the compiler and the rest of the free
     memory sets the slice length; without room for them, they go to host memory, or the pass stays at
     its floor."""
-    mm = comfy.model_management
+    mm = model_management
     slice_latents, compiled = 0, False
     if mm.vram_state not in (mm.VRAMState.LOW_VRAM, mm.VRAMState.NO_VRAM) and mm.is_device_cuda(device):
         spare = (free_memory - mm.extra_reserved_memory()) * SEEDVR2_SLICE_MEM_HEADROOM - working_bytes
         if latents <= SEEDVR2_MAX_SLICE_LATENTS and spare >= latents * slice_bytes:
             return latents, CausalMemoryCache()
         # the other dtypes' tails are not stored this way
-        compiled = dtype == torch.float16 and spare >= tail_bytes and comfy.model_prefetch.malloc_graph_enabled(device)
+        compiled = dtype == torch.float16 and spare >= tail_bytes and model_prefetch.malloc_graph_enabled(device)
         if compiled:
             spare -= tail_bytes
         slice_latents = max(0, min(SEEDVR2_MAX_SLICE_LATENTS, int(spare / slice_bytes)))
@@ -503,7 +503,7 @@ def _frame_chunked(owner, run, source, chunk, memory_state, memory_cache, frame_
     outs = []
     try:
         pieces = list(source.pop().split(chunk, dim=2))
-        if memory_cache.offload and pieces[0].is_contiguous(memory_format=_CL):
+        if memory_cache.offload and pieces[0].is_cuda and pieces[0].is_contiguous(memory_format=_CL):
             # the rest waits in host memory, fetched a chunk ahead: resident, the whole input sat
             # under every chunk's peak (2.5 GiB for the decoder's tail at 1080p)
             pieces[0] = pieces[0].clone(memory_format=_CL)
@@ -557,13 +557,13 @@ def causal_norm_wrapper(norm_layer: nn.GroupNorm, x: torch.Tensor, silu: bool = 
     """Per-frame GroupNorm of a (b, c, t, h, w) tensor, with the SiLU folded in where the kernel does both."""
     if _ck_eligible(x) and norm_layer.affine:
         # accepts either layout and emits channels_last_3d, which is where the convolution wants its input
-        weight, bias, offload_stream = comfy.ops.cast_bias_weight(norm_layer, x, offloadable=True)
+        weight, bias, offload_stream = ops.cast_bias_weight(norm_layer, x, offloadable=True)
         try:
             return comfy_kitchen.group_norm_silu_pad3d(
                 x, weight, bias, norm_layer.num_groups, norm_layer.eps, (0, 0, 0, 0, 0), silu,
             )
         finally:
-            comfy.ops.uncast_bias_weight(norm_layer, weight, bias, offload_stream)
+            ops.uncast_bias_weight(norm_layer, weight, bias, offload_stream)
     b, c, t, h, w = x.shape
     x = x.transpose(1, 2).reshape(b * t, c, h, w)
     if x.numel() * x.element_size() / 1024**3 > get_norm_limit():
@@ -574,8 +574,8 @@ def causal_norm_wrapper(norm_layer: nn.GroupNorm, x: torch.Tensor, silu: bool = 
             )
         num_groups_per_chunk = norm_layer.num_groups // num_chunks
 
-        weights = comfy.ops.cast_to_input(norm_layer.weight, x).chunk(num_chunks, dim=0)
-        biases = comfy.ops.cast_to_input(norm_layer.bias, x).chunk(num_chunks, dim=0)
+        weights = ops.cast_to_input(norm_layer.weight, x).chunk(num_chunks, dim=0)
+        biases = ops.cast_to_input(norm_layer.bias, x).chunk(num_chunks, dim=0)
         x = list(x.chunk(num_chunks, dim=1))
         for i, (w, bias) in enumerate(zip(weights, biases)):
             x[i] = F.group_norm(x[i], num_groups_per_chunk, w, bias, norm_layer.eps)
@@ -661,7 +661,7 @@ class InflatedCausalConv3d(ops.Conv3d):
     def _ck_conv(self, padded):
         """Run an already-padded channels_last_3d input through the conv, kitchen or cuDNN."""
         _ndhwc_filter(self)
-        weight, bias, offload_stream = comfy.ops.cast_bias_weight(self, padded, offloadable=True)
+        weight, bias, offload_stream = ops.cast_bias_weight(self, padded, offloadable=True)
         try:
             weight_cl = weight.contiguous(memory_format=_CL)
             if _fp16_accumulate_wanted(padded):
@@ -669,7 +669,7 @@ class InflatedCausalConv3d(ops.Conv3d):
             # cuDNN keeps channels_last_3d in and out, so the layout still saves its transposes
             return F.conv3d(padded, weight_cl, bias, stride=tuple(self.stride))
         finally:
-            comfy.ops.uncast_bias_weight(self, weight, bias, offload_stream)
+            ops.uncast_bias_weight(self, weight, bias, offload_stream)
 
     def _symmetric_padding(self):
         return tuple(p for p in reversed(self.padding) for _ in range(2))
@@ -723,7 +723,7 @@ class InflatedCausalConv3d(ops.Conv3d):
                 memory_cache.push_frames(self, buf[:, :, -cache_size:], cache_size)
 
         _ndhwc_filter(self)
-        weight, bias, offload_stream = comfy.ops.cast_bias_weight(self, buf, offloadable=True)
+        weight, bias, offload_stream = ops.cast_bias_weight(self, buf, offloadable=True)
         try:
             weight_cl = weight.contiguous(memory_format=_CL)
             stride = sd, sh, sw = tuple(self.stride)
@@ -748,7 +748,7 @@ class InflatedCausalConv3d(ops.Conv3d):
                                               residual=None if fused_residual is None else fused_residual[:, :, z0:z1],
                                               stride=stride, out=out[:, :, z0:z1])
         finally:
-            comfy.ops.uncast_bias_weight(self, weight, bias, offload_stream)
+            ops.uncast_bias_weight(self, weight, bias, offload_stream)
         if residual is not None and fused_residual is None:
             out += residual
         return out
@@ -766,7 +766,7 @@ class InflatedCausalConv3d(ops.Conv3d):
         write_body(buf)
         del write_body
         _ndhwc_filter(self)
-        weight, bias, offload_stream = comfy.ops.cast_bias_weight(self, buf, offloadable=True)
+        weight, bias, offload_stream = ops.cast_bias_weight(self, buf, offloadable=True)
         try:
             tap = weight[:, :, 2:] if has_memory else weight.sum(dim=2, keepdim=True)
             tap = tap.contiguous(memory_format=_CL)
@@ -798,7 +798,7 @@ class InflatedCausalConv3d(ops.Conv3d):
                 memory_cache.for_each_frame(self, halo_tap, count=2)
                 memory_cache.keep_last(self, 2)
         finally:
-            comfy.ops.uncast_bias_weight(self, weight, bias, offload_stream)
+            ops.uncast_bias_weight(self, weight, bias, offload_stream)
         if residual is not None:
             out += residual
         return out
@@ -817,7 +817,7 @@ class InflatedCausalConv3d(ops.Conv3d):
         _, ph, pw = self.padding
         like, shape = x.new_empty(0), x.shape
         del x
-        gw, gb, offload_stream = comfy.ops.cast_bias_weight(norm, like, offloadable=True)
+        gw, gb, offload_stream = ops.cast_bias_weight(norm, like, offloadable=True)
 
         def write_body(dst):
             comfy_kitchen.group_norm_silu_pad3d(
@@ -827,7 +827,7 @@ class InflatedCausalConv3d(ops.Conv3d):
         try:
             return self._ck_buffered(like, shape, memory_state, memory_cache, write_body, residual=residual)
         finally:
-            comfy.ops.uncast_bias_weight(norm, gw, gb, offload_stream)
+            ops.uncast_bias_weight(norm, gw, gb, offload_stream)
 
     def memory_limit_conv(
         self,
@@ -1020,7 +1020,7 @@ class Upsample3D(nn.Module):
                 dst.narrow(dim, hi, dst.size(dim) - hi).zero_()
         core = dst[:, :, :, ph:ph + h_out, pw:pw + w_out]
         _ndhwc_filter(self.upscale_conv)
-        weight, bias, offload_stream = comfy.ops.cast_bias_weight(self.upscale_conv, x, offloadable=True)
+        weight, bias, offload_stream = ops.cast_bias_weight(self.upscale_conv, x, offloadable=True)
         try:
             for i in range(sr):
                 for j in range(sr):
@@ -1038,7 +1038,7 @@ class Upsample3D(nn.Module):
                             frames[:, :, t + 1::tr].copy_(y[:, :, 1:])
                         del y
         finally:
-            comfy.ops.uncast_bias_weight(self.upscale_conv, weight, bias, offload_stream)
+            ops.uncast_bias_weight(self.upscale_conv, weight, bias, offload_stream)
 
     def frames_apply(self, x, memory_state):
         return x.size(2) == 1 and x.is_contiguous(memory_format=_CL) and self.conv._ck_buffered_applies(x, memory_state)
@@ -1364,7 +1364,7 @@ class VideoAutoencoderKLWrapper(nn.Module):
 
         def keep(encoded):
             if memory_cache.compiled and encoded.is_cuda:
-                with comfy.model_prefetch.pause_malloc_graph():
+                with model_prefetch.pause_malloc_graph():
                     encoded_slices.append(encoded.clone())
             else:
                 encoded_slices.append(encoded)

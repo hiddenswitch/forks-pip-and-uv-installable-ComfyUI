@@ -199,10 +199,10 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/74/46/e81907704ab2032
 
 [[packages]]
 name = "comfy-aimdo"
-version = "0.6.0"
+version = "0.6.2"
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/7a/d349443e634d56ab3c1d5b279f0d4858e29905234de03171f840258e4a83/comfy_aimdo-0.6.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", upload-time = 2026-10-21T23:20:15Z, size = 442966, hashes = { sha256 = "336a96a0aabe690c5955813a7a3013db670a586910ade798cdac4b0864eb22ac" } },
-    { url = "https://files.pythonhosted.org/packages/e1/b7/4df602266532178ee08e267747a4a31aded7c81738a0c4482303ce004fa2/comfy_aimdo-0.6.0-py3-none-any.whl", upload-time = 2026-10-21T23:20:19Z, size = 25555, hashes = { sha256 = "0f71c893f030303dea339fdf6e300414661dadabbb3f03d3e7c5b3c4a632c0fb" } },
+    { url = "https://files.pythonhosted.org/packages/f8/8f/8cd7192a2ae66d20e88288a35ac097565e8a206140c88af8dbf9bcd0a651/comfy_aimdo-0.6.2-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", upload-time = 2026-12-04T02:07:53Z, size = 443892, hashes = { sha256 = "57a56b334c269f9caada16317d464654b961f8f0b3d5e3216c30041f824d8829" } },
+    { url = "https://files.pythonhosted.org/packages/0e/c5/9d4df9782d8a200e921add4ace6085b55ee53d4a8416f7d6a335beff5259/comfy_aimdo-0.6.2-py3-none-any.whl", upload-time = 2026-12-04T02:07:57Z, size = 25594, hashes = { sha256 = "7b513031392b0d94d3f7802d7fb1154b8444db84bbe895801fd40a025ccac7d5" } },
 ]
 
 [[packages]]
@@ -212,17 +212,17 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/af/f4/5ddd0416e961923
 
 [[packages]]
 name = "comfy-kitchen"
-version = "0.2.42"
+version = "0.2.43"
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/ad/cab58069ca595e350f786072e0f6e0d0ab980857a9c6faeb9ede3dfafa03/comfy_kitchen-0.2.42-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", upload-time = 2026-11-21T23:37:14Z, size = 77402708, hashes = { sha256 = "7cb5fb389a7ade85cadfcd5d90792bed97a76f111d8c57884066e1bddf19535d" } },
-    { url = "https://files.pythonhosted.org/packages/e0/75/ae3d8709f146433f2e2437be4a5480bb1534ec6d69e83348e4942193cf37/comfy_kitchen-0.2.42-py3-none-any.whl", upload-time = 2026-11-21T23:37:26Z, size = 278089, hashes = { sha256 = "20f4668e02291161495b71ab3568d38dbbbaafd6915fac7ea5a11fa6aa83051b" } },
+    { url = "https://files.pythonhosted.org/packages/d6/04/7c4827bad63531b7194cdb4372146850fd27e9dfdc3d389198c619869c23/comfy_kitchen-0.2.43-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", upload-time = 2026-12-09T02:27:52Z, size = 90060187, hashes = { sha256 = "35f1a7ae2517f477e1f81a4a56b86a598a9b743e39cd9cafe22710db0f74931d" } },
+    { url = "https://files.pythonhosted.org/packages/fa/9b/eee4f475f865411820552de4905aa2baacd906de1f34410bd59825aabe54/comfy_kitchen-0.2.43-py3-none-any.whl", upload-time = 2026-12-09T02:28:09Z, size = 380194, hashes = { sha256 = "946482a0496c4d13cdfaf2614b74ef6fab7d900f77d030e645f7277a965adc7d" } },
 ]
 
 [[packages]]
 name = "comfyui-embedded-docs"
-version = "0.5.18"
-sdist = { url = "https://files.pythonhosted.org/packages/69/2b/e4af1b41948f4fab12a01e63ea822e830b2a8396ad1c643aa41ba44c7d08/comfyui_embedded_docs-0.5.18.tar.gz", upload-time = 2026-11-30T17:05:01Z, size = 17613728, hashes = { sha256 = "1d300843a8f23a9641a7341bf5cc3111ae391d8c820bc065e37458e6844f35b1" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/ab/b2/407ae48b1ea01a6a86cca7a50b44c38206f4d722a019f127fbec1d72fce8/comfyui_embedded_docs-0.5.18-py3-none-any.whl", upload-time = 2026-11-30T17:04:46Z, size = 26304864, hashes = { sha256 = "654cd287f30b52b460d7bffb4c4de4d6720f679aeee0b1ce1a7f468bf251ede9" } }]
+version = "0.5.19"
+sdist = { url = "https://files.pythonhosted.org/packages/41/f1/cf0747e9d0ac5ddd81aeb38f637708abe8ceeef9adf787577c3f307bf77a/comfyui_embedded_docs-0.5.19.tar.gz", upload-time = 2026-12-09T08:23:07Z, size = 18036908, hashes = { sha256 = "5949b0064fc1558ff1ca4461219887679a0a02d84d4695a785d2f96b7fb1a116" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/1b/ed/0405481e2d3642ea47c3566b2529ba5ca3f7184a05563bbe6dadc7c690c0/comfyui_embedded_docs-0.5.19-py3-none-any.whl", upload-time = 2026-12-09T08:23:03Z, size = 26928970, hashes = { sha256 = "e0d51dbe679d56d1218171e819776aabed0242a94cfdb2d86a40858407ff3f74" } }]
 
 [[packages]]
 name = "comfyui-frontend-package"
@@ -232,27 +232,27 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/be/e5/f2fa96a589d8b2f
 
 [[packages]]
 name = "comfyui-manager"
-version = "4.5"
-sdist = { url = "https://files.pythonhosted.org/packages/28/b5/ca82fe41a06d1b6c580dbdf62c6f47f15a7debe94d8386c968c13dbdd12d/comfyui_manager-4.5.tar.gz", upload-time = 2026-11-30T14:43:25Z, size = 1046951, hashes = { sha256 = "3da05ec04ebda24bbad6830b6371ad884655a82813b6822d7d463b808cf1823d" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/60/29/b7a6c4545b868f623bf48603cdbac8afe072ebb502615d104aa123801733/comfyui_manager-4.5-py3-none-any.whl", upload-time = 2026-11-30T14:43:24Z, size = 1056596, hashes = { sha256 = "b6b454bf62d2d2ad621d1fd15c16b1b26886cfbb5b2a9edfbca6126117e9aa85" } }]
+version = "4.6"
+sdist = { url = "https://files.pythonhosted.org/packages/8c/23/fabf4762b99729cb070a1894627a7415d56e60eba5f542625b7e9e4224cc/comfyui_manager-4.6.tar.gz", upload-time = 2026-12-08T23:31:14Z, size = 1067960, hashes = { sha256 = "505983a70480ade9f2e093e99d4826fabe6326c30d9a8c019995ab0ae55cc30a" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/26/ee/75cec8a98abb2dbe8d45743506d0778e0e0adaec18c680f7f0e331040524/comfyui_manager-4.6-py3-none-any.whl", upload-time = 2026-12-08T23:31:12Z, size = 1068303, hashes = { sha256 = "708f48b12e09b26ea43513901078885e3fb13f55e1f972c9ec1510f39da70f80" } }]
 
 [[packages]]
 name = "comfyui-workflow-templates"
-version = "0.11.124"
-sdist = { url = "https://files.pythonhosted.org/packages/66/50/97ae96a2c349d8b485b3bb581301f7bb26c76cf1d5a2bcad4893f13a85fa/comfyui_workflow_templates-0.11.124.tar.gz", upload-time = 2026-12-01T18:48:29Z, size = 19344, hashes = { sha256 = "686d92e5aa34c8c12176c7f51f2a8a1398204d11e6ef021c4078b2667e424c4b" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/5e/82/2c72490b590624c19b11ebcd12a7b49f998d542c748764619409c1ad9eb3/comfyui_workflow_templates-0.11.124-py3-none-any.whl", upload-time = 2026-12-01T18:48:28Z, size = 11054, hashes = { sha256 = "2dba2dad94522fd4aedbfd408a3cf66eb249c652a7e411b3e2431910593a30a9" } }]
+version = "0.11.131"
+sdist = { url = "https://files.pythonhosted.org/packages/7a/f4/77676219c7e2df30acbcf20432f4ea1e676331c5d8838d239c5c220ebfe2/comfyui_workflow_templates-0.11.131.tar.gz", upload-time = 2026-12-09T18:37:18Z, size = 19365, hashes = { sha256 = "24abed9f25e650af072674a64053dc63783c47bfcf7f269ce8382c6f0c6944e8" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/27/1e/5eae9cddc343183f48fa5e62ce6cbf3eebf5965935fda4650fc86b7cd3fc/comfyui_workflow_templates-0.11.131-py3-none-any.whl", upload-time = 2026-12-09T18:37:17Z, size = 11060, hashes = { sha256 = "d5800a609ead7d952551e7e02022f433c7f1b247f73315b499247a62ac63d902" } }]
 
 [[packages]]
 name = "comfyui-workflow-templates-core"
-version = "0.3.414"
-sdist = { url = "https://files.pythonhosted.org/packages/28/77/4fcde94c49e8e3c0aee304b18da2baea8e17bac13599e5325d506f1fb5a4/comfyui_workflow_templates_core-0.3.414.tar.gz", upload-time = 2026-12-01T18:48:06Z, size = 108090, hashes = { sha256 = "c08b6fa383773fdba6daa52229b260faf81f47570a86b0b9619224e971008c2d" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/b2/f2/fddecc81448a2bb67435fafec24d3ba5d86d3489480f488a8f985eab08cd/comfyui_workflow_templates_core-0.3.414-py3-none-any.whl", upload-time = 2026-12-01T18:48:05Z, size = 95157, hashes = { sha256 = "8f552ece72aff0494128383ae610c8114188ad585679462bac681141df15d00a" } }]
+version = "0.3.421"
+sdist = { url = "https://files.pythonhosted.org/packages/5f/ef/79f7e2d141195a76473270732ef818bbdb8180a57239d0f823f675bb452d/comfyui_workflow_templates_core-0.3.421.tar.gz", upload-time = 2026-12-09T18:37:01Z, size = 110840, hashes = { sha256 = "8a03811fd61e2ece781aa0d9df02b381d64ac2f62f206de0eb58c98cf07078c2" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/ee/79/00615d2b1d2b6d67f39d51af826e341a33bf24ef4f2d760fc0b566abe36d/comfyui_workflow_templates_core-0.3.421-py3-none-any.whl", upload-time = 2026-12-09T18:37:00Z, size = 98410, hashes = { sha256 = "085b07fd0916c735dd99cfe47206492cab8f8f4098d01f872bcafaf4882317e3" } }]
 
 [[packages]]
 name = "comfyui-workflow-templates-json"
-version = "0.1.149"
-sdist = { url = "https://files.pythonhosted.org/packages/a2/a7/ed13535ff784785ed2c68cb3ccacaf9735f1bfebd06b5b0d2b5036e21a5e/comfyui_workflow_templates_json-0.1.149.tar.gz", upload-time = 2026-12-01T18:48:13Z, size = 4394763, hashes = { sha256 = "0aa190688b34c6f3519f2a0625294621bd1ceb464d397f4a08ca0ded4eb243e9" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/b4/ea/0e986f7584147bf1f8cf07d373200882adf5809132c8cf6fcb5cb7fd791f/comfyui_workflow_templates_json-0.1.149-py3-none-any.whl", upload-time = 2026-12-01T18:48:12Z, size = 5049198, hashes = { sha256 = "71bf2f32a61c3f2b66c735d7ab760cf4fa1c0ae2959b0b2eef352afe2278fd11" } }]
+version = "0.1.156"
+sdist = { url = "https://files.pythonhosted.org/packages/83/8b/e3593b083e460b35f25d3aeec2c8546054839bb056a229cb7594aa5ec22e/comfyui_workflow_templates_json-0.1.156.tar.gz", upload-time = 2026-12-09T18:37:10Z, size = 4571419, hashes = { sha256 = "ef9d3ed8821790a3c3ae868aa448c08864d63ed17dd63d187c901aaf09544489" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/27/24/6f3e058583206be06d6620ea64660eb2524ed76e564d0e7065cf69c4c55d/comfyui_workflow_templates_json-0.1.156-py3-none-any.whl", upload-time = 2026-12-09T18:37:08Z, size = 5252508, hashes = { sha256 = "41adaa20a12fd4be36e1e5263556a53216ac16e00a3ca990601ff6f8fbac62f5" } }]
 
 [[packages]]
 name = "comfyui-workflow-templates-media-api"
@@ -274,9 +274,9 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/7c/da/c18abf0dfe84a29
 
 [[packages]]
 name = "comfyui-workflow-templates-media-assets-03"
-version = "0.1.7"
-sdist = { url = "https://files.pythonhosted.org/packages/a6/5e/303a91d37e63666eb8f913c97e22c2bf2c50ac3a6bb83885d01460ec8c11/comfyui_workflow_templates_media_assets_03-0.1.7.tar.gz", upload-time = 2026-12-01T18:48:23Z, size = 21084068, hashes = { sha256 = "eda48c6540751256277528068a87d9171afc8cb42387ec1a809170cb6d3b32f1" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/7d/db/08c57eb40fb8246eb7fa032685ed43eb54074b9a1ae0f557f166502ff6fa/comfyui_workflow_templates_media_assets_03-0.1.7-py3-none-any.whl", upload-time = 2026-12-01T18:48:20Z, size = 21087797, hashes = { sha256 = "8a88ef4cb2017ea7bb891cea92f06cd94d7c9c9d09bae490066cadbed51fb957" } }]
+version = "0.1.12"
+sdist = { url = "https://files.pythonhosted.org/packages/b4/68/205e48f94cff033f191da8fff7b1da12eefbff1342928beea29bdc9cd73b/comfyui_workflow_templates_media_assets_03-0.1.12.tar.gz", upload-time = 2026-12-09T17:48:17Z, size = 44813351, hashes = { sha256 = "12526458fa76f96197559e6a6861a876d8e346329c744f2436ae471853a6b5f7" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/5f/dc/2f2f8e3d087694587b33e7dda7f43014132cf830e687a86552048bdcb109/comfyui_workflow_templates_media_assets_03-0.1.12-py3-none-any.whl", upload-time = 2026-12-09T17:48:14Z, size = 44817990, hashes = { sha256 = "47bdcbb2b2609f5aa6ee56a83feb2e4fec091b5e56df3f61c550f51c072cb7f3" } }]
 
 [[packages]]
 name = "comfyui-workflow-templates-media-image"

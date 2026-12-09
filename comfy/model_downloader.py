@@ -631,6 +631,8 @@ KNOWN_EMBEDDINGS: Final[KnownDownloadables] = KnownDownloadables([
 ], folder_name="embeddings")
 
 KNOWN_LORAS: Final[KnownDownloadables] = KnownDownloadables([
+    HuggingFile("ideogram-ai/Ideogram-4.6-dev-Comfy", "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+                revision="d93b2476272e07ca999f8931ed950b7d8691c2ac", size=840052936),
     HuggingFile("Comfy-Org/marigold-v2-0", "loras/marigold_v2_albedo.safetensors"),
     HuggingFile("Comfy-Org/marigold-v2-0", "loras/marigold_v2_depth_log_stage2.safetensors"),
     HuggingFile("Comfy-Org/marigold-v2-0", "loras/marigold_v2_normals.safetensors"),
@@ -1305,6 +1307,10 @@ KNOWN_UNET_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/PixelDiT", "diffusion_models/pixeldit_1300m_1024px_mxfp8.safetensors"),
     HuggingFile("Comfy-Org/PixelDiT", "diffusion_models/pid_flux1_1024_to_4096_4step_bf16.safetensors"),
     HuggingFile("Comfy-Org/PixelDiT", "diffusion_models/pid_flux1_512_to_2048_4step_mxfp8.safetensors"),
+    HuggingFile("ideogram-ai/Ideogram-4.6-dev-Comfy", "diffusion_models/ideogram_4.6_bf16.safetensors",
+                revision="d93b2476272e07ca999f8931ed950b7d8691c2ac", size=18563372656),
+    HuggingFile("ideogram-ai/Ideogram-4.6-dev-Comfy", "diffusion_models/ideogram_4.6_int8_convrot.safetensors",
+                revision="d93b2476272e07ca999f8931ed950b7d8691c2ac", size=9588217306),
     # Ideogram 4 (Comfy-Org repack)
     HuggingFile(
         "Comfy-Org/Ideogram-4",
@@ -1333,6 +1339,7 @@ KNOWN_UNET_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/Ideogram-4", "diffusion_models/ideogram4_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/Ideogram-4", "diffusion_models/ideogram4_unconditional_int8_convrot.safetensors"),
     # PAN2
+    HuggingFile("Comfy-Org/PAN2", "diffusion_models/fastpan2_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/PAN2", "diffusion_models/pan2_int8_convrot.safetensors", size=26680974884),
     HuggingFile("Comfy-Org/PAN2", "diffusion_models/pan2_bf16.safetensors", size=67369650976),
     # Void video inpainting

@@ -120,6 +120,7 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
         # todo: check if we have the local model content needed to execute this request and if not, reject it
         # todo: check if we have enough memory to execute this request, and if not, reject it
         self._callee_local_queue.put_nowait(item)
+        self.on_change()
 
         # technically this could be messed with or overwritten
         assert item_with_completer.completed is not None
@@ -140,7 +141,13 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
             worker_event_loop = None
         assert self._loop != worker_event_loop, "get only makes sense in the context of the legacy comfyui prompt worker"
         # spin wait
-        timeout = timeout or 30.0
+        if timeout == 0:
+            try:
+                item = self._callee_local_queue.get_nowait()
+            except QueueEmpty:
+                return None
+            return item, item[1]
+        timeout = 30.0 if timeout is None else timeout
         item = None
         while timeout > 0:
             try:

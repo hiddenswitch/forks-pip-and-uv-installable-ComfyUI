@@ -378,6 +378,7 @@ class Configuration(dict):
         self.distributed_queue_name: str = "comfyui"
         self.external_address: Optional[str] = None
         self.disable_known_models: bool = False
+        self.max_concurrent_workflows: int = 1
         self.max_queue_size: int = 65536
         self.disable_requests_caching: bool = False
         self.force_channels_last: bool = False

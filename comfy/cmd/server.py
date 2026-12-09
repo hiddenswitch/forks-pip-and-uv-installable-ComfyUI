@@ -6,6 +6,7 @@ from asyncio import AbstractEventLoop
 from asyncio import Future
 from asyncio import Task
 from enum import Enum
+from comfy_execution.utils import current_prompt_id
 from io import BytesIO
 from posixpath import join as urljoin
 from typing import List
@@ -42,7 +43,6 @@ import aiofiles
 import aiohttp
 
 from .. import __version__
-from .. import interruption
 from .. import model_management
 from .. import node_helpers
 from .. import utils
@@ -413,7 +413,7 @@ class PromptServer(ExecutorToClientProgress):
         self.last_node_id = None
         self.last_prompt_id = None
         self.client_id = None
-        self.workflow_metadata = {}
+        self.workflow_metadata = {} # prompt_id -> metadata merged into that prompt's messages
 
         self.on_prompt_handlers = []
         self.nodes: ExportedNodes = ExportedNodes()
@@ -1335,14 +1335,14 @@ class PromptServer(ExecutorToClientProgress):
                         break
 
                 if should_interrupt:
-                    interruption.interrupt_current_processing()
+                    self.prompt_queue.interrupt_prompt(prompt_id)
                 else:
                     logger.debug(f"Prompt {prompt_id} is not currently running, skipping interrupt")
             else:
                 # No prompt_id provided, do a global interrupt
                 logger.debug("Global interrupt (no prompt_id specified)")
+                self.prompt_queue.interrupt_prompt(None)
 
-                interruption.interrupt_current_processing()
             return web.Response(status=200)
 
         @routes.post("/free")
@@ -1840,7 +1840,7 @@ class PromptServer(ExecutorToClientProgress):
     def send_sync(self, event, data, sid=None):
         if self.workflow_metadata:
             if isinstance(data, dict) and "prompt_id" in data:
-                data = {**self.workflow_metadata, **data}
+                data = {**self.workflow_metadata.get(data["prompt_id"], {}), **data}
             elif (
                 event == BinaryEventTypes.PREVIEW_IMAGE_WITH_METADATA
                 and isinstance(data, tuple)
@@ -1849,10 +1849,9 @@ class PromptServer(ExecutorToClientProgress):
                 and "prompt_id" in data[1]
             ):
                 # Merged here rather than at publication: messages wait in the
-                # queue, so by the time publish_loop sends a preview the next
-                # prompt may already have replaced workflow_metadata, and the
-                # frame would carry the wrong workflow.
-                data = (data[0], {**self.workflow_metadata, **data[1]})
+                # queue, so by the time publish_loop sends a preview the
+                # prompt may already have finished and dropped its metadata.
+                data = (data[0], {**self.workflow_metadata.get(data[1]["prompt_id"], {}), **data[1]})
 
         self.loop.call_soon_threadsafe(
             self.messages.put_nowait, (event, data, sid))
@@ -1953,9 +1952,15 @@ class PromptServer(ExecutorToClientProgress):
             self, text: Union[bytes, bytearray, str], node_id: str, sid=None
     ):
         message = encode_text_for_progress(node_id, text)
+        # Clients that opt in get the prompt id prepended, so they can tell concurrent prompts apart.
+        prompt_id_bytes = (current_prompt_id.get() or "").encode("utf-8")
+        message_with_prompt = struct.pack(">I", len(prompt_id_bytes)) + prompt_id_bytes + message
 
-        self.send_sync(BinaryEventTypes.TEXT, message, sid)
-
+        for target in ([sid] if sid is not None else list(self.sockets.keys())):
+            supported = feature_flags.supports_feature(
+                self.sockets_metadata, target, "supports_progress_text_metadata"
+            )
+            self.send_sync(BinaryEventTypes.TEXT, message_with_prompt if supported else message, target)
     @property
     def sockets_metadata(self):
         return self._sockets_metadata

@@ -21,7 +21,7 @@ def test_failed_truncate_keeps_pin_retryable(monkeypatch):
     stack = [(module, 0)]
     size = tensor.nbytes
     subset = (host, stack, [0], [size])
-    patcher = SimpleNamespace(model=SimpleNamespace(dynamic_pins={"cpu": {"weights": subset}}), load_device="cpu")
+    patcher = SimpleNamespace(get_all_callbacks=lambda _: [], model=SimpleNamespace(dynamic_pins={"cpu": {"weights": subset}}), load_device="cpu")
     monkeypatch.setattr(model_management, "TOTAL_PINNED_MEMORY", size)
 
     with pytest.raises(RuntimeError, match="HostBuffer.truncate failed"):

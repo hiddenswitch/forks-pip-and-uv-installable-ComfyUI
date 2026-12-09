@@ -1,6 +1,6 @@
 [project]
 name = "comfyui"
-version = "0.47.0.2"
+version = "0.48.0.1"
 description = "An installable version of ComfyUI"
 readme = "README.md"
 authors = [
@@ -20,12 +20,12 @@ classifiers = [
 
 dependencies = [
     "comfyui-frontend-package",
-    "comfyui-workflow-templates==0.11.124",
-    "comfyui-embedded-docs==0.5.18",
-    "comfy-kitchen==0.2.42",
-    "comfy-aimdo==0.6.0",
+    "comfyui-workflow-templates==0.11.131",
+    "comfyui-embedded-docs==0.5.19",
+    "comfy-kitchen==0.2.43",
+    "comfy-aimdo==0.6.2",
     # todo: what should this really be? what's the idea?
-    "comfyui_manager>=4.5,<5",
+    "comfyui_manager>=4.6,<5",
     "click",
     "torch",
     "torchvision",

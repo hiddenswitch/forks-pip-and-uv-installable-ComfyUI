@@ -54,6 +54,7 @@ reference; this review does not claim to have read the restricted author cards.
 | Qwen Image / Edit / Layered — `QwenImage` | [Official generation repository](https://github.com/QwenLM/Qwen-Image), [editing guide](alibaba_qwen_image_edit_prompting.md), [Layered input contract](https://huggingface.co/Qwen/Qwen-Image-Layered) |
 | Qwen Image 2.1 — `QwenImage21` | [Generation and shared model instructions](qwen_image_2_1_prompting.md), [official Edit enhancer contract](qwen_image_2_1_edit_prompting.md) |
 | JoyAI — `JoyImage` | [Official Image-Edit-Plus card and examples](https://huggingface.co/jdopensource/JoyAI-Image-Edit-Plus-ComfyUI) |
+| Ideogram 4.6 — `Ideogram46` | [Text-to-image and image editing](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy) |
 | Ideogram 4 — `Ideogram4` | [Native structured prompt schema](ideogram4_prompting.md), [Magic Prompt](ideogram4_magic_prompt_system_prompt_v1.md) |
 | Krea 2 — `Krea2` | [Raw model card](https://huggingface.co/krea/Krea-2-Raw), [Turbo model card](https://huggingface.co/krea/Krea-2-Turbo), [style-LoRA trigger words](https://huggingface.co/Comfy-Org/Krea-2); not FLUX.1 Krea |
 | HunyuanImage 2.1 — `HunyuanImage21`, `HunyuanImage21Refiner` | [Author inference and prompt enhancement](https://github.com/Tencent-Hunyuan/HunyuanImage-2.1) |
@@ -105,6 +106,7 @@ reference; this review does not claim to have read the restricted author cards.
 | PiD — `PiD` | [Official decoder instructions](https://github.com/nv-tlabs/PiD); match the source latent/model family, not a separate text-prompt recipe |
 | SeedVR2 — `SeedVR2` | [Restoration input instructions](https://github.com/ByteDance-Seed/SeedVR); source image/video supplies content |
 | RelayVSR — `WAN22_RelayVSR` | [Author inference and input reference](https://github.com/kopperx/RelayVSR#inference); video super-resolution with Wan and Flash checkpoints and bundled prompt embeddings. Use `RelayVSRConditioning`, sample with one step at CFG 1, then `VSRDecode` with the same source frames |
+| Direct3D-V3 — `Direct3DV3` | [Image-to-3D nodes and inputs](https://github.com/Comfy-Org/ComfyUI/pull/18144) |
 | TRELLIS.2 — `Trellis2` | [Official image-to-3D examples](https://github.com/microsoft/TRELLIS.2) |
 | Hunyuan3D — `Hunyuan3Dv2`, `Hunyuan3Dv2_1`, `Hunyuan3Dv2mini` | [2.0 image-conditioned generation](https://github.com/Tencent-Hunyuan/Hunyuan3D-2), [2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) |
 | TripoSplat — `TripoSplat` | [Author model card](https://huggingface.co/VAST-AI/TripoSplat); supply reference images through the task's image inputs |

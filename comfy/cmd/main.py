@@ -146,66 +146,81 @@ async def _prompt_worker(q: AbstractPromptQueue, server_instance: server_module.
     gc_collect_interval = 10.0
     current_time = 0.0
     background_scan_paused = False
+    running = set()
+    changed = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    q.on_change = lambda: loop.call_soon_threadsafe(changed.set)
+    q.interrupt_prompt = e.interrupt
+
+    async def run_prompt(item, item_id):
+        nonlocal background_scan_paused
+        execution_start_time = time.perf_counter()
+        prompt_id = item[1]
+        server_instance.workflow_metadata[prompt_id] = item[3].get("workflow_metadata", {})
+
+        extra_data = {**item[3], **(item[5] or {})}
+
+        try:
+            run = await e.execute_async(item[2], prompt_id, extra_data, item[4])
+
+            error_details = None
+            if not run.success:
+                for event, data in run.status_messages:
+                    if event == "execution_error":
+                        error_details = data
+                        break
+
+            q.task_done(item_id,
+                        run.history_result,
+                        status=execution.ExecutionStatus("success" if run.success else "error", run.success, run.status_messages),
+                        error_details=error_details,
+                        )
+            if q.get_tasks_remaining() == 0:
+                # Nothing else is queued, so let the background scan run now rather than on the next GC tick.
+                asset_manager.resume_background_scan()
+                background_scan_paused = False
+
+            if run.client_id is not None:
+                server_instance.send_sync("executing", {"node": None, "prompt_id": prompt_id}, run.client_id)
+
+            execution_time = time.perf_counter() - execution_start_time
+
+            # Log Time in a more readable way after 10 minutes
+            if execution_time > 600:
+                execution_time = time.strftime("%H:%M:%S", time.gmtime(execution_time))
+                logger.info(f"Prompt executed in {execution_time}")
+            else:
+                logger.info("Prompt executed in {:.2f} seconds".format(execution_time))
+
+            job_hint = product_tips.get_relevant_job_hint(args, os.environ, run.success, extra_data)
+            if job_hint is not None:
+                logger.info(job_hint)
+        finally:
+            server_instance.workflow_metadata.pop(prompt_id, None)
+
     try:
         while not _shutdown_event.is_set():
-            timeout = 1.0
-            if need_gc:
-                timeout = max(min(gc_collect_interval - (current_time - last_gc_collect), 1.0), 0.0)
-
-            queue_item = q.get(timeout=timeout)
-            if queue_item is not None:
-                item, item_id = queue_item
-                execution_start_time = time.perf_counter()
-                prompt_id = item[1]
-                server_instance.last_prompt_id = prompt_id
-                server_instance.workflow_metadata = item[3].get("workflow_metadata", {})
-
-                sensitive = item[5]
-                extra_data = item[3].copy()
-                for k in sensitive:
-                    extra_data[k] = sensitive[k]
-
-                asset_manager.pause_background_scan()
-                background_scan_paused = True
-                await e.execute_async(item[2], prompt_id, item[3], item[4])
+            for task in [task for task in running if task.done()]:
+                running.remove(task)
                 need_gc = True
+                task.result()
 
-                error_details = None
-                if not e.success:
-                    for event, data in e.status_messages:
-                        if event == "execution_error":
-                            error_details = data
-                            break
+            if len(running) < args.max_concurrent_workflows:
+                await e.wait_for_start()
+                queue_item = q.get(timeout=0)
+                if queue_item is not None:
+                    asset_manager.pause_background_scan()
+                    background_scan_paused = True
+                    task = asyncio.create_task(run_prompt(*queue_item))
+                    running.add(task)
+                    task.add_done_callback(lambda _: changed.set())
+                    await asyncio.sleep(0)
+                    continue
 
-                q.task_done(item_id,
-                            e.history_result,
-                            status=e.execution_status,
-                            error_details=error_details,
-                            )
-                if q.get_tasks_remaining() == 0:
-                    # Nothing else is queued, so let the background scan run now rather than on the next GC tick.
-                    asset_manager.resume_background_scan()
-                    background_scan_paused = False
-
-                if server_instance.client_id is not None:
-                    server_instance.send_sync("executing", {"node": None, "prompt_id": prompt_id}, server_instance.client_id)
-                server_instance.workflow_metadata = {}
-
-                current_time = time.perf_counter()
-                execution_time = current_time - execution_start_time
-
-                # Log Time in a more readable way after 10 minutes
-                if execution_time > 600:
-                    execution_time = time.strftime("%H:%M:%S", time.gmtime(execution_time))
-                    logger.info(f"Prompt executed in {execution_time}")
-                else:
-                    logger.info("Prompt executed in {:.2f} seconds".format(execution_time))
-
-                job_hint = product_tips.get_relevant_job_hint(args, os.environ, e.success, extra_data)
-                if job_hint is not None:
-                    logger.info(job_hint)
-
-
+            if running:
+                await changed.wait()
+                changed.clear()
+                continue
             flags = q.get_flags()
             free_memory = flags.get("free_memory", False)
 
@@ -231,7 +246,17 @@ async def _prompt_worker(q: AbstractPromptQueue, server_instance: server_module.
                     asset_manager.queue_output_scan()
                     asset_manager.resume_background_scan()
                     background_scan_paused = False
+            try:
+                await asyncio.wait_for(changed.wait(), 1.0)
+            except asyncio.TimeoutError:
+                pass
+            changed.clear()
     finally:
+        del q.on_change, q.interrupt_prompt
+        if running:
+            for task in running:
+                task.cancel()
+            await asyncio.gather(*running, return_exceptions=True)
         if background_scan_paused:
             try:
                 asset_manager.resume_background_scan()

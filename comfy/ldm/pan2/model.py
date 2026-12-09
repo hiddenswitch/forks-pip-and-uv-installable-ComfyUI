@@ -56,6 +56,24 @@ def attention(q, k, v, heads, comfy_attention, transformer_options):
     return optimized_attention(q, k, v, heads, transformer_options=transformer_options, preferred_attention=comfy_attention)
 
 
+def pdd_proj_out(proj_out, x, grid, sigma, sample_sigmas):
+    # a step takes the mean of the PDD heads of the grid intervals it spans, weighted by their sigma deltas
+    if sample_sigmas is None:
+        raise ValueError("PAN2 PDD heads need the sampler's sigma schedule")
+    n = len(grid) - 1
+    i = int((sample_sigmas - sigma).abs().argmin())
+    sigma_next = float(sample_sigmas[min(i + 1, sample_sigmas.shape[0] - 1)])
+    start, stop = (min(range(n + 1), key=lambda j: abs(grid[j] - s)) for s in (sigma, sigma_next))
+    start = min(start, n - 1)
+    stop = max(stop, start + 1)
+    dt = [grid[j] - grid[j + 1] for j in range(start, stop)]
+    w = torch.tensor([d / sum(dt) for d in dt], dtype=torch.float32, device=x.device)
+    with ops.CastBiasWeightContext(proj_out, x, offloadable=True) as (weight, bias):
+        weight = torch.einsum("n,noi->oi", w, weight.view(n, -1, weight.shape[1])[start:stop].float()).to(x.dtype)
+        bias = torch.einsum("n,no->o", w, bias.view(n, -1)[start:stop].float()).to(x.dtype)
+        return F.linear(x, weight, bias)
+
+
 class SwiGLU(nn.Module):
     def __init__(self, dim_in, dim_out, dtype=None, device=None, operations=None):
         super().__init__()
@@ -108,7 +126,7 @@ class RefinerBlock(nn.Module):
 
 
 class JointAttention(nn.Module):
-    def __init__(self, dim, num_heads, dtype=None, device=None, operations=None):
+    def __init__(self, dim, num_heads, gate_compress=False, dtype=None, device=None, operations=None):
         super().__init__()
         self.heads = local_size(operations, num_heads, "PAN 2 joint attention heads")
         head_dim = dim // num_heads
@@ -124,6 +142,10 @@ class JointAttention(nn.Module):
         self.norm_added_k = operations.RMSNorm(head_dim, eps=1e-6, dtype=dtype, device=device)
         self.to_out = nn.ModuleList([row_parallel_linear(operations, dim, dim, dtype=dtype, device=device)])
         self.to_add_out = row_parallel_linear(operations, dim, dim, dtype=dtype, device=device)
+        self.to_gate_compress = None
+        if gate_compress:
+            # VSA gate, unused by the dense forward; consumed by sparse attention patches
+            self.to_gate_compress = operations.Linear(dim, dim, bias=False, dtype=dtype, device=device)
 
     def qkv(self, img, txt, pe):
         # video q/k get the 3D RoPE, the caption q/k only their norm
@@ -146,7 +168,7 @@ class Modulation(nn.Module):
 
 
 class JointBlock(nn.Module):
-    def __init__(self, dim, num_heads, mlp_ratio, context_mlp_ratio, adaln_dim, adaln_dtype=None, dtype=None, device=None, operations=None):
+    def __init__(self, dim, num_heads, mlp_ratio, context_mlp_ratio, adaln_dim, adaln_dtype=None, gate_compress=False, dtype=None, device=None, operations=None):
         super().__init__()
         self.comfy_attention = ComfyAttention()
         self.norm1 = Modulation(dim, 6, adaln_dim, adaln_dtype=adaln_dtype, device=device, operations=operations)
@@ -154,17 +176,21 @@ class JointBlock(nn.Module):
         self.scale_shift_table_context = nn.Parameter(torch.empty(6 * dim, dtype=dtype, device=device))
         # affine-free, shared by video and caption tokens
         self.norm = operations.LayerNorm(dim, elementwise_affine=False, eps=1e-6, dtype=dtype, device=device)
-        self.attn = JointAttention(dim, num_heads, dtype=dtype, device=device, operations=operations)
+        self.attn = JointAttention(dim, num_heads, gate_compress=gate_compress, dtype=dtype, device=device, operations=operations)
         self.ff = FeedForward(dim, dim, mult=mlp_ratio, dtype=dtype, device=device, operations=operations)
         self.ff_context = FeedForward(dim, dim, mult=context_mlp_ratio, dtype=dtype, device=device, operations=operations)
 
-    def forward(self, img, txt, vec, pe, transformer_options={}):
+    def attention(self, img, txt, pe, transformer_options):
+        q, k, v = self.attn.qkv(img, txt, pe)
+        del img, txt
+        return attention(q, k, v, self.attn.heads, self.comfy_attention, transformer_options)
+
+    def forward(self, img, txt, vec, pe, transformer_options={}, attention=None):
         # (shift, scale, gate) for attention, then for the feed-forward
         mod = self.norm1(vec, img.dtype)
         mod_txt = ops.cast_to_input(self.scale_shift_table_context, txt).chunk(6)
-        q, k, v = self.attn.qkv(modulated_norm(img, self.norm, mod[1], mod[0]), modulated_norm(txt, self.norm, mod_txt[1], mod_txt[0]), pe)
-        out = attention(q, k, v, self.attn.heads, self.comfy_attention, transformer_options)
-        del q, k, v
+        attention = self.attention if attention is None else attention
+        out = attention(modulated_norm(img, self.norm, mod[1], mod[0]), modulated_norm(txt, self.norm, mod_txt[1], mod_txt[0]), pe, transformer_options)
         n = img.shape[1]
         img = gated_residual(img, self.attn.to_out[0](out[:, :n]), mod[2])
         txt = gated_residual(txt, self.attn.to_add_out(out[:, n:]), mod_txt[2])
@@ -203,7 +229,7 @@ class OutputNorm(nn.Module):
 class PAN2(nn.Module):
     def __init__(self, in_channels=97, out_channels=48, dim=4096, num_heads=32, num_layers=44, mlp_ratio=8.0, context_mlp_ratio=4.0,
                  text_dim=4096, num_refiner_layers=4, patch_size=(1, 2, 2), rope_axes_dim=(16, 56, 56), rope_theta=256.0, rope_temporal_scale=16 / 24,
-                 adaln_curve_grid=None, adaln_curve_dim=None, image_model=None, dtype=None, device=None, operations=None,
+                 adaln_curve_grid=None, adaln_curve_dim=None, gate_compress=False, pdd_sigmas=None, image_model=None, dtype=None, device=None, operations=None,
                  pipeline_stage: PipelineStageConfig | None = None):
         super().__init__()
         self.dtype = dtype
@@ -235,15 +261,17 @@ class PAN2(nn.Module):
             self.context_embedder = PipelineMissingLayer()
             self.context_refiner = nn.ModuleList([PipelineMissingLayer() for _ in range(num_refiner_layers)])
             self.context_type_embedding = None
+        self.pdd_sigmas = pdd_sigmas
+        heads = 1 if pdd_sigmas is None else len(pdd_sigmas) - 1
         self.transformer_blocks = nn.ModuleList([
-            JointBlock(dim, num_heads, mlp_ratio, context_mlp_ratio, **adaln, dtype=dtype, device=device, operations=operations)
+            JointBlock(dim, num_heads, mlp_ratio, context_mlp_ratio, **adaln, gate_compress=gate_compress, dtype=dtype, device=device, operations=operations)
             if pipeline_stage is None or pipeline_stage.start_layer <= i < pipeline_stage.end_layer
             else PipelineMissingLayer()
             for i in range(num_layers)
         ])
         if is_last_stage:
             self.norm_out = OutputNorm(dim, **adaln, dtype=dtype, device=device, operations=operations)
-            self.proj_out = operations.Linear(dim, out_channels * patch_size[0] * patch_size[1] * patch_size[2], dtype=dtype, device=device)
+            self.proj_out = operations.Linear(dim, heads * out_channels * patch_size[0] * patch_size[1] * patch_size[2], dtype=dtype, device=device)
         else:
             self.norm_out = PipelineMissingLayer()
             self.proj_out = PipelineMissingLayer()
@@ -291,7 +319,7 @@ class PAN2(nn.Module):
             if ("double_block", i) in blocks_replace:
                 def block_wrap(args):
                     out = {}
-                    out["img"], out["txt"] = block(args["img"], args["txt"], args["vec"], args["pe"], args["transformer_options"])
+                    out["img"], out["txt"] = block(args["img"], args["txt"], args["vec"], args["pe"], args["transformer_options"], attention=args.get("attention"))
                     return out
                 out = blocks_replace[("double_block", i)]({"img": img, "txt": txt, "vec": vec, "pe": pe, "transformer_options": transformer_options}, {"original_block": block_wrap})
                 img, txt = out["img"], out["txt"]
@@ -313,6 +341,7 @@ class PAN2(nn.Module):
         img = self.x_embedder(x).flatten(2).transpose(1, 2).contiguous()
         del x
         vec = self.time_embedding(timestep, dtype)
+        transformer_options["grid_sizes"] = (t, h, w)
         pe = self.rope(t, h, w, device)
 
         txt = self.context_embedder(context)
@@ -336,6 +365,7 @@ class PAN2(nn.Module):
             }
             metadata = {
                 "batch_size": B,
+                "pdd_timestep": float(timestep[0]) if self.pdd_sigmas is not None else None,
                 "grid_size": (t, h, w),
                 "target_size": (T, H, W),
                 "transformer_options": pack_pipeline_value(
@@ -346,7 +376,7 @@ class PAN2(nn.Module):
             }
             return PipelineIntermediateTensors(tensors, metadata)
 
-        return self._forward_exit(img, vec, B, (t, h, w), (T, H, W))
+        return self._forward_exit(img, vec, B, (t, h, w), (T, H, W), timestep, transformer_options)
 
     def forward_pipeline_stage(self, intermediate: PipelineIntermediateTensors):
         if self.pipeline_stage is None or self.pipeline_stage.is_first:
@@ -374,12 +404,17 @@ class PAN2(nn.Module):
             metadata["batch_size"],
             metadata["grid_size"],
             metadata["target_size"],
+            metadata["pdd_timestep"], transformer_options,
         )
 
-    def _forward_exit(self, img, vec, batch_size, grid_size, target_size):
+    def _forward_exit(self, img, vec, batch_size, grid_size, target_size, timestep, transformer_options):
         t, h, w = grid_size
         T, H, W = target_size
-        img = self.proj_out(self.norm_out(img, vec))
+        img = self.norm_out(img, vec)
+        if self.pdd_sigmas is None:
+            img = self.proj_out(img)
+        else:
+            img = pdd_proj_out(self.proj_out, img, self.pdd_sigmas, float(timestep.flatten()[0]) if torch.is_tensor(timestep) else timestep, transformer_options.get("sample_sigmas"))
         pt, ph, pw = self.patch_size
         img = img.view(batch_size, t, h, w, self.out_channels, pt, ph, pw).permute(0, 4, 1, 5, 2, 6, 3, 7).reshape(batch_size, self.out_channels, t * pt, h * ph, w * pw)
         return img[:, :, :T, :H, :W]

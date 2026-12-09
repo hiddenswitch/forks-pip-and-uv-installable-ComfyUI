@@ -1,11 +1,11 @@
 import torch
-import comfy.ops
+from .. import ops
 import numpy as np
 import torch.nn as nn
 from functools import partial
 import torch.nn.functional as F
 from torchvision.ops import deform_conv2d
-from comfy.ldm.modules.attention import optimized_attention_for_device
+from ..ldm.modules.attention import optimized_attention_for_device
 
 CXT = [3072, 1536, 768, 384][1:][::-1][-3:]
 
@@ -105,7 +105,7 @@ class WindowAttention(nn.Module):
 
         relative_position_bias = self.relative_position_bias_table[self.relative_position_index.long().view(-1)].view(
             self.window_size[0] * self.window_size[1], self.window_size[0] * self.window_size[1], -1)  # Wh*Ww,Wh*Ww,nH
-        relative_position_bias = comfy.ops.cast_to_input(relative_position_bias.permute(2, 0, 1).contiguous(), attn)  # nH, Wh*Ww, Wh*Ww
+        relative_position_bias = ops.cast_to_input(relative_position_bias.permute(2, 0, 1).contiguous(), attn)  # nH, Wh*Ww, Wh*Ww
         attn = attn + relative_position_bias.unsqueeze(0)
 
         if mask is not None:
@@ -433,7 +433,7 @@ class DeformableConv2d(nn.Module):
     def forward(self, x):
         offset = self.offset_conv(x)
         modulator = 2. * torch.sigmoid(self.modulator_conv(x))
-        with comfy.ops.CastBiasWeightContext(self.regular_conv, x, offloadable=True) as (weight, _bias):
+        with ops.CastBiasWeightContext(self.regular_conv, x, offloadable=True) as (weight, _bias):
             return deform_conv2d(
                 input=x,
                 offset=offset,
@@ -526,7 +526,7 @@ class ASPPDeformable(nn.Module):
         return x
 
 class BiRefNet(nn.Module):
-    def __init__(self, config=None, dtype=None, device=None, operations=None):
+    def __init__(self, dtype=None, device=None, operations=None):
         super(BiRefNet, self).__init__()
         self.bb = SwinTransformer(embed_dim=192, depths=[2, 2, 18, 2], num_heads=[6, 12, 24, 48], window_size=12, device=device, dtype=dtype, operations=operations)
 
