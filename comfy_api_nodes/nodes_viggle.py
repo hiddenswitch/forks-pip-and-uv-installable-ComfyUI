@@ -6,8 +6,8 @@ import torch
 from typing_extensions import override
 
 from comfy_api.latest import IO, ComfyExtension, Input, Types
-from comfy_api_nodes.apis.viggle import ViggleRemakeRequest, ViggleRenderRequest, ViggleVideo
-from comfy_api_nodes.util import (
+from .apis.viggle import ViggleRemakeRequest, ViggleRenderRequest, ViggleVideo
+from .util import (
     download_url_as_bytesio,
     download_url_to_video_output,
     get_number_of_images,

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from typing_extensions import override
 
 from comfy_api.latest import IO, ComfyExtension, Input, Types, VideoFromComponents
-from comfy_api_nodes.apis.bria import (
+from .apis.bria import (
     BriaAddObjectRequest,
     BriaEditImageRequest,
     BriaEraseByTextRequest,
@@ -39,7 +39,7 @@ from comfy_api_nodes.apis.bria import (
     BriaVirtualTryOnRequest,
     InputModerationSettings,
 )
-from comfy_api_nodes.util import (
+from .util import (
     convert_mask_to_image,
     download_url_to_image_tensor,
     download_url_to_video_output,

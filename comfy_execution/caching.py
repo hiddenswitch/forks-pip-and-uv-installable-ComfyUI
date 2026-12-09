@@ -271,7 +271,7 @@ class BasicCache:
         return None
 
     async def _notify_providers_store(self, node_id, cache_key, value):
-        from comfy_execution.cache_provider import (
+        from .cache_provider import (
             _has_cache_providers, _get_cache_providers,
             CacheValue, _contains_self_unequal, _logger
         )
@@ -301,14 +301,14 @@ class BasicCache:
 
     @staticmethod
     async def _safe_provider_store(provider, context, cache_value):
-        from comfy_execution.cache_provider import _logger
+        from .cache_provider import _logger
         try:
             await provider.on_store(context, cache_value)
         except Exception as e:
             _logger.warning(f"Cache provider {provider.__class__.__name__} async store error: {e}")
 
     async def _check_providers_lookup(self, node_id, cache_key):
-        from comfy_execution.cache_provider import (
+        from .cache_provider import (
             _has_cache_providers, _get_cache_providers,
             CacheValue, _contains_self_unequal, _logger
         )
@@ -355,7 +355,7 @@ class BasicCache:
             return ''
 
     def _build_context(self, node_id, cache_key):
-        from comfy_execution.cache_provider import CacheContext, _serialize_cache_key, _logger
+        from .cache_provider import CacheContext, _serialize_cache_key, _logger
         try:
             cache_key_hash = _serialize_cache_key(cache_key)
             if cache_key_hash is None:

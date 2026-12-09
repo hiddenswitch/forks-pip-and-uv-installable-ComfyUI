@@ -3,15 +3,15 @@ from typing import Optional, Tuple, Union, List, Dict, Any, Callable
 import torch.nn.functional as F
 from math import ceil, pi
 import torch
-from comfy.ldm.modules.attention import AttentionTensorContainer, ComfyAttention
+from ..modules.attention import AttentionTensorContainer, ComfyAttention
 from itertools import accumulate, chain
-from comfy.ldm.modules.diffusionmodules.model import get_timestep_embedding
-from comfy.ldm.seedvr.attention import optimized_var_attention
+from ..modules.diffusionmodules.model import get_timestep_embedding
+from .attention import optimized_var_attention
 from torch.nn.modules.utils import _triple
 from torch import nn
 import math
-from comfy.ldm.flux.math import apply_rope1
-from comfy.ldm.seedvr.constants import (
+from ..flux.math import apply_rope1
+from .constants import (
     BYTEDANCE_720P_REF_AREA,
     BYTEDANCE_MAX_TEMPORAL_WINDOW,
     BYTEDANCE_ROPE_MAX_FREQ,
@@ -22,9 +22,7 @@ from comfy.ldm.seedvr.constants import (
     SEEDVR2_LATENT_CHANNELS,
     SEEDVR2_ROPE_PARTIAL_CHUNK_TOKENS,
 )
-import comfy.model_management
-import comfy.ops
-import comfy.quant_ops
+from ... import model_management, ops, quant_ops
 
 class Cache:
     def __init__(self, disable=False, prefix="", cache=None):
@@ -323,7 +321,7 @@ def _apply_rope1_partial(t: torch.Tensor, freqs_cis: torch.Tensor) -> torch.Tens
     The 4-D token-major view with 6-D frequencies is what the fused kernel dispatches on;
     a 3-D tensor silently falls back to the elementwise reference path.
     """
-    training = comfy.model_management.in_training or t.requires_grad
+    training = model_management.in_training or t.requires_grad
     out = t.clone() if training else t
     rot_d = 2 * freqs_cis.shape[-3]
     view = out.unsqueeze(0)
@@ -337,7 +335,7 @@ def _apply_rope1_partial(t: torch.Tensor, freqs_cis: torch.Tensor) -> torch.Tens
         if training:
             chunk.copy_(apply_rope1(chunk, freqs_chunk))
         else:
-            comfy.quant_ops.ck.apply_rope1_(chunk, freqs_chunk)
+            quant_ops.ck.apply_rope1_(chunk, freqs_chunk)
     return out
 
 
@@ -688,7 +686,7 @@ class SwiGLUMLP(nn.Module):
     def forward(self, x: torch.FloatTensor) -> torch.FloatTensor:
         gate = self.proj_in_gate(x)
         up = self.proj_in(x)
-        if comfy.model_management.in_training or x.requires_grad:
+        if model_management.in_training or x.requires_grad:
             return self.proj_out(F.silu(gate) * up)
         return self.proj_out(F.silu(gate, inplace=True).mul_(up))
 
@@ -763,7 +761,7 @@ class NaMMSRTransformerBlock(nn.Module):
         """Normalize then modulate as one fused kernel, only where norm and ada own the same
         branches (the last block's attn_norm covers txt, its ada does not)."""
         fusable = (
-            not (comfy.model_management.in_training or vid.requires_grad)
+            not (model_management.in_training or vid.requires_grad)
             and norm.vid_only == self.ada.vid_only
         )
         if not fusable:
@@ -782,7 +780,7 @@ class NaMMSRTransformerBlock(nn.Module):
         vid_module = self.mlp.vid if not self.mlp.shared_weights else self.mlp.all
         if vid.shape[0] <= SEEDVR2_MLP_CHUNK:
             vid = vid_module(vid)
-        elif comfy.model_management.in_training or vid.requires_grad:
+        elif model_management.in_training or vid.requires_grad:
             vid = torch.cat([vid_module(chunk) for chunk in vid.split(SEEDVR2_MLP_CHUNK, dim=0)], dim=0)
         else:
             vid_out = None
@@ -1030,16 +1028,16 @@ class AdaSingle(nn.Module):
         norm_eps: Optional[float] = None,
     ) -> torch.FloatTensor:
         if mode == "in":
-            shiftB = comfy.ops.cast_to_input(getattr(self, f"{layer}_shift"), hid)
-            scaleB = comfy.ops.cast_to_input(getattr(self, f"{layer}_scale"), hid)
+            shiftB = ops.cast_to_input(getattr(self, f"{layer}_shift"), hid)
+            scaleB = ops.cast_to_input(getattr(self, f"{layer}_scale"), hid)
             if norm_eps is not None:
                 # rms_adaln applies rmsnorm(x) * (1 + scale) + shift, so hand it scale - 1.
-                return comfy.quant_ops.ck.rms_adaln(hid, scaleA + scaleB - 1.0, shiftA + shiftB, norm_eps)
+                return quant_ops.ck.rms_adaln(hid, scaleA + scaleB - 1.0, shiftA + shiftB, norm_eps)
             return hid.mul_(scaleA + scaleB).add_(shiftA + shiftB)
         if mode == "out":
             gateB = getattr(self, f"{layer}_gate", None)
             if gateB is not None:
-                return hid.mul_(gateA + comfy.ops.cast_to_input(gateB, hid))
+                return hid.mul_(gateA + ops.cast_to_input(gateB, hid))
             return hid.mul_(gateA)
 
         raise ValueError(f"Unknown AdaSingle mode: {mode}")

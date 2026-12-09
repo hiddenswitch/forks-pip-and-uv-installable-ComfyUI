@@ -25,8 +25,8 @@ if TYPE_CHECKING:
     from comfy.samplers import CFGGuider, Sampler
     from comfy.sd import CLIP, VAE
     from comfy.sd import StyleModel as StyleModel_
-    from comfy_api.input import VideoInput, CurveInput as CurveInput_
-from comfy_api.internal import (_ComfyNodeInternal, _NodeOutputInternal, classproperty, copy_class, first_real_override, is_class,
+    from ..input import VideoInput, CurveInput as CurveInput_
+from ..internal import (_ComfyNodeInternal, _NodeOutputInternal, classproperty, copy_class, first_real_override, is_class,
     prune_dict, shallow_clone_class)
 from comfy_execution.graph_utils import ExecutionBlocker
 from comfy.nodes.python_module_metadata import resolve_python_module_name
@@ -1522,7 +1522,7 @@ class BoundingBox(ComfyTypeIO):
 
 @comfytype(io_type="CURVE")
 class Curve(ComfyTypeIO):
-    from comfy_api.input import CurvePoint
+    from ..input import CurvePoint
     if TYPE_CHECKING:
         Type = CurveInput_
 
@@ -1618,7 +1618,7 @@ class Histogram(ComfyTypeIO):
 
 @comfytype(io_type="RANGE")
 class Range(ComfyTypeIO):
-    from comfy_api.input import RangeInput
+    from ..input import RangeInput
     if TYPE_CHECKING:
         Type = RangeInput
 

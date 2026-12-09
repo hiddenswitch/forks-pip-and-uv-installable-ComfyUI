@@ -4,7 +4,7 @@ from typing_extensions import override
 
 from comfy.utils import common_upscale
 from comfy_api.latest import IO, ComfyExtension, Input
-from comfy_api_nodes.util import (
+from .util import (
     ApiEndpoint,
     download_url_to_video_output,
     get_number_of_images,

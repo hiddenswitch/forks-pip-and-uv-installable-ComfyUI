@@ -8,15 +8,10 @@ import pytest
 import safetensors.torch
 import torch
 
-from comfy.cli_args import args as cli_args
-
-if not torch.cuda.is_available():
-    cli_args.cpu = True
-
-import comfy.model_state  # noqa: E402
-import comfy.model_patcher  # noqa: E402
-from comfy.memory_management import read_tensor_file_slice_into, write_tensor_file_slice  # noqa: E402
-from comfy.utils import create_safetensors  # noqa: E402
+import comfy.model_state
+import comfy.model_patcher
+from comfy.memory_management import read_tensor_file_slice_into, write_tensor_file_slice
+from comfy.utils import create_safetensors
 
 pytestmark = pytest.mark.skipif(
     os.name != "nt" and sys.platform != "linux",

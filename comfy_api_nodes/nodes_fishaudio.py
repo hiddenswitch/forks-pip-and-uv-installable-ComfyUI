@@ -5,7 +5,7 @@ import uuid
 from typing_extensions import override
 
 from comfy_api.latest import IO, ComfyExtension, Input
-from comfy_api_nodes.apis.fishaudio import (
+from .apis.fishaudio import (
     FishAudioASRRequest,
     FishAudioASRResponse,
     FishAudioCreateModelRequest,
@@ -13,7 +13,7 @@ from comfy_api_nodes.apis.fishaudio import (
     FishAudioProsody,
     FishAudioTTSRequest,
 )
-from comfy_api_nodes.util import (
+from .util import (
     ApiEndpoint,
     audio_bytes_to_audio_input,
     audio_ndarray_to_bytesio,

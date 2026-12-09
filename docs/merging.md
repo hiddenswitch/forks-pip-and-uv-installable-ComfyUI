@@ -7,6 +7,24 @@ workflow, reproduce the failure, fix it, and run the original workflow and
 the full local regression suites against that version. Keep the frontend
 dependency open to newer releases.
 
+## Imports and lint
+
+Use relative imports within a package, including in upstream files moved into
+the fork. Run both lint commands from the checkout root against the same
+directories as CI. Check each command's exit status, even when Pylint prints
+a score of 10.00/10.
+
+```sh
+python -m ruff check comfy/ comfy_extras/ comfy_api/ comfy_api_nodes/ comfy_compatibility/ comfy_execution/
+python -m pylint --disable=W4902 comfy/ comfy_extras/ comfy_api/ comfy_api_nodes/ comfy_compatibility/ comfy_execution/
+```
+
+## Device selection in tests
+
+Keep device selection local to each test. A test that needs CPU tensors can
+use `torch.device("cpu")`. Assigning `args.cpu` during collection changes
+the device policy for the entire suite, including XPU and MPS runs.
+
 ## PromptServer references
 
 Built-in nodes report execution progress through the current execution context,

@@ -6,7 +6,7 @@ from PIL import Image
 from typing_extensions import override
 
 from comfy_api.latest import IO, ComfyExtension, Input
-from comfy_api_nodes.apis.meshy import (
+from .apis.meshy import (
     InputShouldRemesh,
     InputShouldTexture,
     MeshyAnimationRequest,
@@ -25,7 +25,7 @@ from comfy_api_nodes.apis.meshy import (
     MeshyTextToModelRequest,
     MeshyTextureRequest,
 )
-from comfy_api_nodes.util import (
+from .util import (
     ApiEndpoint,
     download_url_to_bytesio,
     download_url_to_file_3d,

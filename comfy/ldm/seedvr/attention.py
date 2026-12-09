@@ -1,6 +1,6 @@
 import torch
 
-from comfy.ldm.modules import attention as _attention
+from ..modules import attention as _attention
 
 
 def _var_attention_qkv(q, k, v, heads, skip_reshape):

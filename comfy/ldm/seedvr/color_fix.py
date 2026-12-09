@@ -2,7 +2,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor
 
-from comfy.ldm.seedvr.constants import (
+from .constants import (
     CIELAB_DELTA,
     CIELAB_KAPPA,
     D65_WHITE_X,

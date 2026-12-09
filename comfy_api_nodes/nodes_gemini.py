@@ -20,7 +20,7 @@ import torch
 from comfy.execution_context import current_execution_context
 from comfy.cmd import folder_paths
 from comfy_api.latest import IO, ComfyExtension, Input, InputImpl, Types
-from comfy_api_nodes.apis.gemini import (
+from .apis.gemini import (
     Modality,
     GeminiContent,
     GeminiDecisionAnswer,
@@ -61,8 +61,8 @@ from comfy_api_nodes.apis.gemini import (
     GeminiThinkingConfig,
     GeminiVoiceConfig,
 )
-from comfy_api_nodes.apis.gemini_voices import GEMINI_TTS_VOICES
-from comfy_api_nodes.util import (
+from .apis.gemini_voices import GEMINI_TTS_VOICES
+from .util import (
     ApiEndpoint,
     audio_bytes_to_audio_input,
     audio_to_base64_string,
@@ -87,7 +87,7 @@ from comfy_api_nodes.util import (
     validate_video_duration,
     video_to_base64_string,
 )
-from comfy_api_nodes.util.svg_layering import embed_fonts, embed_matched_layers, image_references
+from .util.svg_layering import embed_fonts, embed_matched_layers, image_references
 from comfy_extras.nodes.nodes_images import SVG
 
 GEMINI_BASE_ENDPOINT = "/proxy/vertexai/gemini"

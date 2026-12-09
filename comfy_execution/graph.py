@@ -19,8 +19,8 @@ from comfy.component_model.executor_types import NodeNotFoundError
 from comfy.nodes.package_typing import CustomNode
 from comfy.nodes.package_typing import InputTypes
 from comfy.nodes_context import get_nodes
-from comfy_execution.graph_utils import ExecutionBlocker
-from comfy_execution.graph_utils import is_link
+from .graph_utils import ExecutionBlocker
+from .graph_utils import is_link
 from comfy_api.internal import _ComfyNodeInternal
 from comfy_api.latest import _io
 

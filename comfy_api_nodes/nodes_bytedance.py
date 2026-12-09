@@ -14,7 +14,7 @@ from typing_extensions import override
 
 from comfy.utils import common_upscale
 from comfy_api.latest import IO, ComfyExtension, Input, Types
-from comfy_api_nodes.apis.bytedance import (
+from .apis.bytedance import (
     RECOMMENDED_PRESETS_SEEDREAM_4,
     RECOMMENDED_PRESETS_SEEDREAM_4_0,
     RECOMMENDED_PRESETS_SEEDREAM_4_5,
@@ -79,7 +79,7 @@ from comfy_api_nodes.apis.bytedance import (
     Text2VideoTaskCreationRequest,
     seedance2_reference_limits,
 )
-from comfy_api_nodes.util import (
+from .util import (
     ApiEndpoint,
     audio_bytes_to_audio_input,
     audio_input_to_mp3,
@@ -111,7 +111,7 @@ from comfy_api_nodes.util import (
     validate_video_dimensions,
     validate_video_duration,
 )
-from comfy_api_nodes.util.common_exceptions import ProcessingInterrupted
+from .util.common_exceptions import ProcessingInterrupted
 from comfy.execution_context import current_execution_context
 
 BYTEPLUS_IMAGE_ENDPOINT = "/proxy/byteplus/api/v3/images/generations"

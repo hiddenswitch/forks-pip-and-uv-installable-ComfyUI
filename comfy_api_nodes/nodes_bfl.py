@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from typing_extensions import override
 
 from comfy_api.latest import IO, ComfyExtension, Input
-from comfy_api_nodes.apis.bfl import (
+from .apis.bfl import (
     BFLFluxEraseRequest,
     BFLFluxExpandImageRequest,
     BFLFluxFillImageRequest,
@@ -26,7 +26,7 @@ from comfy_api_nodes.apis.bfl import (
     Flux3TextToVideoRequest,
     Flux3VideoContinuationRequest,
 )
-from comfy_api_nodes.util import (
+from .util import (
     convert_mask_to_image,
     download_url_to_image_tensor,
     downscale_video_to_max_pixels,

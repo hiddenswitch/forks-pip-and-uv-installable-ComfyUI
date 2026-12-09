@@ -5,7 +5,7 @@ from io import BytesIO
 from typing_extensions import override
 
 from comfy_api.latest import IO, ComfyExtension, Input, Types
-from comfy_api_nodes.apis.wan import (
+from .apis.wan import (
     HappyWanParametersField,
     HappyWanTaskCreationRequest,
     Image2ImageInputField,
@@ -42,7 +42,7 @@ from comfy_api_nodes.apis.wan import (
     Wan3ParametersField,
     Wan3TaskCreationRequest,
 )
-from comfy_api_nodes.util import (
+from .util import (
     audio_to_base64_string,
     download_url_to_image_tensor,
     download_url_to_video_output,
