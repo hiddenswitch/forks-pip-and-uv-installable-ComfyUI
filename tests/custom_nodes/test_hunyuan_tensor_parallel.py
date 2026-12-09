@@ -302,7 +302,7 @@ def test_installed_kandinsky_asymmetric_attention_matches_full_model(size, lazy,
     ranks = []
     for rank in range(size):
         with monkeypatch.context() as scoped:
-            scoped.setattr(memory_management, "aimdo_enabled", lazy)
+            scoped.setattr(memory_management, "aimdo_allocator", object() if lazy else None)
             model = Attention()
             parallel = TensorParallelConfig(Rank(collective, rank))
             shards = shard_kandinsky_model(model, tensor_parallel_operations(ops.manual_cast, parallel), root.name)

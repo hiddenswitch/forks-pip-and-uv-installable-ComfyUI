@@ -219,3 +219,22 @@ def test_minimax_union_loader_preserves_injection_and_inpaint_mode(monkeypatch, 
     assert model.injection_layers == layers
     assert len(model.control_blocks) == blocks
     assert model.inpaint_post_norm is post_norm
+
+
+@torch.inference_mode()
+def test_seedvr2_decoder_chunked_normalization_matches_full_video(monkeypatch):
+    from comfy.ldm.seedvr import vae
+
+    decoder = vae.Decoder3D(4, 3, (32, 32), layers_per_block=1, norm_num_groups=8, temporal_up_num=1).cpu().eval()
+    generator = torch.Generator(device="cpu").manual_seed(42)
+    for weight in decoder.parameters():
+        weight.normal_(std=0.1, generator=generator)
+    latent = torch.randn(1, 4, 2, 4, 4, generator=generator)
+
+    monkeypatch.setattr(vae, "_NORM_LIMIT", float("inf"))
+    reference = decoder(latent, vae.MemoryState.DISABLED, None, tail_frames=None)
+    monkeypatch.setattr(vae, "_NORM_LIMIT", 0.0)
+    actual = decoder(latent, vae.MemoryState.DISABLED, None, tail_frames=None)
+
+    assert actual.shape == (1, 3, 3, 8, 8)
+    torch.testing.assert_close(actual, reference, rtol=1e-4, atol=1e-5)

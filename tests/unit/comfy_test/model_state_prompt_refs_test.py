@@ -25,7 +25,7 @@ def cpu_backed_dynamic_state(monkeypatch):
         file.seek(offset)
         file.write(ctypes.string_at(pointer, size))
 
-    monkeypatch.setattr(comfy.memory_management, "aimdo_enabled", True)
+    monkeypatch.setattr(comfy.memory_management, "aimdo_allocator", object())
     monkeypatch.setattr(comfy.model_patcher.comfy_aimdo.host_buffer, "HostBuffer",
                         lambda *args: SimpleNamespace(size=0))
     monkeypatch.setattr(comfy.model_management, "load_models_gpu", lambda *args, **kwargs: None)
