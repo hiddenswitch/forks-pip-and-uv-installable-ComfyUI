@@ -1,6 +1,7 @@
 """Tests for --offline, --disable-partner-nodes and the deprecated --disable-api-nodes"""
 
-from unittest.mock import MagicMock
+import asyncio
+from unittest.mock import MagicMock, patch
 
 import pytest
 from aiohttp import web
@@ -40,7 +41,9 @@ def test_disable_partner_nodes_skips_partner_nodes():
     config.disable_partner_nodes = True
     try:
         with context_configuration(config):
-            exported = import_all_nodes_in_workspace()
+            with patch("asyncio.new_event_loop", wraps=asyncio.new_event_loop) as create_loop:
+                exported = import_all_nodes_in_workspace()
+            assert create_loop.call_count == 1
             assert "IdeogramTextToImageApi" not in exported.NODE_CLASS_MAPPINGS
             assert "KSampler" in exported.NODE_CLASS_MAPPINGS
     finally:

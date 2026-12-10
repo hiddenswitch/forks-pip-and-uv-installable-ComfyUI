@@ -14,6 +14,7 @@ from importlib.metadata import entry_points
 
 from opentelemetry.trace import Span, Status, StatusCode
 from comfy_api.internal import register_versions, ComfyAPIWithVersion
+from comfy_api.internal.async_to_sync import AsyncToSyncConverter
 from comfy_api.version_list import supported_versions
 from .comfyui_v3_package_imports import _comfy_entrypoint_upstream_v3_imports
 from .package_typing import ExportedNodes
@@ -159,6 +160,7 @@ def _import_and_enumerate_nodes_in_module(module: types.ModuleType,
 
 
 @tracer.start_as_current_span("Import All Nodes In Workspace")
+@AsyncToSyncConverter.shared_event_loop()
 def import_all_nodes_in_workspace(vanilla_custom_nodes=True, raise_on_failure=False) -> ExportedNodes:
     # now actually import the nodes, to improve control of node loading order
     try:

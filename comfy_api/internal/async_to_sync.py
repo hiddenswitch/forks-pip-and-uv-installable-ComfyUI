@@ -7,6 +7,7 @@ import logging
 import os
 import textwrap
 import threading
+from contextlib import contextmanager
 from enum import Enum
 from typing import Optional, get_origin, get_args, get_type_hints
 
@@ -108,6 +109,7 @@ class AsyncToSyncConverter:
     _thread_pool: Optional[concurrent.futures.ThreadPoolExecutor] = None
     _thread_pool_lock = threading.Lock()
     _thread_pool_initialized = False
+    _loop_scope = threading.local()
 
     @classmethod
     def get_thread_pool(cls, max_workers=None) -> concurrent.futures.ThreadPoolExecutor:
@@ -130,6 +132,22 @@ class AsyncToSyncConverter:
         return cls._thread_pool
 
     @classmethod
+    @contextmanager
+    def shared_event_loop(cls):
+        """Run successive async calls on one worker and close its loop on exit."""
+        if hasattr(cls._loop_scope, "worker"):
+            yield
+            return
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            loop = pool.submit(asyncio.new_event_loop).result()
+            cls._loop_scope.worker = pool, loop
+            try:
+                yield
+            finally:
+                del cls._loop_scope.worker
+                pool.submit(loop.close).result()
+
+    @classmethod
     def run_async_in_thread(cls, coro_func, *args, **kwargs):
         """
         Run an async function in a separate thread from the thread pool.
@@ -142,10 +160,12 @@ class AsyncToSyncConverter:
         # Store the result and any exception that occurs
         result_container: dict = {"result": None, "exception": None}
 
+        worker = getattr(cls._loop_scope, "worker", None)
+        thread_pool, shared_loop = worker if worker else (cls.get_thread_pool(), None)
+
         # Function that runs in the thread pool
         def run_in_thread():
-            # Create new event loop for this thread
-            loop = asyncio.new_event_loop()
+            loop = shared_loop or asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
 
             try:
@@ -177,14 +197,13 @@ class AsyncToSyncConverter:
                 except Exception:
                     pass  # Ignore errors during cleanup
 
-                # Close the event loop
-                loop.close()
+                if shared_loop is None:
+                    loop.close()
 
                 # Clear the event loop from the thread
                 asyncio.set_event_loop(None)
 
         # Submit to thread pool and wait for result
-        thread_pool = cls.get_thread_pool()
         future = thread_pool.submit(run_in_thread)
         future.result()  # Wait for completion
 
