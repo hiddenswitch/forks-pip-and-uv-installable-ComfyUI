@@ -5,6 +5,7 @@ import os
 import pickle
 import logging
 from functools import partial
+from multiprocessing.context import SpawnContext, SpawnProcess
 from typing import Callable, Any
 
 from pebble import ProcessPool, ProcessFuture
@@ -28,6 +29,18 @@ def _run_with_environment(
     return function(*args, **kwargs)
 
 
+class _WindowsWorker(SpawnProcess):
+    def terminate(self):
+        super().terminate()
+        # TerminateProcess returns before Windows releases the worker's resources.
+        # Give GPU workers time to exit before Pebble checks their process handles.
+        self.join(timeout=30)
+
+
+class _WindowsSpawnContext(SpawnContext):
+    Process = _WindowsWorker
+
+
 class ProcessPoolExecutor(ProcessPool, Executor):
     def __init__(self,
                  max_workers: int = 1,
@@ -37,7 +50,7 @@ class ProcessPoolExecutor(ProcessPool, Executor):
                  context: multiprocessing.context.BaseContext = None):
         if context is not None:
             logger.warning(f"A context was passed to a ProcessPoolExecutor when only spawn is supported (context={context})")
-        context = multiprocessing.get_context('spawn')
+        context = _WindowsSpawnContext() if os.name == 'nt' else multiprocessing.get_context('spawn')
         super().__init__(max_workers=max_workers, max_tasks=max_tasks, initializer=initializer, initargs=initargs, context=context)
 
     def shutdown(self, wait=True, *, cancel_futures=False):

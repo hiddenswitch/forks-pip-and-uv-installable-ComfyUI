@@ -8,7 +8,7 @@ from comfy.component_model.make_mutable import make_mutable
 from comfy.distributed.process_pool_executor import ProcessPoolExecutor
 from comfy.execution_context import context_add_custom_nodes
 from comfy.nodes.package_typing import CustomNode, ExportedNodes
-from tests.unit.test_panics import ThrowsExceptionNode
+from .test_panics import ThrowsExceptionNode
 
 
 def disable_vanilla(*args):

@@ -1,11 +1,12 @@
 import contextvars
 import multiprocessing
 import os
+import time
 
 import pytest
 
 from comfy.component_model import cvpickle
-from comfy.distributed.process_pool_executor import ProcessPoolExecutor
+from comfy.distributed.process_pool_executor import ProcessPoolExecutor, _WindowsSpawnContext
 
 # Example context variable
 my_var = contextvars.ContextVar('my_var', default=None)
@@ -40,3 +41,15 @@ def test_shutdown_wait_reaps_worker():
     finally:
         executor.stop()
         executor.join()
+
+
+def test_windows_worker_termination_waits_for_exit():
+    worker = _WindowsSpawnContext().Process(target=time.sleep, args=(60,))
+    worker.start()
+    try:
+        worker.terminate()
+        assert worker.exitcode is not None
+    finally:
+        worker.kill()
+        worker.join()
+        worker.close()
