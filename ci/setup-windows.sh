@@ -33,3 +33,7 @@ if [ ! -f C:/.comfy-environment-cache-hit ]; then
 else
   uv pip install --no-cache --python C:/venv/Scripts/python.exe --reinstall --no-deps .
 fi
+
+# WMI takes about 80 seconds per interpreter in the Windows runner container.
+# Use platform's native Windows version lookup for this CI virtual environment.
+echo 'import platform; platform._wmi = None' > C:/venv/Lib/site-packages/comfy_ci_windows_platform.pth
