@@ -216,13 +216,14 @@ jobs:
       image: ghcr.io/hiddenswitch/comfyui:${{ github.sha }}-windows-cuda-${{ github.run_id }}-${{ needs.build-windows-candidate.outputs.build_attempt }}.dev
     env:
       COMFYUI_UNIT_DISABLE_CUSTOM_NODES: "1"
+    # The runner hook joins working-directory onto its own workspace, so each step changes to the image's source.
     defaults:
       run:
         shell: sh -e {0}
-        working-directory: C:/workspace/src
     steps:
       - name: CUDA and ComfyUI smoke
         run: |
+          cd C:/workspace/src
           powershell -NoProfile -ExecutionPolicy Bypass -File C:/enable-graphics-apis.ps1
           python - <<'PY'
           import sys
@@ -241,9 +242,9 @@ jobs:
           PY
           python -m comfy.cmd.main --quick-test-for-ci --cwd C:/workspace/src
       - name: Custom-node registration
-        run: python -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
+        run: cd C:/workspace/src && python -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
       - name: Windows unit tests
-        run: python -m pytest -v -n 4 --timeout=900 -m "not server_process" tests/unit
+        run: cd C:/workspace/src && python -m pytest -v -n 4 --timeout=900 -m "not server_process" tests/unit
       - name: Windows server process unit tests
         env:
           # Importing Torch and the packaged nodes in a fresh Windows process
@@ -251,7 +252,7 @@ jobs:
           # after the parallel phase so child processes have the host to
           # themselves.
           COMFYUI_TEST_SERVER_STARTUP_TIMEOUT: "240"
-        run: python -m pytest -v --timeout=900 -m server_process tests/unit
+        run: cd C:/workspace/src && python -m pytest -v --timeout=900 -m server_process tests/unit
 
   promote-windows:
     needs: [build-windows-candidate, validate-windows-candidate]
