@@ -21,6 +21,9 @@ import pytest
 
 COMFYUI_ROOT = Path(__file__).parents[2]
 
+# Longer than the 120 seconds a server gets to start, so a slow machine fails with the server log.
+pytestmark = pytest.mark.timeout(180)
+
 
 def _unused_port() -> int:
     with socket.socket() as sock:
