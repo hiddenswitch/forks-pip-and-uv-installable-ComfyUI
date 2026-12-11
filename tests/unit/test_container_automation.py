@@ -24,6 +24,7 @@ def _workflow(name: str) -> dict:
 def test_accelerator_validation_consumes_baked_candidate_images():
     cases = (
         ("docker-build.yml", "validate-candidates", "promote"),
+        ("docker-build.yml", "validate-windows-candidate", "promote-windows"),
         ("docker-build-amd.yml", "validate-rx7600", "promote"),
     )
     for filename, validation_name, promotion_name in cases:
@@ -49,15 +50,16 @@ def test_accelerator_candidates_run_the_full_unit_suite_before_promotion():
 
 
 def test_xpu_and_windows_run_the_full_unit_suite():
-    jobs = _workflow("test.yml")["jobs"]
-    for job_name in ("intel", "windows_nvidia"):
-        commands = "\n".join(step.get("run", "") for step in jobs[job_name]["steps"])
+    cases = (("test.yml", "intel"), ("docker-build.yml", "validate-windows-candidate"))
+    for filename, job_name in cases:
+        steps = _workflow(filename)["jobs"][job_name]["steps"]
+        commands = "\n".join(step.get("run", "") for step in steps)
         assert "tests/unit" in commands
         assert not re.search(r"(?<!\S)tests/unit/[^\s]+\.py", commands)
 
 
 def test_windows_process_tests_have_the_cold_start_budget():
-    windows_job = _workflow("test.yml")["jobs"]["windows_nvidia"]
+    windows_job = _workflow("docker-build.yml")["jobs"]["validate-windows-candidate"]
     steps = windows_job["steps"]
     unit_tests = next(step for step in steps if step["name"] == "Windows unit tests")
     process_tests = next(
@@ -72,18 +74,13 @@ def test_windows_process_tests_have_the_cold_start_budget():
     assert "-n" not in process_tests["run"]
 
 
-def test_windows_cached_environment_still_tests_the_current_checkout():
-    steps = _workflow("test.yml")["jobs"]["windows_nvidia"]["steps"]
-    by_name = {step["name"]: step for step in steps}
-    prepare = by_name["Prepare Windows environment"]
-    script = (_source_root() / prepare["run"]).read_text(encoding="utf-8")
-    cold, warm = script.split("if [ ! -f C:/.comfy-environment-cache-hit ]; then", 1)[1].split("\nelse\n", 1)
-    assert "ci/install-locked.sh ci/locks/pylock.windows-py314.toml" in cold
-    assert "--reinstall --no-deps ." in warm
-    assert "if" not in prepare
-    assert steps.index(prepare) < steps.index(by_name["CUDA smoke"])
-    smoke = by_name["CUDA smoke"]["run"]
-    assert smoke.index("assert result.item() == 32") < smoke.index("ci/windows_environment_cache.py save")
+def test_multi_platform_tags_need_both_validated_platforms():
+    jobs = _workflow("docker-build.yml")["jobs"]
+    assert set(jobs["promote-multi-platform"]["needs"]) == {"promote", "promote-windows"}
+    for job_name, suffix in (("promote", "cuda"), ("promote-windows", "windows-cuda")):
+        script = jobs[job_name]["steps"][-1]["run"]
+        tags = re.findall(r'--tag "\$\{image\}:([^"]+)"', script)
+        assert tags and all(tag.endswith(f"-{suffix}") for tag in tags)
 
 
 def test_cuda_image_preserves_the_ngc_python_environment():
@@ -152,6 +149,10 @@ def test_publication_requires_the_exact_validated_commit(tmp_path, filename, bac
         return
     assert result.returncode == 0, result.stderr
     published = trace.read_text()
-    assert published.rstrip().endswith(f"registry.example/comfyui:{sha}-{backend}")
+    image = "registry.example/comfyui"
     target = "latest" if ref == "refs/heads/master" else "0.43.0.1"
-    assert f"--tag registry.example/comfyui:{target}-{backend}" in published
+    assert f"--tag {image}:{target}-{backend}" in published
+    assert f"{image}:{sha}-{backend}" in published
+    if backend == "cuda":
+        assert f"--tag {image}:{target}-windows-cuda {image}:{sha}-windows-cuda\n" in published
+        assert f"--tag {image}:{target} {image}:{sha}-cuda {image}:{sha}-windows-cuda\n" in published

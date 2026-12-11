@@ -11,7 +11,7 @@ on:
         description: Backend to validate
         type: choice
         default: all
-        options: [all, intel, windows_nvidia, macos]
+        options: [all, intel, macos]
       model_filter:
         description: Optional pytest expression for targeted macOS model diagnostics
         type: string
@@ -93,76 +93,6 @@ jobs:
         with:
           name: xpu-test-results
           path: xpu-tests.xml
-
-  windows_nvidia:
-    if: github.event_name != 'workflow_dispatch' || inputs.backend == 'all' || inputs.backend == 'windows_nvidia'
-    environment: Testing
-    name: Windows RTX 3090 Python 3.14 CUDA 13.0 PyTorch 2.14
-    runs-on: [self-hosted, windows-cuda-3090-24gb]
-    # Cold dependency setup plus serial process tests can exceed two hours.
-    timeout-minutes: 180
-    container:
-      image: harbor.appmana.com/appmana-shared/buildervscuda:windows-1.0.1-ltsc2022
-    env:
-      # The prepared interpreter and venv are restored here on local NTFS.
-      # SeaweedFS stores only their immutable archive, never live package files.
-      UV_PYTHON_INSTALL_DIR: C:/ci-python
-    defaults:
-      run:
-        shell: sh -e {0}
-    steps:
-      - name: Checkout git repo
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git config --global credential.helper store
-          git config --global core.longpaths true
-          echo "https://x-access-token:${GITHUB_TOKEN}@github.com" > ~/.git-credentials
-          git init .
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --no-tags --depth=1 origin "${GITHUB_SHA}"
-          git checkout --detach FETCH_HEAD
-      - name: Prepare Windows environment
-        run: ci/setup-windows.sh
-      - name: CUDA smoke
-        run: |
-          C:/venv/Scripts/python.exe - <<'PY'
-          import sys
-          import torch
-          import torchvision
-          import torchaudio
-          assert sys.version_info[:3] == (3, 14, 7), sys.version_info
-          print("torch", torch.__version__, "cuda", torch.version.cuda, "device", torch.cuda.get_device_name(0))
-          assert torch.__version__ == "2.14.1+cu130"
-          assert torchvision.__version__ == "0.29.1+cu130"
-          assert torchaudio.__version__ == "2.11.0+cu130"
-          assert torch.version.cuda == "13.0"
-          assert torch.cuda.is_available()
-          result = (torch.ones(16, device="cuda") * 2).sum()
-          torch.cuda.synchronize()
-          assert result.item() == 32
-          PY
-          # Publish only after the smoke check; cache failures must not skip tests.
-          if [ ! -f C:/.comfy-environment-cache-hit ]; then
-            C:/Python312/python.exe ci/windows_environment_cache.py save || echo '::warning::Environment cache publication failed'
-          fi
-      - name: Custom-node registration
-        run: C:/venv/Scripts/python.exe -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
-      - name: Windows unit tests
-        env:
-          COMFYUI_UNIT_DISABLE_CUSTOM_NODES: "1"
-        run: |
-          C:/venv/Scripts/python.exe -m pytest -v -n 4 --timeout=900 -m "not server_process" tests/unit
-      - name: Windows server process unit tests
-        env:
-          COMFYUI_UNIT_DISABLE_CUSTOM_NODES: "1"
-          # Importing Torch and the packaged nodes in a fresh Windows process
-          # takes longer than the default readiness budget. Run these tests
-          # after the parallel phase so child processes have the host to
-          # themselves.
-          COMFYUI_TEST_SERVER_STARTUP_TIMEOUT: "240"
-        run: |
-          C:/venv/Scripts/python.exe -m pytest -v --timeout=900 -m server_process tests/unit
 
   macos:
     # Hosted MPS validation is disabled until runner capacity is available.

@@ -74,6 +74,13 @@ docker run -p "8188:8188" -v ${PWD}:/workspace -w "/workspace" --rm -it --gpus=a
 
 The `--gpus=all` flag passes all NVIDIA GPUs into the container. This requires the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on Linux, or Docker Desktop with WSL2 GPU support on Windows.
 
+**Windows containers (Windows Server 2022, no WSL2):**
+```powershell
+docker run -p "8188:8188" --rm -it --isolation process --device class/5B45201D-F2F2-4F3B-85BB-30FF1F953599 ghcr.io/hiddenswitch/comfyui:latest-windows-cuda
+```
+
+This image runs natively on a Windows host with an NVIDIA driver. ComfyUI is in `C:\workspace\src` and its Python environment in `C:\venv`. The host must be Windows Server 2022, or a Windows version that can run Server 2022 containers with process isolation.
+
 ## AMD (ROCm)
 
 ROCm GPU passthrough uses device nodes instead of `--gpus`. This is Linux-only.

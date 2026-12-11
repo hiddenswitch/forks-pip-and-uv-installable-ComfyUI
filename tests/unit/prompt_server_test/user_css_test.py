@@ -4,6 +4,7 @@ Non-cloud frontends link user.css and api/userdata/user.css on every page.
 Most installs have neither file, and a stylesheet link cannot send comfy-user.
 """
 
+import asyncio
 import os
 from unittest.mock import patch
 
@@ -41,6 +42,16 @@ def assert_empty_stylesheet(resp, body):
     assert resp.headers["Content-Disposition"] == "inline"
     assert resp.headers["Cache-Control"] == "no-cache"
     assert body == b""
+
+
+async def remove_when_closed(path):
+    """Windows refuses to delete a file until the server closes the copy it just sent."""
+    for _ in range(100):
+        try:
+            return path.unlink()
+        except PermissionError:
+            await asyncio.sleep(0.05)
+    path.unlink()
 
 
 async def test_missing_userdata_user_css_is_empty_stylesheet(aiohttp_client, app):
@@ -111,7 +122,7 @@ async def test_root_user_css_missing_and_present(aiohttp_client, tmp_path):
     assert present.headers["Cache-Control"] == "no-cache"
     assert await present.text() == "body { color: blue; }"
 
-    (tmp_path / "user.css").unlink()
+    await remove_when_closed(tmp_path / "user.css")
     outside = tmp_path / "outside.css"
     outside.write_text("root:x:0:0")
     try:
@@ -123,7 +134,7 @@ async def test_root_user_css_missing_and_present(aiohttp_client, tmp_path):
     linked = await client.get("/user.css")
     assert_empty_stylesheet(linked, await linked.read())
 
-    (tmp_path / "user.css").unlink()
+    await remove_when_closed(tmp_path / "user.css")
     (tmp_path / "user.css").mkdir()
     directory = await client.get("/user.css")
     assert_empty_stylesheet(directory, await directory.read())
