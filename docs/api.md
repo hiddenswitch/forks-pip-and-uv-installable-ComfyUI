@@ -61,6 +61,25 @@ curl --fail-with-body http://localhost:8188/api/v1/prompts \
 prompt ID that can be polled at `/api/v1/prompts/{prompt_id}`. This fork's endpoint
 is distinct from the upstream-compatible `/prompt` route and its envelope.
 
+Follow an asynchronous prompt at `/api/v1/prompts/{prompt_id}/events`, a stream of
+server-sent events that starts with the current state and ends with `finished`.
+
+### Users
+
+The `sub` of an `Authorization: Bearer` token becomes the prompt's `client_id`.
+A request with a token can read only its own user's prompts at `/api/v1/prompts`.
+
+By default the token is not verified, so use it for attribution only. To require a
+valid token on every request except `/health`, name your identity provider:
+
+```shell
+comfyui --auth-jwks-url=https://login.example.com/realms/main/protocol/openid-connect/certs \
+  --auth-issuer=https://login.example.com/realms/main --auth-audience=comfyui
+```
+
+Verification does not separate users on the other routes: `/history`, `/queue`,
+`/api/jobs` and `/view` still show every signed-in user's work.
+
 ## OpenAPI Spec for Vanilla API, Typed Clients
 
 [openapi.yaml](../openapi.yaml) is the canonical specification for both

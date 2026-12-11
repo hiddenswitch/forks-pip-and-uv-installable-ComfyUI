@@ -5,7 +5,6 @@ import typing
 import asyncio
 import logging
 import time
-import uuid
 from asyncio import AbstractEventLoop, Queue, QueueEmpty
 from dataclasses import asdict
 from time import sleep
@@ -55,26 +54,22 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
         self._caller_local_in_progress[queue_item.prompt_id] = queue_item
         if self._caller_server is not None:
             self._caller_server.queue_updated(self.get_tasks_remaining())
+        user_id = queue_item.prompt_id
+        registered = False
         try:
             if "token" in queue_item.extra_data:
-                user_token = queue_item.extra_data["token"]
-                user_id = jwt_decode(user_token)["sub"]
-            else:
-                if "client_id" in queue_item.extra_data:
-                    user_id = queue_item.extra_data["client_id"]
-                elif self._caller_server.client_id is not None:
-                    user_id = self._caller_server.client_id
-                else:
-                    user_id = str(uuid.uuid4())
-                    # todo: should we really do this?
-                    self._caller_server.client_id = user_id
-
-                # create a stub token
-                user_token = jwt.encode({"sub": user_id}, key="", algorithm="none")
+                user_id = jwt_decode(queue_item.extra_data["token"])["sub"]
+            elif "client_id" in queue_item.extra_data:
+                user_id = queue_item.extra_data["client_id"]
+            elif self._caller_server.client_id is not None:
+                user_id = self._caller_server.client_id
+            # workers only need to know who the prompt is for, so the user's credential stays here
+            user_token = jwt.encode({"sub": user_id}, key="", algorithm="none")
 
             # register callbacks for progress
             assert self._caller_progress_handlers is not None
             await self._caller_progress_handlers.register_progress(user_id)
+            registered = True
             request = RpcRequest(prompt_id=queue_item.prompt_id, user_token=user_token, prompt=queue_item.prompt)
             reply = RpcReply(**(await self._rpc.call(self._queue_name, {"request": asdict(request)}))).as_task_invocation()
             self._caller_history.put(queue_item, reply.outputs, reply.status)
@@ -96,9 +91,11 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
             raise as_exec_exc
         finally:
             self._caller_local_in_progress.pop(queue_item.prompt_id)
+            if registered:
+                await self._caller_progress_handlers.unregister_progress(user_id)
             if self._caller_server is not None:
                 # todo: this ensures that the web ui is notified about the completed task, but it should really be done by worker
-                self._caller_server.send_sync("executing", {"node": None, "prompt_id": queue_item.prompt_id}, self._caller_server.client_id)
+                self._caller_server.send_sync("executing", {"node": None, "prompt_id": queue_item.prompt_id}, user_id)
                 self._caller_server.queue_updated(self.get_tasks_remaining())
         return reply
 

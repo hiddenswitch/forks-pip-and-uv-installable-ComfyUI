@@ -88,7 +88,9 @@ from ..component_model.executor_types import PreviewImageWithMetadataMessage
 from ..component_model.executor_types import QueueInfo
 from ..component_model.executor_types import StatusMessage
 from ..component_model.executor_types import UnencodedPreviewImageMessage
+from ..auth.permissions import create_identity_middleware
 from ..component_model.file_output_path import file_output_path
+from ..component_model.prompt_events import PROMPT_EVENT_TYPES, PromptEvents
 from ..component_model.queue_types import BinaryEventTypes
 from ..component_model.queue_types import ExecutionError
 from ..component_model.queue_types import ExecutionStatus
@@ -354,6 +356,8 @@ class PromptServer(ExecutorToClientProgress):
         self.port: int = 8188
         self._external_address: Optional[str] = None
         self.background_tasks: dict[str, Task] = dict()
+        self.prompt_events: dict[str, PromptEvents] = {}
+        self.requires_identity: bool = server_args.auth_jwks_url is not None
 
         middlewares = [opentelemetry_middleware, cache_control, deprecation_warning]
         if server_args.enable_compress_response_body:
@@ -363,6 +367,7 @@ class PromptServer(ExecutorToClientProgress):
             middlewares.append(create_cors_middleware(server_args.enable_cors_header))
         else:
             middlewares.append(create_origin_only_middleware())
+        middlewares.append(create_identity_middleware(server_args.auth_jwks_url, server_args.auth_issuer, server_args.auth_audience))
 
         if server_args.offline:
             middlewares.append(create_block_external_middleware())
@@ -423,7 +428,7 @@ class PromptServer(ExecutorToClientProgress):
         async def websocket_handler(request):
             ws = web.WebSocketResponse()
             await ws.prepare(request)
-            sid = request.rel_url.query.get('clientId', '')
+            sid = request["user_id"] if self.requires_identity else request.rel_url.query.get('clientId', '')
             if sid:
                 # Reusing existing session, remove old
                 self.sockets.pop(sid, None)
@@ -1264,6 +1269,9 @@ class PromptServer(ExecutorToClientProgress):
 
                 if "client_id" in json_data:
                     extra_data["client_id"] = json_data["client_id"]
+                if self.requires_identity:
+                    extra_data.pop("token", None)
+                    extra_data["client_id"] = request["user_id"]
                 if metadata:
                     # Per-job envelope survives into the queue via extra_data
                     # so the prompt worker can read it on dequeue without
@@ -1394,6 +1402,9 @@ class PromptServer(ExecutorToClientProgress):
             if prompt_id == "":
                 return web.json_response(status=404)
 
+            if not self._can_read_prompt(request, prompt_id):
+                return web.Response(status=404)
+
             history_items = self.prompt_queue.get_history(prompt_id)
             if len(history_items) == 0 or prompt_id not in history_items:
                 # todo: this should really be moved to a stateful queue abstraction
@@ -1417,6 +1428,33 @@ class PromptServer(ExecutorToClientProgress):
                 return web.json_response(history_entry["outputs"])
             else:
                 return web.Response(status=404, reason="prompt not found in expected state")
+
+        @routes.get("/api/v1/prompts/{prompt_id}/events")
+        async def get_api_v1_prompt_events(request: web.Request) -> web.StreamResponse:
+            prompt_id = request.match_info["prompt_id"]
+            events = self.prompt_events.get(prompt_id)
+            if not self._can_read_prompt(request, prompt_id):
+                return web.Response(status=404)
+            if events is None:
+                if prompt_id not in self.prompt_queue.get_history(prompt_id):
+                    return web.Response(status=404)
+                events = PromptEvents(None)
+                events.publish("finished", self._finished_event(prompt_id))
+
+            response = web.StreamResponse(headers={
+                "Content-Type": "text/event-stream",
+                "Cache-Control": "no-store",
+                "X-Accel-Buffering": "no",
+            })
+            await response.prepare(request)
+            async for item in events.read():
+                message = ": waiting\n\n" if item is None else f"event: {item[0]}\ndata: {json.dumps(item[1])}\n\n"
+                await response.write(message.encode())
+            return response
+
+        @routes.get("/health")
+        async def get_health(_: web.Request) -> web.Response:
+            return web.Response(text="OK")
 
         @routes.post("/api/v1/prompts")
         async def post_api_prompt(request: web.Request) -> web.Response | web.FileResponse:
@@ -1495,6 +1533,8 @@ class PromptServer(ExecutorToClientProgress):
             self.number += 1
 
             extra_data = ExtraData()
+            if request["user_id"] is not None:
+                extra_data["client_id"] = request["user_id"]
             if metadata:
                 extra_data["__metadata_v1__"] = metadata
 
@@ -1514,13 +1554,13 @@ class PromptServer(ExecutorToClientProgress):
                         if result is None:
                             return web.Response(body="the queue is shutting down", status=503)
                     else:
-                        return self._schedule_background_task_with_web_response(fut, task_id)
+                        return self._schedule_background_task_with_web_response(fut, task_id, request["user_id"])
                 else:
                     self.prompt_queue.put(item)
                     if wait:
                         await completed
                     else:
-                        return self._schedule_background_task_with_web_response(completed, task_id)
+                        return self._schedule_background_task_with_web_response(completed, task_id, request["user_id"])
                     task_invocation_or_dict: TaskInvocation | dict = completed.result()
                     if isinstance(task_invocation_or_dict, dict):
                         history_status = self.prompt_queue.get_history(item.prompt_id)[item.prompt_id]['status']
@@ -1600,9 +1640,9 @@ class PromptServer(ExecutorToClientProgress):
                 return web.Response(status=204)
 
         @routes.get("/api/v1/prompts")
-        async def get_api_prompt(_: web.Request) -> web.Response:
+        async def get_api_prompt(request: web.Request) -> web.Response:
             history = self.prompt_queue.get_history()
-            history_items = list(history.values())
+            history_items = [item for prompt_id, item in history.items() if self._can_read_prompt(request, prompt_id)]
             if len(history_items) == 0:
                 return web.Response(status=404)
 
@@ -1610,13 +1650,33 @@ class PromptServer(ExecutorToClientProgress):
             prompt = last_history_item['prompt'][2]
             return web.json_response(prompt, status=200)
 
-    def _schedule_background_task_with_web_response(self, fut, task_id):
+    def _can_read_prompt(self, request: web.Request, prompt_id: str) -> bool:
+        user_id = request["user_id"]
+        if user_id is None:
+            return True
+        if prompt_id in self.prompt_events:
+            return self.prompt_events[prompt_id].owner == user_id
+        entry = self.prompt_queue.get_history(prompt_id).get(prompt_id)
+        return entry is not None and (entry["prompt"][3] or {}).get("client_id") == user_id
+
+    def _finished_event(self, prompt_id: str) -> dict:
+        entry = self.prompt_queue.get_history(prompt_id).get(prompt_id)
+        status = (entry.get("status") or {}).get("status_str", "success") if entry is not None else "error"
+        return {"prompt_id": prompt_id, "status": status}
+
+    def _schedule_background_task_with_web_response(self, fut, task_id, owner: Optional[str] = None):
         if isinstance(fut, asyncio.Future):
             task = fut
         else:
             task = asyncio.create_task(fut, name=task_id)
         self.background_tasks[task_id] = task
-        task.add_done_callback(lambda _: self.background_tasks.pop(task_id))
+        self.prompt_events[task_id] = PromptEvents(owner)
+
+        def finished(_):
+            self.background_tasks.pop(task_id)
+            self.prompt_events.pop(task_id).publish("finished", self._finished_event(task_id))
+
+        task.add_done_callback(finished)
         # todo: type this from the OpenAPI spec
         return web.json_response({
             "prompt_id": task_id
@@ -1741,6 +1801,8 @@ class PromptServer(ExecutorToClientProgress):
         return prompt_info
 
     async def send(self, event, data: UnencodedPreviewImageMessage | PreviewImageWithMetadataMessage | bytes | bytearray | dict, sid=None):
+        if event in PROMPT_EVENT_TYPES and data.get("prompt_id") in self.prompt_events:
+            self.prompt_events[data["prompt_id"]].publish(event, data)
         if event == BinaryEventTypes.UNENCODED_PREVIEW_IMAGE:
             await self.send_image(data, sid=sid)
         elif event == BinaryEventTypes.PREVIEW_IMAGE_WITH_METADATA:

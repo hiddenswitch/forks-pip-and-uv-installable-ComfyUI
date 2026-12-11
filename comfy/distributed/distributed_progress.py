@@ -4,6 +4,7 @@ import asyncio
 import base64
 import pickle
 from asyncio import AbstractEventLoop
+from collections import Counter
 from functools import partial
 from typing import Optional, Dict, Any, TypeVar, NewType
 
@@ -76,22 +77,37 @@ class ProgressHandlers:
         self._rpc = rpc
         self._caller_server = caller_server
         self._progress_handlers: Dict[str, Any] = {}
+        self._users: Counter[str] = Counter()
+        self._lock = asyncio.Lock()
         self._queue_name = queue_name
 
     async def register_progress(self, user_id: str):
-        if user_id in self._progress_handlers:
-            return
-
-        handler = partial(_progress, user_id=user_id, caller_server=self._caller_server)
-        self._progress_handlers[user_id] = handler
-        await self._rpc.register(_get_name(self._queue_name, user_id), handler)
+        """Receives progress for this user until every registration is matched by unregister_progress."""
+        async with self._lock:
+            if user_id not in self._progress_handlers:
+                handler = partial(_progress, user_id=user_id, caller_server=self._caller_server)
+                await self._rpc.register(_get_name(self._queue_name, user_id), handler)
+                self._progress_handlers[user_id] = handler
+            self._users[user_id] += 1
 
     async def unregister_progress(self, user_id: str):
-        if user_id not in self._progress_handlers:
-            return
-        handler = self._progress_handlers.pop(user_id)
+        async with self._lock:
+            self._users[user_id] -= 1
+            if self._users[user_id] > 0 or user_id not in self._progress_handlers:
+                return
+            del self._users[user_id]
+            await self._unregister(self._progress_handlers.pop(user_id))
+
+    async def _unregister(self, handler):
+        queue = self._rpc.queues.get(handler)
         await self._rpc.unregister(handler)
+        # another frontend may still receive this user's progress from the same queue
+        if queue is not None and (await queue.declare()).consumer_count == 0:
+            await queue.delete(if_unused=False, if_empty=False)
 
     async def unregister_all(self):
-        await asyncio.gather(*[self._rpc.unregister(handler) for handler in self._progress_handlers.values()])
-        self._progress_handlers.clear()
+        async with self._lock:
+            for handler in self._progress_handlers.values():
+                await self._unregister(handler)
+            self._progress_handlers.clear()
+            self._users.clear()
