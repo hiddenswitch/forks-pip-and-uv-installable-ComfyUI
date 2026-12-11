@@ -89,7 +89,7 @@ jobs:
   validate-candidates:
     needs: build-candidates
     name: Validate ${{ matrix.target.name }} candidate
-    runs-on: [self-hosted, linux, X64, cuda-3060-12gb]
+    runs-on: [self-hosted, linux, X64, cuda-3090-24gb]
     timeout-minutes: 60
     container:
       image: ghcr.io/hiddenswitch/comfyui:${{ github.sha }}-${{ matrix.target.id }}-${{ github.run_id }}-${{ needs.build-candidates.outputs.build_attempt }}.dev
