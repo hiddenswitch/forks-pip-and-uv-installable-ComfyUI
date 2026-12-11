@@ -57,7 +57,10 @@ torch() {
   # WMI takes about 80 seconds per interpreter in a Windows container. Use
   # platform's native Windows version lookup instead.
   echo 'import platform; platform._wmi = None' > C:/venv/Lib/site-packages/comfy_windows_container_platform.pth
-  uv pip install "torch==2.14.1+cu130" "torchvision==0.29.1+cu130" "torchaudio==2.11.0+cu130" \
+  # The lock pins torch's dependencies. Replacing a package in a later layer can
+  # leave its folder with a different case, such as pil for PIL, and Windows
+  # Python will not import it.
+  uv pip install --no-deps "torch==2.14.1+cu130" "torchvision==0.29.1+cu130" "torchaudio==2.11.0+cu130" \
     --index-url https://download.pytorch.org/whl/cu130
 }
 
@@ -81,7 +84,7 @@ stable_abi() {
 
 comfyui() {
   uv pip install --no-deps .
-  python -c 'import torch, triton, sageattention, cv2; print(torch.__version__, torch.version.cuda)'
+  python -c 'import torch, torchvision, torchaudio, PIL, triton, sageattention, cv2; print(torch.__version__, torch.version.cuda)'
 }
 
 "$1"
