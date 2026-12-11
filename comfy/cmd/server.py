@@ -1461,7 +1461,10 @@ class PromptServer(ExecutorToClientProgress):
                             file_data = await part.read(decode=True)
                             # overwrite existing files
                             upload_dir = PromptServer.get_upload_dir()
-                            async with aiofiles.open(os.path.join(upload_dir, part.filename), mode='wb') as file:
+                            upload_path = os.path.abspath(os.path.join(upload_dir, part.filename))
+                            if not folder_paths.is_within_directory(upload_dir, upload_path):
+                                return web.Response(status=400, reason="invalid filename")
+                            async with aiofiles.open(upload_path, mode='wb') as file:
                                 await file.write(file_data)
                 except IOError as ioError:
                     return web.Response(status=507, reason=str(ioError))
