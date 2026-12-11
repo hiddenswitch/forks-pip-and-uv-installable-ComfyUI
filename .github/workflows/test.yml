@@ -59,13 +59,13 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh
       - uses: actions/checkout@v7
       - name: Create Python 3.14 environment
-        run: uv venv --python 3.14.7 .venv
+        run: uv venv --python 3.14.7 /opt/comfyui-venv
       - name: Install locked dependencies
-        run: ci/install-locked.sh ci/locks/pylock.linux-py314-xpu.toml .venv/bin/python
+        run: ci/install-locked.sh ci/locks/pylock.linux-py314-xpu.toml /opt/comfyui-venv/bin/python
       - name: XPU smoke
         run: |
           mkdir -p "$SYCL_CACHE_DIR"
-          .venv/bin/python - <<'PY'
+          /opt/comfyui-venv/bin/python - <<'PY'
           import sys
           import torch
           import torchvision
@@ -84,10 +84,10 @@ jobs:
           assert compiled(torch.ones(16, device="xpu")).item() == 32
           PY
       - name: Custom-node registration
-        run: .venv/bin/python -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
+        run: /opt/comfyui-venv/bin/python -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
       - name: XPU unit tests
         run: |
-          .venv/bin/python -m pytest -v -rs --expected-device=xpu --junitxml=xpu-tests.xml --timeout=900 tests/unit --ignore=tests/unit/test_workflow_convert_playwright.py
+          /opt/comfyui-venv/bin/python -m pytest -v -rs --expected-device=xpu --junitxml=xpu-tests.xml --timeout=900 tests/unit --ignore=tests/unit/test_workflow_convert_playwright.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:

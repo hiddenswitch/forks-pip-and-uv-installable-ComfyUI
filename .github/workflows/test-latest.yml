@@ -31,12 +31,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install locked dependencies
         run: |
-          uv venv --python /usr/bin/python --no-python-downloads .venv
-          ci/install-locked.sh ci/locks/pylock.linux-py314-cpu.toml .venv/bin/python
+          uv venv --python /usr/bin/python --no-python-downloads /opt/comfyui-venv
+          ci/install-locked.sh ci/locks/pylock.linux-py314-cpu.toml /opt/comfyui-venv/bin/python
       - name: Environment info
         run: |
           pacman -Q python
-          .venv/bin/python - <<'PY'
+          /opt/comfyui-venv/bin/python - <<'PY'
           import platform
           import subprocess
           import sys
@@ -46,23 +46,23 @@ jobs:
           assert sys.base_prefix == '/usr'
           print('Arch Python', system_version, 'using', sys.executable)
           PY
-          .venv/bin/python -c "import torch; print('torch', torch.__version__); assert torch.__version__.startswith('2.14.0'); assert not torch.cuda.is_available()"
+          /opt/comfyui-venv/bin/python -c "import torch; print('torch', torch.__version__); assert torch.__version__.startswith('2.14.0'); assert not torch.cuda.is_available()"
       - name: Lint
         run: |
-          .venv/bin/python -m ruff check comfy/ comfy_extras/ comfy_api/ comfy_api_nodes/ comfy_compatibility/ comfy_execution/
-          .venv/bin/python -m pylint --disable=W4902 comfy/ comfy_extras/ comfy_api/ comfy_api_nodes/ comfy_compatibility/ comfy_execution/
+          /opt/comfyui-venv/bin/python -m ruff check comfy/ comfy_extras/ comfy_api/ comfy_api_nodes/ comfy_compatibility/ comfy_execution/
+          /opt/comfyui-venv/bin/python -m pylint --disable=W4902 comfy/ comfy_extras/ comfy_api/ comfy_api_nodes/ comfy_compatibility/ comfy_execution/
       - name: Custom-node registration
-        run: .venv/bin/python -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
+        run: /opt/comfyui-venv/bin/python -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
       - name: Unit tests
         env:
           COMFYUI_UNIT_DISABLE_CUSTOM_NODES: "1"
-        run: .venv/bin/python -m pytest -v -n 4 -m "not server_process" tests/unit --ignore=tests/unit/test_workflow_convert_playwright.py
+        run: /opt/comfyui-venv/bin/python -m pytest -v -n 4 -m "not server_process" tests/unit --ignore=tests/unit/test_workflow_convert_playwright.py
       - name: Server process unit tests
         env:
           COMFYUI_UNIT_DISABLE_CUSTOM_NODES: "1"
-        run: .venv/bin/python -m pytest -v -m server_process tests/unit --ignore=tests/unit/test_workflow_convert_playwright.py
+        run: /opt/comfyui-venv/bin/python -m pytest -v -m server_process tests/unit --ignore=tests/unit/test_workflow_convert_playwright.py
       - name: Execution tests
-        run: .venv/bin/python -m pytest -v -rs --timeout=180 tests/execution
+        run: /opt/comfyui-venv/bin/python -m pytest -v -rs --timeout=180 tests/execution
 
   browser:
     if: github.ref_name == 'develop' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'unit')
@@ -85,14 +85,14 @@ jobs:
           enable-cache: false
       - name: Install locked dependencies and Chromium
         run: |
-          uv venv --python 3.14
-          ci/install-locked.sh ci/locks/pylock.linux-py314-cpu.toml .venv/bin/python
-          .venv/bin/python -m playwright install --with-deps chromium
+          uv venv --python 3.14 /opt/comfyui-venv
+          ci/install-locked.sh ci/locks/pylock.linux-py314-cpu.toml /opt/comfyui-venv/bin/python
+          /opt/comfyui-venv/bin/python -m playwright install --with-deps chromium
       - name: Compare Python conversion with the browser frontend
         env:
           COMFYUI_UNIT_DISABLE_CUSTOM_NODES: "1"
         run: |
-          .venv/bin/python -m pytest -v -rs --timeout=180 --junitxml=browser-tests.xml tests/unit/test_workflow_convert_playwright.py
+          /opt/comfyui-venv/bin/python -m pytest -v -rs --timeout=180 --junitxml=browser-tests.xml tests/unit/test_workflow_convert_playwright.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -113,13 +113,13 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build and install the package
         run: |
-          uv venv --python /usr/bin/python --no-python-downloads .venv
-          ci/install-locked.sh ci/locks/pylock.linux-py314-core.toml .venv/bin/python
+          uv venv --python /usr/bin/python --no-python-downloads /opt/comfyui-venv
+          ci/install-locked.sh ci/locks/pylock.linux-py314-core.toml /opt/comfyui-venv/bin/python
           uv build --wheel --out-dir dist
-          uv pip install --python .venv/bin/python --reinstall --no-deps dist/*.whl
+          uv pip install --python /opt/comfyui-venv/bin/python --reinstall --no-deps dist/*.whl
       - name: Package smoke
         env:
           COMFYUI_UNIT_DISABLE_CUSTOM_NODES: "1"
         run: |
-          .venv/bin/python -c "from comfy.cli_args_types import Configuration; from comfy.client.embedded_comfy_client import Comfy; client = Comfy(configuration=Configuration()); assert client is not None"
-          .venv/bin/python -m pytest -q tests/unit/test_comfy_instance.py tests/unit/test_cli.py tests/issues/test_67_ipython_faulthandler.py
+          /opt/comfyui-venv/bin/python -c "from comfy.cli_args_types import Configuration; from comfy.client.embedded_comfy_client import Comfy; client = Comfy(configuration=Configuration()); assert client is not None"
+          /opt/comfyui-venv/bin/python -m pytest -q tests/unit/test_comfy_instance.py tests/unit/test_cli.py tests/issues/test_67_ipython_faulthandler.py

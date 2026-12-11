@@ -26,12 +26,12 @@ jobs:
           path: .coverage-results/baseline/coverage.json
           key: ${{ steps.baseline-key.outputs.key }}
       - run: |
-          uv venv --python 3.14.7 .venv
-          ci/install-locked.sh ci/locks/pylock.linux-py314-cpu.toml .venv/bin/python
+          uv venv --python 3.14.7 /opt/comfyui-venv
+          ci/install-locked.sh ci/locks/pylock.linux-py314-cpu.toml /opt/comfyui-venv/bin/python
           if [ -f .coverage-results/baseline/coverage.json ]; then
-            .venv/bin/python scripts/fast_coverage.py --lanes unit --baseline .coverage-results/baseline/coverage.json
+            /opt/comfyui-venv/bin/python scripts/fast_coverage.py --lanes unit --baseline .coverage-results/baseline/coverage.json
           else
-            .venv/bin/python scripts/fast_coverage.py --lanes unit
+            /opt/comfyui-venv/bin/python scripts/fast_coverage.py --lanes unit
             mkdir -p .coverage-results/baseline
             cp .coverage-results/fast/coverage.json .coverage-results/baseline/coverage.json
           fi
