@@ -182,6 +182,9 @@ class Configuration(dict):
         distributed_queue_frontend (bool): Frontends will start the web UI and connect to the provided AMQP URL to submit prompts.
         distributed_queue_worker (bool): Workers will pull requests off the AMQP URL.
         distributed_queue_name (str): This name will be used by the frontends and workers to exchange prompt requests and replies. Progress updates will be prefixed by the queue name, followed by a '.', then the user ID.
+        auth_jwks_url (Optional[str]): Requires every request except the health check to have a bearer token signed by a key from this JSON Web Key Set URL. The token's sub identifies the user.
+        auth_issuer (Optional[str]): Issuer that bearer tokens must name.
+        auth_audience (Optional[str]): Audience that bearer tokens must name.
         external_address (str): Specifies a base URL for external addresses reported by the API, such as for image paths.
         logging_level (str): Specifies a log level
         aimdo_logging_level (str): Log level of comfy-aimdo's native library (DynamicVRAM), apart from logging_level. Defaults to ERROR: its VRAM usage dump logs every pinned page at WARNING.
@@ -376,6 +379,9 @@ class Configuration(dict):
         self.distributed_queue_worker: bool = False
         self.distributed_queue_frontend: bool = False
         self.distributed_queue_name: str = "comfyui"
+        self.auth_jwks_url: Optional[str] = None
+        self.auth_issuer: Optional[str] = None
+        self.auth_audience: Optional[str] = None
         self.external_address: Optional[str] = None
         self.disable_known_models: bool = False
         self.max_concurrent_workflows: int = 1

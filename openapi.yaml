@@ -9176,7 +9176,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Outputs'
         '404':
-          description: 'The prompt was not found
+          description: 'The prompt was not found, or it belongs to another user
 
             '
         '500':
@@ -9188,6 +9188,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExecutionStatusAsDict'
                 description: An execution status directly from the workers
+  /api/v1/prompts/{prompt_id}/events:
+    get:
+      operationId: get_prompt_events
+      summary: (API) Stream prompt progress
+      description: |
+        Server-sent events for a prompt submitted with `respond-async`. The current state is sent on connection, then
+        each change until `finished`, after which the stream closes. Slow readers get the latest state only.
+
+        Events are `execution_start`, `execution_cached`, `executing`, `progress_state` and `finished`. The data of
+        `finished` is `{"prompt_id": string, "status": "success" | "error"}`. Outputs and errors are not streamed; read
+        them from `/api/v1/prompts/{prompt_id}`.
+      parameters:
+      - in: path
+        name: prompt_id
+        schema:
+          type: string
+        required: true
+        description: The ID of the prompt to follow.
+      responses:
+        '200':
+          description: The event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          description: The server requires a bearer token and this request has no valid one
+        '404':
+          description: The prompt was not found, or it belongs to another user
   /api/v1/prompts:
     get:
       operationId: list_prompts
