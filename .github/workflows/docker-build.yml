@@ -157,9 +157,163 @@ jobs:
           image="${REGISTRY}/${IMAGE_NAME}"
           source="${image}:${GITHUB_SHA}-cuda133-${GITHUB_RUN_ID}-${BUILD_ATTEMPT}.dev"
           short_sha="${GITHUB_SHA::7}"
-          tags=(--tag "${image}:${GITHUB_SHA}-cuda" --tag "${image}:${short_sha}" --tag "${image}:${short_sha}-cuda")
-          tags+=(--tag "${image}:develop" --tag "${image}:develop-cuda")
-          docker buildx imagetools create "${tags[@]}" "$source"
+          docker buildx imagetools create --tag "${image}:${GITHUB_SHA}-cuda" \
+            --tag "${image}:${short_sha}-cuda" --tag "${image}:develop-cuda" "$source"
+
+  build-windows-candidate:
+    if: github.ref == 'refs/heads/develop'
+    name: Build Windows CUDA 13.0 / PyTorch 2.14 candidate
+    runs-on: [self-hosted, linux, X64, cpu]
+    timeout-minutes: 180
+    container:
+      image: ubuntu:24.04
+    environment: Testing
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      build_attempt: ${{ github.run_attempt }}
+    steps:
+      - name: Set up Docker CLI and registry auth
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec \
+            sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.kernel.org/ubuntu|g' {} +
+          apt-get update --error-on=any
+          apt-get install -y --no-install-recommends ca-certificates docker.io docker-buildx
+          mkdir -p ~/.docker
+          ghcr_auth="$(printf '%s:%s' "$GITHUB_ACTOR" "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$REGISTRY" "$ghcr_auth" > ~/.docker/config.json
+      - uses: actions/checkout@v7
+      - name: Build and push immutable candidate
+        shell: bash
+        run: |
+          windows=buildkitd-windows.buildkit.svc.cluster.local
+          docker buildx create --name cluster-windows --driver remote \
+            --driver-opt "cacert=${BUILDKIT_TLSCACERT},cert=${BUILDKIT_TLSCERT},key=${BUILDKIT_TLSKEY},servername=${windows}" \
+            "tcp://${windows}:1234"
+          # Windows build steps cannot resolve cluster names, so pass the address.
+          cache_ip="$(getent ahostsv4 pkg-pullthrough-cache.appmana.svc.cluster.local | awk 'NR == 1 { print $1 }')"
+          export PACKAGE_CACHE="${cache_ip:+http://${cache_ip}:8080}"
+          image="${REGISTRY}/${IMAGE_NAME}"
+          docker buildx build --builder cluster-windows --platform windows/amd64 \
+            --provenance=false --sbom=false --push --progress plain \
+            --file windows_cuda.Dockerfile \
+            --secret id=package_cache,env=PACKAGE_CACHE \
+            --cache-from "type=registry,ref=${image}:develop-windows-cuda" --cache-to type=inline \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${GITHUB_SHA}" \
+            --tag "${image}:${GITHUB_SHA}-windows-cuda-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dev" .
+
+  validate-windows-candidate:
+    needs: build-windows-candidate
+    name: Validate Windows CUDA 13.0 / PyTorch 2.14 candidate
+    runs-on: [self-hosted, windows-cuda-3090-24gb]
+    timeout-minutes: 120
+    container:
+      image: ghcr.io/hiddenswitch/comfyui:${{ github.sha }}-windows-cuda-${{ github.run_id }}-${{ needs.build-windows-candidate.outputs.build_attempt }}.dev
+    env:
+      COMFYUI_UNIT_DISABLE_CUSTOM_NODES: "1"
+    defaults:
+      run:
+        shell: sh -e {0}
+        working-directory: C:/workspace/src
+    steps:
+      - name: CUDA and ComfyUI smoke
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File C:/enable-graphics-apis.ps1
+          python - <<'PY'
+          import sys
+          import torch
+          import torchvision
+          import torchaudio
+          assert sys.version_info[:3] == (3, 14, 7), sys.version_info
+          print("torch", torch.__version__, "cuda", torch.version.cuda, "device", torch.cuda.get_device_name(0))
+          assert torch.__version__ == "2.14.1+cu130"
+          assert torchvision.__version__ == "0.29.1+cu130"
+          assert torchaudio.__version__ == "2.11.0+cu130"
+          assert torch.version.cuda == "13.0"
+          result = (torch.ones(16, device="cuda") * 2).sum()
+          torch.cuda.synchronize()
+          assert result.item() == 32
+          PY
+          python -m comfy.cmd.main --quick-test-for-ci --cwd C:/workspace/src
+      - name: Custom-node registration
+        run: python -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
+      - name: Windows unit tests
+        run: python -m pytest -v -n 4 --timeout=900 -m "not server_process" tests/unit
+      - name: Windows server process unit tests
+        env:
+          # Importing Torch and the packaged nodes in a fresh Windows process
+          # takes longer than the default readiness budget. Run these tests
+          # after the parallel phase so child processes have the host to
+          # themselves.
+          COMFYUI_TEST_SERVER_STARTUP_TIMEOUT: "240"
+        run: python -m pytest -v --timeout=900 -m server_process tests/unit
+
+  promote-windows:
+    needs: [build-windows-candidate, validate-windows-candidate]
+    if: github.ref == 'refs/heads/develop'
+    runs-on: [self-hosted, linux, X64, cpu]
+    container:
+      image: ubuntu:24.04
+    environment: Testing
+    permissions:
+      packages: write
+    steps:
+      - name: Set up Docker CLI and registry auth
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec \
+            sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.kernel.org/ubuntu|g' {} +
+          apt-get update --error-on=any
+          apt-get install -y --no-install-recommends ca-certificates docker.io docker-buildx
+          mkdir -p ~/.docker
+          ghcr_auth="$(printf '%s:%s' "$GITHUB_ACTOR" "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$REGISTRY" "$ghcr_auth" > ~/.docker/config.json
+      - name: Promote validated Windows CUDA image
+        shell: bash
+        env:
+          BUILD_ATTEMPT: ${{ needs.build-windows-candidate.outputs.build_attempt }}
+        run: |
+          image="${REGISTRY}/${IMAGE_NAME}"
+          source="${image}:${GITHUB_SHA}-windows-cuda-${GITHUB_RUN_ID}-${BUILD_ATTEMPT}.dev"
+          short_sha="${GITHUB_SHA::7}"
+          docker buildx imagetools create --tag "${image}:${GITHUB_SHA}-windows-cuda" \
+            --tag "${image}:${short_sha}-windows-cuda" --tag "${image}:develop-windows-cuda" "$source"
+
+  # Tags without a platform name always hold both platforms, so they move only
+  # after both are validated.
+  promote-multi-platform:
+    needs: [promote, promote-windows]
+    if: github.ref == 'refs/heads/develop'
+    runs-on: [self-hosted, linux, X64, cpu]
+    container:
+      image: ubuntu:24.04
+    environment: Testing
+    permissions:
+      packages: write
+    steps:
+      - name: Set up Docker CLI and registry auth
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec \
+            sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.kernel.org/ubuntu|g' {} +
+          apt-get update --error-on=any
+          apt-get install -y --no-install-recommends ca-certificates docker.io docker-buildx
+          mkdir -p ~/.docker
+          ghcr_auth="$(printf '%s:%s' "$GITHUB_ACTOR" "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$REGISTRY" "$ghcr_auth" > ~/.docker/config.json
+      - name: Combine the platform images
+        shell: bash
+        run: |
+          image="${REGISTRY}/${IMAGE_NAME}"
+          docker buildx imagetools create --tag "${image}:${GITHUB_SHA::7}" --tag "${image}:develop" \
+            "${image}:${GITHUB_SHA}-cuda" "${image}:${GITHUB_SHA}-windows-cuda"
 
   publish-validated:
     name: Publish previously validated CUDA image
@@ -187,31 +341,34 @@ jobs:
         shell: bash
         run: |
           image="${REGISTRY}/${IMAGE_NAME}"
-          # Only develop's successful validation creates this full-SHA tag.
+          # Only develop's successful validation creates these full-SHA tags.
           # A new, unvalidated master commit must fail rather than publish.
-          source="${image}:${GITHUB_SHA}-cuda"
+          linux="${image}:${GITHUB_SHA}-cuda"
+          windows="${image}:${GITHUB_SHA}-windows-cuda"
           version="${GITHUB_REF_NAME#v}"
 
-          for attempt in {1..120}; do
-            docker buildx imagetools inspect "$source" >/dev/null 2>&1 && break
-            if [ "$attempt" -eq 120 ]; then
-              echo "Validated commit image did not become available: $source" >&2
-              exit 1
-            fi
-            sleep 10
+          for source in "$linux" "$windows"; do
+            for attempt in {1..120}; do
+              docker buildx imagetools inspect "$source" >/dev/null 2>&1 && break
+              if [ "$attempt" -eq 120 ]; then
+                echo "Validated commit image did not become available: $source" >&2
+                exit 1
+              fi
+              sleep 10
+            done
           done
 
           if [ "$GITHUB_REF" = refs/heads/master ]; then
-            tags=(--tag "${image}:latest" --tag "${image}:latest-cuda")
-            tags+=(--tag "${image}:master-${GITHUB_SHA::7}-$(date +%s)")
+            names=(latest)
+            docker buildx imagetools create --tag "${image}:master-${GITHUB_SHA::7}-$(date +%s)" "$linux" "$windows"
           else
             IFS=. read -r major minor patch _revision <<< "$version"
-            tags=(--tag "${image}:${version}" --tag "${image}:${version}-cuda")
-            if [ -n "${patch:-}" ]; then
-              tags+=(--tag "${image}:${major}.${minor}.${patch}" --tag "${image}:${major}.${minor}.${patch}-cuda")
-            fi
-            if [ -n "${minor:-}" ]; then
-              tags+=(--tag "${image}:${major}.${minor}" --tag "${image}:${major}.${minor}-cuda")
-            fi
+            names=("$version")
+            [ -z "${patch:-}" ] || names+=("${major}.${minor}.${patch}")
+            [ -z "${minor:-}" ] || names+=("${major}.${minor}")
           fi
-          docker buildx imagetools create "${tags[@]}" "$source"
+          for name in "${names[@]}"; do
+            docker buildx imagetools create --tag "${image}:${name}-cuda" "$linux"
+            docker buildx imagetools create --tag "${image}:${name}-windows-cuda" "$windows"
+            docker buildx imagetools create --tag "${image}:${name}" "$linux" "$windows"
+          done
