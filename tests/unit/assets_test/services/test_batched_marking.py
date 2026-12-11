@@ -549,26 +549,23 @@ def test_the_batched_writes_run_no_table_scan_inside_their_transactions(session,
 
 @pytest.mark.asyncio
 async def test_the_prune_endpoint_keeps_the_event_loop_serving(monkeypatch):
-    def slow_prune() -> int:
-        time.sleep(0.5)
-        return 3
+    loop_ran = threading.Event()
 
-    monkeypatch.setattr(routes.asset_seeder, "mark_missing_outside_prefixes", slow_prune)
-    ticks = 0
+    def prune_until_the_loop_runs() -> int:
+        # Blocks for the full timeout if the endpoint runs this on the event loop.
+        return 3 if loop_ran.wait(timeout=10) else 0
 
-    async def ticker():
-        nonlocal ticks
-        while True:
-            await asyncio.sleep(0.01)
-            ticks += 1
+    monkeypatch.setattr(routes.asset_seeder, "mark_missing_outside_prefixes", prune_until_the_loop_runs)
 
-    ticking = asyncio.create_task(ticker())
+    async def serve():
+        await asyncio.sleep(0.01)
+        loop_ran.set()
+
+    serving = asyncio.create_task(serve())
     response = await routes.mark_missing_assets.__wrapped__(make_mocked_request("POST", "/api/assets/prune"))
-    ticking.cancel()
+    await serving
 
     assert json.loads(response.body) == {"status": "completed", "marked": 3}
-    assert ticks >= 20
-
 
 
 def test_the_standalone_prune_starts_the_scan_queued_while_it_ran(session, catalog, temp_dir, monkeypatch):
