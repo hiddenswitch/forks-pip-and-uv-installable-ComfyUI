@@ -488,6 +488,17 @@ def test_workflows_run_workflow_specific_help_order_legacy_windows(monkeypatch):
     assert explanation < workflow_params < default_params, out[:300]
 
 
+def test_token_options_reach_configuration():
+    command = typer.main.get_command(app).commands['serve']
+    with command.make_context('serve', [
+        '--no-guess-settings', '--auth-jwks-url', 'https://id.test/certs', '--auth-issuer', 'https://id.test', '--auth-audience', 'comfyui',
+    ]) as context:
+        assert context.args == []
+        configuration = cli_module._build_config(context.params)
+    assert (configuration.auth_jwks_url, configuration.auth_issuer, configuration.auth_audience) == (
+        'https://id.test/certs', 'https://id.test', 'comfyui')
+
+
 def test_asset_flags_and_preview_directory_reach_configuration(tmp_path):
     command = typer.main.get_command(app).commands['serve']
     preview_dir = str(tmp_path / 'previews')
