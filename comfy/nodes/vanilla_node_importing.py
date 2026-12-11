@@ -132,6 +132,8 @@ class _PromptServerStub(ServerStub):
         super().__init__()
         self.app = _PromptServerAppStub()
         self.routes = prompt_server_instance_routes
+        # Matches PromptServer: custom nodes branch on this while importing.
+        self.supports = ["custom_nodes_from_web"]
         self.on_prompt_handlers = []
         self.prompt_queue = _PromptQueueStub()
         self.number = 0

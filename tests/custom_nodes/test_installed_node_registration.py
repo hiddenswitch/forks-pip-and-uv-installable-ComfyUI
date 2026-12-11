@@ -10,13 +10,14 @@ import urllib.error
 import urllib.request
 from importlib.metadata import entry_points
 from importlib.resources import files
+from pathlib import Path
 
 import torch
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
-from comfy.cmd import folder_paths
+from comfy.cmd import folder_paths, server
 from comfy.cmd.node_info import node_info
 from comfy.execution_context import context_add_custom_nodes
 from comfy.nodes.package import _extract_vanilla_custom_node_roots, _import_and_enumerate_nodes_in_module
@@ -95,7 +96,17 @@ def test_installed_custom_node_registration(caplog, tmp_path):
     )
     assert pixelized.shape == (1, 64, 64, 3) and torch.isfinite(pixelized).all()
 
+    _assert_no_links_in_server_package()
     _assert_fresh_server_nodes(tmp_path, set(all_nodes.NODE_CLASS_MAPPINGS))
+    _assert_no_links_in_server_package()
+
+
+def _assert_no_links_in_server_package():
+    # Packages that mistake this server for an old ComfyUI link their web files
+    # into it instead of letting it serve them.
+    extensions = Path(server.__file__).parent / 'web' / 'extensions'
+    links = [str(path) for path in extensions.rglob('*') if path.is_symlink() or path.is_junction()]
+    assert not links, f'Custom nodes linked files into the server package: {links}'
 
 
 def _assert_fresh_server_nodes(base, expected):
