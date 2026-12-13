@@ -18,6 +18,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/develop'
     runs-on: [self-hosted, linux, X64, cpu]
+    timeout-minutes: 120
     container:
       image: ubuntu:24.04
     environment: Testing
@@ -136,6 +137,7 @@ jobs:
     needs: [build, validate-rx7600]
     if: github.ref == 'refs/heads/develop'
     runs-on: [self-hosted, linux, X64, cpu]
+    timeout-minutes: 15
     container:
       image: ubuntu:24.04
     environment: Testing
@@ -168,6 +170,7 @@ jobs:
     name: Publish previously validated ROCm image
     if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')
     runs-on: [self-hosted, linux, X64, cpu]
+    timeout-minutes: 30
     container:
       image: ubuntu:24.04
     environment: Testing

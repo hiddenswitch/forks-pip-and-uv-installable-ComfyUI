@@ -19,6 +19,7 @@ jobs:
     if: github.ref == 'refs/heads/develop'
     name: Build ${{ matrix.target.name }} candidate
     runs-on: [self-hosted, linux, X64, cpu]
+    timeout-minutes: 120
     container:
       image: ubuntu:24.04
     environment: Testing
@@ -132,6 +133,7 @@ jobs:
     needs: [build-candidates, validate-candidates]
     if: github.ref == 'refs/heads/develop'
     runs-on: [self-hosted, linux, X64, cpu]
+    timeout-minutes: 15
     container:
       image: ubuntu:24.04
     environment: Testing
@@ -258,6 +260,7 @@ jobs:
     needs: [build-windows-candidate, validate-windows-candidate]
     if: github.ref == 'refs/heads/develop'
     runs-on: [self-hosted, linux, X64, cpu]
+    timeout-minutes: 15
     container:
       image: ubuntu:24.04
     environment: Testing
@@ -292,6 +295,7 @@ jobs:
     needs: [promote, promote-windows]
     if: github.ref == 'refs/heads/develop'
     runs-on: [self-hosted, linux, X64, cpu]
+    timeout-minutes: 15
     container:
       image: ubuntu:24.04
     environment: Testing
@@ -320,6 +324,7 @@ jobs:
     name: Publish previously validated CUDA image
     if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')
     runs-on: [self-hosted, linux, X64, cpu]
+    timeout-minutes: 30
     container:
       image: ubuntu:24.04
     environment: Testing
