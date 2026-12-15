@@ -25,6 +25,7 @@ from ..component_model.abstract_prompt_queue import AsyncAbstractPromptQueue, Ab
 from ..component_model.executor_types import ExecutorToClientProgress, SendSyncEvent, SendSyncData, HistoryResultDict, ExecutionErrorMessage
 from ..component_model.queue_types import Flags, HistoryEntry, QueueTuple, QueueItem, ExecutionStatus, TaskInvocation, \
     ExecutionError
+from ..component_model.sensitive_data import redact_uri
 
 logger = logging.getLogger(__name__)
 
@@ -57,9 +58,9 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
         user_id = queue_item.prompt_id
         registered = False
         try:
-            if "token" in queue_item.extra_data:
-                user_id = jwt_decode(queue_item.extra_data["token"])["sub"]
-            elif "client_id" in queue_item.extra_data:
+            if queue_item.extra_data.get("token"):
+                user_id = jwt_decode(queue_item.extra_data["token"]).get("sub") or user_id
+            elif queue_item.extra_data.get("client_id"):
                 user_id = queue_item.extra_data["client_id"]
             elif self._caller_server.client_id is not None:
                 user_id = self._caller_server.client_id
@@ -218,9 +219,22 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
         """
         pass
 
+    def interrupt_if_running(self, prompt_id: str) -> bool:
+        if prompt_id not in self._caller_local_in_progress:
+            return False
+        if self._rpc is not None:
+            async def _dispatch_cancel():
+                try:
+                    await self._rpc.call(f"{self._queue_name}.{prompt_id}.cancel", {}, expiration=5000)
+                except Exception:
+                    pass
+
+            asyncio.run_coroutine_threadsafe(_dispatch_cancel(), self._loop)
+        return True
+
     def delete_queue_item(self, function: Callable[[QueueTuple], bool]) -> bool:
         """
-        Does nothing on distributed queues. Once an item has been sent, it cannot be cancelled.
+        Does nothing on distributed queues. Once an item has been sent, it cannot be dequeued locally.
         :param function:
         :return:
         """
@@ -293,7 +307,11 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
     async def init(self):
         if self._initialized:
             return
-        self._connection = await connect_robust(self._connection_uri, loop=self._loop)
+        try:
+            self._connection = await connect_robust(self._connection_uri, loop=self._loop)
+        except Exception as exc:
+            logger.error("failed to connect distributed prompt queue to uri=%s", redact_uri(self._connection_uri))
+            raise exc
         self._channel = await self._connection.channel()
         self._rpc = await JsonRPC.create(channel=self._channel, auto_delete=False, durable=True)
         if self._is_caller:

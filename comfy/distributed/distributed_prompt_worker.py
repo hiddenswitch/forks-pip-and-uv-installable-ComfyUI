@@ -16,7 +16,9 @@ from .distributed_progress import DistributedExecutorToClientProgress
 from .distributed_types import RpcRequest, RpcReply
 from .process_pool_executor import ProcessPoolExecutor
 from ..client.embedded_comfy_client import Comfy
+from ..component_model.prompt_manifest import read_prompt_manifest, write_prompt_manifest
 from ..component_model.queue_types import ExecutionStatus
+from ..component_model.sensitive_data import redact_uri
 from ..execution_context import current_execution_context
 
 logger = logging.getLogger(__name__)
@@ -42,6 +44,7 @@ class DistributedPromptWorker:
         self._embedded_comfy_client = embedded_comfy_client
         self._health_check_port = health_check_port
         self._health_check_site: Optional[web.TCPSite] = None
+        self._current_prompt_id: Optional[str] = None
 
     async def _health_check(self, request):
         if not hasattr(self, "_connection") or self._connection is None:
@@ -81,16 +84,54 @@ class DistributedPromptWorker:
                 if request is not None and "prompt_id" in request else ""
             return asdict(RpcReply(request_dict_prompt_id_recovered, "", {},
                                    ExecutionStatus.from_exception(request_dict_prompt_id_recovered, e)))
+        manifest = read_prompt_manifest(request_obj.prompt_id)
+        if manifest is not None and manifest.get("status") == "cancelled":
+            cancelled_status = ExecutionStatus("error", False, [("execution_interrupted", {"prompt_id": request_obj.prompt_id})])
+            return asdict(RpcReply(request_obj.prompt_id, request_obj.user_token, {}, cancelled_status))
+
+        cancel_queue_name = f"{self._queue_name}.{request_obj.prompt_id}.cancel"
+        cancel_handler = None
+        self._current_prompt_id = request_obj.prompt_id
+        if self._rpc is not None:
+            async def _handle_cancel() -> bool:
+                if self._current_prompt_id == request_obj.prompt_id:
+                    from .. import interruption
+                    interruption.interrupt_current_processing()
+                    return True
+                return False
+
+            cancel_handler = _handle_cancel
+            try:
+                await self._rpc.register(cancel_queue_name, cancel_handler)
+            except Exception:
+                cancel_handler = None
+
         reply: RpcReply
         try:
             output_dict = await self._embedded_comfy_client.queue_prompt(request_obj.prompt,
                                                                          request_obj.prompt_id,
                                                                          client_id=request_obj.user_id)
-            reply = RpcReply(request_obj.prompt_id, request_obj.user_token, output_dict,
-                             self._embedded_comfy_client.history.get_status(request_obj.prompt_id))
+            status = self._embedded_comfy_client.history.get_status(request_obj.prompt_id)
+            reply = RpcReply(request_obj.prompt_id, request_obj.user_token, output_dict, status)
+            if status is not None and status.status_str == "error":
+                write_prompt_manifest(request_obj.prompt_id, "error", owner=request_obj.user_id, error=status.as_dict())
+            else:
+                write_prompt_manifest(request_obj.prompt_id, "completed", owner=request_obj.user_id, outputs=output_dict)
         except Exception as e:
             status = self._embedded_comfy_client.history.get_status(request_obj.prompt_id) or ExecutionStatus.from_exception(request_obj.prompt_id, e)
             reply = RpcReply(request_obj.prompt_id, request_obj.user_token, {}, status)
+            write_prompt_manifest(request_obj.prompt_id, "error", owner=request_obj.user_id, error=status.as_dict())
+        finally:
+            if self._current_prompt_id == request_obj.prompt_id:
+                self._current_prompt_id = None
+            if cancel_handler is not None and self._rpc is not None:
+                try:
+                    q = self._rpc.queues.get(cancel_handler)
+                    await self._rpc.unregister(cancel_handler)
+                    if q is not None:
+                        await q.delete(if_unused=False, if_empty=False)
+                except Exception:
+                    pass
 
         await self.on_did_complete_work_item(request_obj, reply)
         return asdict(reply)
@@ -119,7 +160,7 @@ class DistributedPromptWorker:
         try:
             self._connection = await connect_robust(self._connection_uri, loop=self._loop)
         except AMQPConnectionError as connection_error:
-            logger.error(f"failed to connect to self._connection_uri={self._connection_uri}", connection_error)
+            logger.error("failed to connect to broker uri=%s", redact_uri(self._connection_uri))
             raise connection_error
         self._channel = await self._connection.channel()
         await self._channel.set_qos(prefetch_count=1)

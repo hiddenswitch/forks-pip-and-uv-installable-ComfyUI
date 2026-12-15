@@ -903,12 +903,59 @@ class ImageRequestParameter(CustomNode):
         return ImageMaskTuple(output_images_batched, output_masks_batched)
 
 
+def _validate_load_image_url(value: str) -> None:
+    stripped = value.strip()
+    if not stripped:
+        return
+    if "::" in stripped:
+        raise ValueError("Chained fsspec protocols are not allowed in LoadImageFromURL")
+    if stripped.lower().startswith("data:"):
+        return
+    import ipaddress
+    import socket
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(stripped)
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        raise ValueError(f"Unsupported URL scheme in LoadImageFromURL: {scheme or 'local path'!r}")
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname or hostname == "localhost" or hostname.endswith((".localhost", ".local", ".internal", ".svc", ".cluster.local")):
+        raise ValueError(f"Disallowed host in LoadImageFromURL: {hostname!r}")
+    addrs = []
+    try:
+        addrs.append(ipaddress.ip_address(hostname))
+    except ValueError:
+        port = parsed.port or (443 if scheme == "https" else 80)
+        try:
+            infos = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+        except socket.gaierror as exc:
+            raise ValueError(f"Could not resolve host in LoadImageFromURL: {hostname!r}") from exc
+        for info in infos:
+            ip_str = info[4][0].split("%", 1)[0]
+            addrs.append(ipaddress.ip_address(ip_str))
+    if not addrs:
+        raise ValueError(f"Could not resolve host in LoadImageFromURL: {hostname!r}")
+    for addr in addrs:
+        if (
+            addr.is_private
+            or addr.is_loopback
+            or addr.is_link_local
+            or addr.is_multicast
+            or addr.is_reserved
+            or addr.is_unspecified
+            or not addr.is_global
+        ):
+            raise ValueError(f"Disallowed non-public IP address in LoadImageFromURL: {hostname!r}")
+
+
 class LoadImageFromURL(ImageRequestParameter):
     @classmethod
     def INPUT_TYPES(cls) -> InputTypes:
         return _media_input_types("IMAGE", extra_optional=cls._EXTRA_OPTIONAL, include_api_schema=False)
 
     def execute(self, value: str = "", default_if_empty=None, alpha_is_transparency=False, *args, **kwargs) -> ImageMaskTuple:
+        _validate_load_image_url(value)
         return super().execute(value, default_if_empty, alpha_is_transparency, *args, **kwargs)
 
 

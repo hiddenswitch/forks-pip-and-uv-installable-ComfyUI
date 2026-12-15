@@ -392,8 +392,8 @@ def _resolve_fsspec_path(name: str) -> str:
 
 
 def get_annotated_filepath(name, default_dir=None) -> str:
-    if _is_fsspec_url(name):
-        return _resolve_fsspec_path(name)
+    if isinstance(name, str) and "://" in name:
+        raise ValueError("URI schemes are not allowed in annotated file paths: {!r}".format(name))
 
     name, base_dir = annotated_filepath(name)
 
@@ -410,15 +410,8 @@ def get_annotated_filepath(name, default_dir=None) -> str:
 
 
 def exists_annotated_filepath(name):
-    if _is_fsspec_url(name):
-        try:
-            from ..component_model.package_filesystem import ensure_registered
-            ensure_registered()
-            import fsspec
-            fs, path = fsspec.core.url_to_fs(name)
-            return fs.exists(path)
-        except Exception:
-            return False
+    if isinstance(name, str) and "://" in name:
+        return False
 
     name, base_dir = annotated_filepath(name)
 

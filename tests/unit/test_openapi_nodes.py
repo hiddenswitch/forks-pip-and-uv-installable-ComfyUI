@@ -946,22 +946,32 @@ class TestImageNodeInputTypes:
         assert "default_if_empty" in opt
 
     def test_load_image_from_url_inherits_execute(self, use_temporary_input_directory):
+        import base64
+        import io
         img_data = np.array([[[0, 255, 0]]], dtype=np.uint8)
-        path = os.path.join(use_temporary_input_directory, "green.png")
-        Image.fromarray(img_data, "RGB").save(path)
+        buf = io.BytesIO()
+        Image.fromarray(img_data, "RGB").save(buf, format="PNG")
+        data_uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
         node = LoadImageFromURL()
-        img, mask = node.execute(value=path)
+        img, mask = node.execute(value=data_uri)
         assert img.shape == (1, 1, 1, 3)
         assert torch.allclose(img[0, 0, 0], torch.tensor([0.0, 1.0, 0.0]))
 
+        local_path = os.path.join(use_temporary_input_directory, "green.png")
+        Image.fromarray(img_data, "RGB").save(local_path)
+        with pytest.raises(ValueError):
+            node.execute(value=local_path)
+
     def test_ignores_auxiliary_frames_with_different_dimensions(self, tmp_path):
+        import base64
         path = tmp_path / "multi-size.tiff"
         primary = Image.new("RGB", (8, 6), "red")
         auxiliary = Image.new("RGB", (4, 3), "blue")
         primary.save(path, save_all=True, append_images=[auxiliary])
+        data_uri = "data:image/tiff;base64," + base64.b64encode(path.read_bytes()).decode()
 
-        image, mask = LoadImageFromURL().execute(value=str(path))
+        image, mask = LoadImageFromURL().execute(value=data_uri)
 
         assert image.shape == (1, 6, 8, 3)
         assert mask.shape == (1, 6, 8)

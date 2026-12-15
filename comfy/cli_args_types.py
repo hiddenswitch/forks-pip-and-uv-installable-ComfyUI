@@ -382,6 +382,7 @@ class Configuration(dict):
         self.auth_jwks_url: Optional[str] = None
         self.auth_issuer: Optional[str] = None
         self.auth_audience: Optional[str] = None
+        self.enforce_auth: bool = False
         self.external_address: Optional[str] = None
         self.disable_known_models: bool = False
         self.max_concurrent_workflows: int = 1

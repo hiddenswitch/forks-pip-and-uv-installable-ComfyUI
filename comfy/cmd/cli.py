@@ -680,6 +680,7 @@ def serve(
     auth_jwks_url: Optional[str] = typer.Option(None, "--auth-jwks-url", help="Require a bearer token signed by a key from this JSON Web Key Set URL. Needs --auth-issuer and --auth-audience."),
     auth_issuer: Optional[str] = typer.Option(None, "--auth-issuer", help="Issuer that bearer tokens must name."),
     auth_audience: Optional[str] = typer.Option(None, "--auth-audience", help="Audience that bearer tokens must name."),
+    enforce_auth: bool = typer.Option(False, "--enforce-auth/--no-enforce-auth", help="Require an authenticated user identity on every non-health route."),
     multi_user: bool = typer.Option(False, "--multi-user/--no-multi-user", help="Enable multi-user mode with per-user storage."),
     enable_compress_response_body: bool = typer.Option(False, "--enable-compress-response-body/--no-enable-compress-response-body", help="Enable compressing response body."),
     enable_manager: bool = typer.Option(False, "--enable-manager/--no-enable-manager", help="Enable the ComfyUI-Manager feature."),

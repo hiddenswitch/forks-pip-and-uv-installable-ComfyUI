@@ -8,7 +8,9 @@ from asyncio import Task
 from enum import Enum
 from comfy_execution.utils import current_prompt_id
 from io import BytesIO
+from pathlib import Path
 from posixpath import join as urljoin
+import time
 from typing import List
 from typing import Optional
 from typing import Union
@@ -91,6 +93,12 @@ from ..component_model.executor_types import UnencodedPreviewImageMessage
 from ..auth.permissions import create_identity_middleware
 from ..component_model.file_output_path import file_output_path
 from ..component_model.prompt_events import PROMPT_EVENT_TYPES, PromptEvents
+from ..component_model.prompt_manifest import (
+    PENDING_PROMPT_TTL_SECONDS,
+    read_prompt_manifest,
+    write_prompt_manifest,
+)
+from ..component_model.sensitive_data import redact_argv
 from ..component_model.queue_types import BinaryEventTypes
 from ..component_model.queue_types import ExecutionError
 from ..component_model.queue_types import ExecutionStatus
@@ -115,6 +123,28 @@ from ..app.assets.services.preview_rules import preview_fields
 from ..app import deploy_to_cloud
 
 logger = logging.getLogger(__name__)
+
+
+def _queue_item_owner(item) -> Optional[str]:
+    raw = item.queue_tuple if isinstance(item, QueueItem) else item
+    if isinstance(raw, (tuple, list)) and len(raw) > 3 and isinstance(raw[3], dict):
+        return raw[3].get("owner") or raw[3].get("client_id")
+    return None
+
+
+def _history_entry_owner(entry) -> Optional[str]:
+    if not isinstance(entry, dict):
+        return None
+    prompt_tuple = entry.get("prompt")
+    if isinstance(prompt_tuple, (tuple, list)) and len(prompt_tuple) > 3 and isinstance(prompt_tuple[3], dict):
+        return prompt_tuple[3].get("owner") or prompt_tuple[3].get("client_id")
+    return None
+
+
+def _is_safe_upload_filename(filename: Optional[str]) -> bool:
+    if not isinstance(filename, str) or filename in ("", ".", "..") or filename.startswith("."):
+        return False
+    return "/" not in filename and "\\" not in filename and "\x00" not in filename
 
 
 class HeuristicPath(NamedTuple):
@@ -357,7 +387,9 @@ class PromptServer(ExecutorToClientProgress):
         self._external_address: Optional[str] = None
         self.background_tasks: dict[str, Task] = dict()
         self.prompt_events: dict[str, PromptEvents] = {}
-        self.requires_identity: bool = server_args.auth_jwks_url is not None
+        enforce_auth = bool(getattr(server_args, "enforce_auth", False))
+        self.requires_identity: bool = bool(server_args.auth_jwks_url is not None or enforce_auth)
+        self._authenticated_sids: set[str] = set()
 
         middlewares = [opentelemetry_middleware, cache_control, deprecation_warning]
         if server_args.enable_compress_response_body:
@@ -367,7 +399,14 @@ class PromptServer(ExecutorToClientProgress):
             middlewares.append(create_cors_middleware(server_args.enable_cors_header))
         else:
             middlewares.append(create_origin_only_middleware())
-        middlewares.append(create_identity_middleware(server_args.auth_jwks_url, server_args.auth_issuer, server_args.auth_audience))
+        middlewares.append(
+            create_identity_middleware(
+                server_args.auth_jwks_url,
+                server_args.auth_issuer,
+                server_args.auth_audience,
+                enforce_auth=enforce_auth,
+            )
+        )
 
         if server_args.offline:
             middlewares.append(create_block_external_middleware())
@@ -428,7 +467,14 @@ class PromptServer(ExecutorToClientProgress):
         async def websocket_handler(request):
             ws = web.WebSocketResponse()
             await ws.prepare(request)
-            sid = request["user_id"] if self.requires_identity else request.rel_url.query.get('clientId', '')
+            verified_user = request.get("user_id")
+            if self.requires_identity or verified_user is not None:
+                sid = verified_user or ""
+                if sid:
+                    self._authenticated_sids.add(sid)
+            else:
+                requested_sid = request.rel_url.query.get('clientId', '')
+                sid = "" if requested_sid in self._authenticated_sids else requested_sid
             if sid:
                 # Reusing existing session, remove old
                 self.sockets.pop(sid, None)
@@ -905,7 +951,7 @@ class PromptServer(ExecutorToClientProgress):
                     "pytorch_version": torch_version,
                     "embedded_python": os.path.split(os.path.split(sys.executable)[0])[1] == "python_embeded",
                     "deploy_environment": get_deploy_environment(),
-                    "argv": sys.argv
+                    "argv": redact_argv(sys.argv)
                 },
                 "devices": device_entries
             }
@@ -925,6 +971,13 @@ class PromptServer(ExecutorToClientProgress):
 
         @routes.get("/prompt")
         async def get_prompt(request):
+            user_id = request.get("user_id")
+            if user_id is not None and hasattr(self.prompt_queue, "get_current_queue_volatile"):
+                running, queued = self.prompt_queue.get_current_queue_volatile()
+                own_count = sum(1 for item in running if _queue_item_owner(item) == user_id) + sum(
+                    1 for item in queued if _queue_item_owner(item) == user_id
+                )
+                return web.json_response({"exec_info": {"queue_remaining": own_count}})
             return web.json_response(self.get_queue_info())
 
         def node_info(node_class_name):
@@ -1026,6 +1079,11 @@ class PromptServer(ExecutorToClientProgress):
             running, queued, history = self.prompt_queue.get_job_list_snapshot(
                 include_history=status_filter is None or not JobStatus.TERMINAL.isdisjoint(status_filter)
             )
+            user_id = request.get("user_id")
+            if user_id is not None:
+                running = [item for item in running if _queue_item_owner(item) == user_id]
+                queued = [item for item in queued if _queue_item_owner(item) == user_id]
+                history = {pid: entry for pid, entry in history.items() if _history_entry_owner(entry) == user_id}
 
             jobs, total = get_all_jobs(
                 _remove_sensitive_from_queue(running),
@@ -1063,6 +1121,11 @@ class PromptServer(ExecutorToClientProgress):
 
             running, queued = self.prompt_queue.get_current_queue_volatile()
             history = self.prompt_queue.get_history(prompt_id=job_id)
+            user_id = request.get("user_id")
+            if user_id is not None:
+                running = [item for item in running if _queue_item_owner(item) == user_id]
+                queued = [item for item in queued if _queue_item_owner(item) == user_id]
+                history = {pid: entry for pid, entry in history.items() if _history_entry_owner(entry) == user_id}
 
             running = _remove_sensitive_from_queue(running)
             queued = _remove_sensitive_from_queue(queued)
@@ -1079,6 +1142,8 @@ class PromptServer(ExecutorToClientProgress):
         @routes.get("/api/jobs/{job_id}/outputs")
         async def get_job_outputs(request):
             job_id = request.match_info["job_id"]
+            if not self._can_read_prompt(request, job_id):
+                return web.json_response({"error": "Job not found"}, status=404)
             snapshot = self.prompt_queue.get_job_outputs_snapshot(job_id)
             if snapshot is None:
                 return web.json_response({"error": "Job not found"}, status=404)
@@ -1088,7 +1153,7 @@ class PromptServer(ExecutorToClientProgress):
                 body["output_revision"] = revision
             return web.json_response(body)
 
-        def _cancel_job_by_id(job_id):
+        def _cancel_job_by_id(job_id, user_id=None):
             """Cancel a single job by id using the queue's existing mechanics.
 
             Running jobs are interrupted (same mechanism as /interrupt); pending
@@ -1100,6 +1165,10 @@ class PromptServer(ExecutorToClientProgress):
             """
             running, queued = self.prompt_queue.get_current_queue()
             history = self.prompt_queue.get_history()
+            if user_id is not None:
+                running = [item for item in running if _queue_item_owner(item) == user_id]
+                queued = [item for item in queued if _queue_item_owner(item) == user_id]
+                history = {pid: entry for pid, entry in history.items() if _history_entry_owner(entry) == user_id}
 
             def interrupt(prompt_id):
                 logging.info(f"Cancelling running prompt {prompt_id}")
@@ -1110,7 +1179,9 @@ class PromptServer(ExecutorToClientProgress):
 
             def dequeue(prompt_id):
                 logging.info(f"Cancelling pending prompt {prompt_id}")
-                return self.prompt_queue.delete_queue_item(lambda a: a[1] == prompt_id)
+                return self.prompt_queue.delete_queue_item(
+                    lambda a: a[1] == prompt_id and (user_id is None or _queue_item_owner(a) == user_id)
+                )
 
             classification = cancel_job(job_id, running, queued, history, interrupt, dequeue)
             return classification in (CANCEL_RUNNING, CANCEL_PENDING)
@@ -1130,7 +1201,7 @@ class PromptServer(ExecutorToClientProgress):
                     status=400
                 )
 
-            cancelled = _cancel_job_by_id(job_id)
+            cancelled = _cancel_job_by_id(job_id, request.get("user_id"))
             return web.json_response({"cancelled": cancelled})
 
         @routes.post("/api/jobs/cancel")
@@ -1184,7 +1255,7 @@ class PromptServer(ExecutorToClientProgress):
             # to fail the whole batch.
             cancelled = False
             for jid in job_ids:
-                if _cancel_job_by_id(jid):
+                if _cancel_job_by_id(jid, request.get("user_id")):
                     cancelled = True
 
             return web.json_response({"cancelled": cancelled})
@@ -1201,19 +1272,41 @@ class PromptServer(ExecutorToClientProgress):
             else:
                 offset = -1
 
+            user_id = request.get("user_id")
+            if user_id is not None:
+                own_items = [
+                    (pid, entry)
+                    for pid, entry in self.prompt_queue.get_history().items()
+                    if _history_entry_owner(entry) == user_id
+                ]
+                start = 0
+                if offset >= 0:
+                    start = offset
+                elif max_items is not None:
+                    start = max(0, len(own_items) - max_items)
+                sliced = own_items[start : (start + max_items) if max_items is not None else None]
+                return web.json_response(dict(sliced))
+
             return web.json_response(self.prompt_queue.get_history(max_items=max_items, offset=offset))
 
         @routes.get("/history/{prompt_id}")
         async def get_history_prompt_id(request):
             prompt_id = request.match_info.get("prompt_id", None)
+            if prompt_id and not self._can_read_prompt(request, prompt_id):
+                return web.json_response({})
             return web.json_response(self.prompt_queue.get_history(prompt_id=prompt_id))
 
         @routes.get("/queue")
         async def get_queue(request):
             queue_info = {}
             current_queue = self.prompt_queue.get_current_queue_volatile()
-            queue_info['queue_running'] = _remove_sensitive_from_queue(current_queue[0])
-            queue_info['queue_pending'] = _remove_sensitive_from_queue(current_queue[1])
+            running, pending = current_queue[0], current_queue[1]
+            user_id = request.get("user_id")
+            if user_id is not None:
+                running = [item for item in running if _queue_item_owner(item) == user_id]
+                pending = [item for item in pending if _queue_item_owner(item) == user_id]
+            queue_info['queue_running'] = _remove_sensitive_from_queue(running)
+            queue_info['queue_pending'] = _remove_sensitive_from_queue(pending)
             return web.json_response(queue_info)
 
         @routes.post("/prompt")
@@ -1269,8 +1362,9 @@ class PromptServer(ExecutorToClientProgress):
 
                 if "client_id" in json_data:
                     extra_data["client_id"] = json_data["client_id"]
-                if self.requires_identity:
+                if self.requires_identity or request.get("user_id") is not None:
                     extra_data.pop("token", None)
+                    extra_data.pop("owner", None)
                     extra_data["client_id"] = request["user_id"]
                 if metadata:
                     # Per-job envelope survives into the queue via extra_data
@@ -1311,13 +1405,19 @@ class PromptServer(ExecutorToClientProgress):
         @routes.post("/queue")
         async def post_queue(request):
             json_data = await request.json()
-            if "clear" in json_data:
-                if json_data["clear"]:
+            user_id = request.get("user_id")
+            if "clear" in json_data and json_data["clear"]:
+                if user_id is None:
                     self.prompt_queue.wipe_queue()
+                else:
+                    while self.prompt_queue.delete_queue_item(lambda a: _queue_item_owner(a) == user_id):
+                        pass
             if "delete" in json_data:
                 to_delete = json_data['delete']
                 for id_to_delete in to_delete:
-                    delete_func = lambda a: a[1] == id_to_delete
+                    delete_func = lambda a, target=id_to_delete: a[1] == target and (
+                        user_id is None or _queue_item_owner(a) == user_id
+                    )
                     self.prompt_queue.delete_queue_item(delete_func)
 
             return web.Response(status=200)
@@ -1329,6 +1429,7 @@ class PromptServer(ExecutorToClientProgress):
             except json.JSONDecodeError:
                 json_data = {}
 
+            user_id = request.get("user_id")
             # Check if a specific prompt_id was provided for targeted interruption
             prompt_id = json_data.get('prompt_id')
             if prompt_id:
@@ -1337,7 +1438,8 @@ class PromptServer(ExecutorToClientProgress):
                 # Check if the prompt_id matches any currently running prompt
                 should_interrupt = False
                 for item in currently_running:
-                    if item.prompt_id == prompt_id:
+                    item_id = item.prompt_id if hasattr(item, "prompt_id") else item[1]
+                    if item_id == prompt_id and (user_id is None or _queue_item_owner(item) == user_id):
                         logger.debug(f"Interrupting prompt {prompt_id}")
                         should_interrupt = True
                         break
@@ -1346,6 +1448,12 @@ class PromptServer(ExecutorToClientProgress):
                     self.prompt_queue.interrupt_prompt(prompt_id)
                 else:
                     logger.debug(f"Prompt {prompt_id} is not currently running, skipping interrupt")
+            elif user_id is not None:
+                currently_running, _ = self.prompt_queue.get_current_queue()
+                for item in currently_running:
+                    if _queue_item_owner(item) == user_id:
+                        item_id = item.prompt_id if hasattr(item, "prompt_id") else item[1]
+                        self.prompt_queue.interrupt_prompt(item_id)
             else:
                 # No prompt_id provided, do a global interrupt
                 logger.debug("Global interrupt (no prompt_id specified)")
@@ -1367,13 +1475,23 @@ class PromptServer(ExecutorToClientProgress):
         @routes.post("/history")
         async def post_history(request):
             json_data = await request.json()
-            if "clear" in json_data:
-                if json_data["clear"]:
+            user_id = request.get("user_id")
+            if "clear" in json_data and json_data["clear"]:
+                if user_id is None:
                     self.prompt_queue.wipe_history()
+                else:
+                    own_ids = [
+                        pid
+                        for pid, entry in list(self.prompt_queue.get_history().items())
+                        if _history_entry_owner(entry) == user_id
+                    ]
+                    for pid in own_ids:
+                        self.prompt_queue.delete_history_item(pid)
             if "delete" in json_data:
                 to_delete = json_data['delete']
                 for id_to_delete in to_delete:
-                    self.prompt_queue.delete_history_item(id_to_delete)
+                    if user_id is None or self._can_read_prompt(request, id_to_delete):
+                        self.prompt_queue.delete_history_item(id_to_delete)
 
             return web.Response(status=200)
 
@@ -1407,12 +1525,26 @@ class PromptServer(ExecutorToClientProgress):
 
             history_items = self.prompt_queue.get_history(prompt_id)
             if len(history_items) == 0 or prompt_id not in history_items:
-                # todo: this should really be moved to a stateful queue abstraction
                 if prompt_id in self.background_tasks:
                     return web.json_response(status=204)
-                else:
-                    # todo: this should check a stateful queue abstraction
-                    return web.json_response(status=404)
+                manifest = read_prompt_manifest(prompt_id)
+                if manifest is not None:
+                    state = manifest.get("status")
+                    if state == "completed" and isinstance(manifest.get("outputs"), dict):
+                        return web.json_response(manifest["outputs"])
+                    if state == "error":
+                        return web.Response(
+                            body=json.dumps(manifest.get("error") or {"status_str": "error"}),
+                            status=500,
+                            content_type="application/json",
+                        )
+                    if state == "cancelled":
+                        return web.json_response(status=404)
+                    if state == "pending":
+                        created_at = manifest.get("created_at")
+                        if not isinstance(created_at, (int, float)) or time.time() - created_at < PENDING_PROMPT_TTL_SECONDS:
+                            return web.json_response(status=204)
+                return web.json_response(status=404)
             elif prompt_id in history_items:
                 history_entry = history_items[prompt_id]
                 # Check if execution resulted in an error
@@ -1428,6 +1560,35 @@ class PromptServer(ExecutorToClientProgress):
                 return web.json_response(history_entry["outputs"])
             else:
                 return web.Response(status=404, reason="prompt not found in expected state")
+
+        async def _cancel_v1_prompt(request: web.Request) -> web.Response:
+            prompt_id: str = request.match_info.get("prompt_id", "")
+            if not prompt_id or not self._can_read_prompt(request, prompt_id):
+                return web.Response(status=404)
+            known = (
+                prompt_id in self.background_tasks
+                or prompt_id in self.prompt_events
+                or prompt_id in self.prompt_queue.get_history(prompt_id)
+                or read_prompt_manifest(prompt_id) is not None
+            )
+            if not known and hasattr(self.prompt_queue, "get_current_queue"):
+                running, queued = self.prompt_queue.get_current_queue()
+                known = any((i.prompt_id if hasattr(i, "prompt_id") else i[1]) == prompt_id for i in (*running, *queued))
+            if not known:
+                return web.Response(status=404)
+
+            cancelled = _cancel_job_by_id(prompt_id, request.get("user_id"))
+            if cancelled:
+                write_prompt_manifest(prompt_id, "cancelled", owner=request.get("user_id"))
+            return web.json_response({"prompt_id": prompt_id, "cancelled": cancelled})
+
+        @routes.delete("/api/v1/prompts/{prompt_id}")
+        async def delete_api_v1_prompts_prompt_id(request: web.Request) -> web.Response:
+            return await _cancel_v1_prompt(request)
+
+        @routes.post("/api/v1/prompts/{prompt_id}/cancel")
+        async def cancel_api_v1_prompts_prompt_id(request: web.Request) -> web.Response:
+            return await _cancel_v1_prompt(request)
 
         @routes.get("/api/v1/prompts/{prompt_id}/events")
         async def get_api_v1_prompt_events(request: web.Request) -> web.StreamResponse:
@@ -1497,19 +1658,25 @@ class PromptServer(ExecutorToClientProgress):
                                 prompt_dict = prompt_dict['prompt']
                         elif part.filename:
                             file_data = await part.read(decode=True)
-                            # overwrite existing files
-                            upload_dir = PromptServer.get_upload_dir()
-                            upload_path = os.path.abspath(os.path.join(upload_dir, part.filename))
-                            if not folder_paths.is_within_directory(upload_dir, upload_path):
+                            raw_filename = part.filename
+                            if not _is_safe_upload_filename(raw_filename):
                                 return web.Response(status=400, reason="invalid filename")
-                            async with aiofiles.open(upload_path, mode='wb') as file:
+                            upload_dir = PromptServer.get_upload_dir()
+                            input_root = Path(upload_dir).resolve()
+                            candidate = input_root / raw_filename
+                            if candidate.is_symlink():
+                                return web.Response(status=400, reason="invalid filename")
+                            resolved_target = candidate.resolve(strict=False)
+                            if resolved_target.parent != input_root or not resolved_target.is_relative_to(input_root):
+                                return web.Response(status=400, reason="invalid filename")
+                            async with aiofiles.open(str(resolved_target), mode='wb') as file:
                                 await file.write(file_data)
-                except IOError as ioError:
-                    return web.Response(status=507, reason=str(ioError))
-                except MemoryError as memoryError:
-                    return web.Response(status=507, reason=str(memoryError))
-                except Exception as ex:
-                    return web.Response(status=400, reason=str(ex))
+                except IOError:
+                    return web.Response(status=507, reason="upload storage error")
+                except MemoryError:
+                    return web.Response(status=507, reason="out of memory")
+                except Exception:
+                    return web.Response(status=400, reason="invalid multipart request")
 
             if len(prompt_dict) == 0:
                 return web.Response(status=400, reason="no prompt was specified")
@@ -1544,6 +1711,7 @@ class PromptServer(ExecutorToClientProgress):
             # we would need some kind of more durable, distributed task queue
             # QueueItem deals with sensitive data uniformly now
             item = QueueItem(queue_tuple=QueueTuple(number, task_id, prompt_dict, extra_data, valid[2], None), completed=completed)
+            write_prompt_manifest(task_id, "pending", owner=request["user_id"])
 
             try:
                 if hasattr(self.prompt_queue, "put_async") or isinstance(self.prompt_queue, AsyncAbstractPromptQueue):
@@ -1570,11 +1738,14 @@ class PromptServer(ExecutorToClientProgress):
             except ExecutionError as exec_exc:
                 result = exec_exc.as_task_invocation()
             except Exception as ex:
+                write_prompt_manifest(task_id, "error", owner=request["user_id"], error={"status_str": "error", "message": str(ex)})
                 return web.Response(body=str(ex), status=500)
 
             if result.status is not None and result.status.status_str == "error":
                 status_dict = result.status.as_dict(error_details=result.error_details)
+                write_prompt_manifest(task_id, "error", owner=request["user_id"], error=status_dict)
                 return web.Response(body=json.dumps(status_dict), status=500, content_type="application/json")
+            write_prompt_manifest(task_id, "completed", owner=request["user_id"], outputs=result.outputs)
             # find images and read them
             output_images: List[FileOutput] = []
             for node_id, node in result.outputs.items():
@@ -1653,11 +1824,22 @@ class PromptServer(ExecutorToClientProgress):
     def _can_read_prompt(self, request: web.Request, prompt_id: str) -> bool:
         user_id = request["user_id"]
         if user_id is None:
-            return True
+            return not self.requires_identity
         if prompt_id in self.prompt_events:
             return self.prompt_events[prompt_id].owner == user_id
+        if hasattr(self.prompt_queue, "get_current_queue"):
+            running, queued = self.prompt_queue.get_current_queue()
+            for item in (*running, *queued):
+                item_id = item.prompt_id if hasattr(item, "prompt_id") else item[1]
+                if item_id == prompt_id:
+                    return _queue_item_owner(item) == user_id
         entry = self.prompt_queue.get_history(prompt_id).get(prompt_id)
-        return entry is not None and (entry["prompt"][3] or {}).get("client_id") == user_id
+        if entry is not None:
+            return _history_entry_owner(entry) == user_id
+        manifest = read_prompt_manifest(prompt_id)
+        if manifest is not None:
+            return manifest.get("owner") == user_id
+        return False
 
     def _finished_event(self, prompt_id: str) -> dict:
         entry = self.prompt_queue.get_history(prompt_id).get(prompt_id)
@@ -1672,9 +1854,21 @@ class PromptServer(ExecutorToClientProgress):
         self.background_tasks[task_id] = task
         self.prompt_events[task_id] = PromptEvents(owner)
 
-        def finished(_):
-            self.background_tasks.pop(task_id)
-            self.prompt_events.pop(task_id).publish("finished", self._finished_event(task_id))
+        def finished(done_task):
+            self.background_tasks.pop(task_id, None)
+            entry = self.prompt_queue.get_history(task_id).get(task_id)
+            if entry is not None:
+                status = entry.get("status")
+                if isinstance(status, dict) and status.get("status_str") == "error":
+                    write_prompt_manifest(task_id, "error", owner=owner, error=status)
+                else:
+                    write_prompt_manifest(task_id, "completed", owner=owner, outputs=entry.get("outputs", {}))
+            elif done_task.cancelled() or done_task.exception() is not None:
+                err = str(done_task.exception()) if not done_task.cancelled() and done_task.exception() else "cancelled"
+                write_prompt_manifest(task_id, "error", owner=owner, error={"status_str": "error", "message": err})
+            events = self.prompt_events.pop(task_id, None)
+            if events is not None:
+                events.publish("finished", self._finished_event(task_id))
 
         task.add_done_callback(finished)
         # todo: type this from the OpenAPI spec
@@ -1883,6 +2077,8 @@ class PromptServer(ExecutorToClientProgress):
         await self.send_bytes(BinaryEventTypes.PREVIEW_IMAGE_WITH_METADATA, combined_data, sid=sid)
 
     async def send_bytes(self, event, data, sid=None):
+        if sid is None and self.requires_identity:
+            return
         message = self.encode_bytes(event, data)
 
         if sid is None:
@@ -1893,6 +2089,8 @@ class PromptServer(ExecutorToClientProgress):
             await send_socket_catch_exception(self.sockets[sid].send_bytes, message)
 
     async def send_json(self, event, data: dict, sid=None):
+        if sid is None and self.requires_identity and event != "status":
+            return
         message = {"type": event, "data": data}
 
         if sid is None:

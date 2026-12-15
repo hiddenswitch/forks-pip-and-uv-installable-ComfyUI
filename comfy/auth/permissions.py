@@ -15,12 +15,16 @@ def jwt_decode(user_token: str) -> ComfyJwt:
                                  options={"verify_signature": False, 'verify_aud': False, 'verify_iss': False}))
 
 
-def create_identity_middleware(jwks_url: Optional[str], issuer: Optional[str], audience: Optional[str]):
+def create_identity_middleware(
+    jwks_url: Optional[str],
+    issuer: Optional[str],
+    audience: Optional[str],
+    enforce_auth: bool = False,
+):
     """
-    Sets request["user_id"] to the sub of the bearer token.
+    Sets request["user_id"] to the verified sub of the bearer token (or X-Comfy-Owner when no JWKS is configured).
 
-    With a key set URL, every request except the health check needs a valid token. Without one, a readable token
-    attributes the request and any other token is ignored.
+    With a key set URL or enforce_auth=True, every request except the health check needs a valid user identity.
     """
     if jwks_url is not None and not (issuer and audience):
         raise ValueError("--auth-jwks-url requires --auth-issuer and --auth-audience")
@@ -37,10 +41,17 @@ def create_identity_middleware(jwks_url: Optional[str], issuer: Optional[str], a
         token = token.strip() if scheme.lower() == "bearer" else ""
         request["user_id"] = None
         if keys is None:
-            try:
-                request["user_id"] = jwt_decode(token).get("sub") if token else None
-            except jwt.PyJWTError:
-                pass
+            owner_header = request.headers.get("X-Comfy-Owner", "").strip()
+            if owner_header:
+                request["user_id"] = owner_header
+            elif token:
+                try:
+                    sub = jwt_decode(token).get("sub")
+                    request["user_id"] = sub if isinstance(sub, str) and sub.strip() else None
+                except jwt.PyJWTError:
+                    pass
+            if enforce_auth and request.path != "/health" and not request["user_id"]:
+                return web.Response(status=401, headers={"WWW-Authenticate": "Bearer"})
         elif request.path != "/health":
             try:
                 request["user_id"] = await verified_sub(token)
