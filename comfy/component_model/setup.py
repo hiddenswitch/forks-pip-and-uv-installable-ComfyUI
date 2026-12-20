@@ -11,6 +11,7 @@ import os
 import shutil
 import signal
 import sys
+import urllib.parse
 import warnings
 
 from ..cli_args_types import Configuration
@@ -243,12 +244,22 @@ def setup_tracing(config: Configuration):
         return False
 
 
+def _normalize_otlp_traces_endpoint(endpoint: str) -> str:
+    if endpoint.startswith(("http://", "https://")) and urllib.parse.urlparse(endpoint).path in ("", "/"):
+        return endpoint.rstrip("/") + "/v1/traces"
+    return endpoint
+
+
 def _add_configured_trace_exporter(config: Configuration):
     endpoint = (
         config.otel_exporter_otlp_endpoint
+        or os.environ.get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
         or os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
     )
-    if endpoint is None or endpoint in _tracing_export_endpoints or _tracing_provider is None:
+    if endpoint is None or _tracing_provider is None:
+        return
+    endpoint = _normalize_otlp_traces_endpoint(endpoint)
+    if endpoint in _tracing_export_endpoints:
         return
 
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter

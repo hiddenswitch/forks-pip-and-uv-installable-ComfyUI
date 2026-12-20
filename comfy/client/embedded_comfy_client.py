@@ -151,6 +151,8 @@ async def ___execute_prompt(
     prompt_executor.success = False
     from ..nodes.download_interception import patch_folder_paths_functions
     with trace.get_tracer(__name__).start_as_current_span("Execute Prompt", context=span_context) as span, patch_folder_paths_functions():
+        if prompt_id:
+            span.set_attribute("comfy.prompt_id", str(prompt_id))
         try:
             prompt_mut = make_mutable(prompt)
             from ..cmd.execution import validate_prompt
@@ -599,7 +601,9 @@ class Comfy:
                            partial_execution_targets: Optional[list[str]] = None,
                            progress_handler: Optional[ExecutorToClientProgress] = None,
                            configuration: Optional[Configuration] = None) -> dict:
-        with trace.get_tracer(__name__).start_as_current_span("Queue Prompt"):
+        with trace.get_tracer(__name__).start_as_current_span("Queue Prompt") as span:
+            if prompt_id:
+                span.set_attribute("comfy.prompt_id", str(prompt_id))
             return await self._queue_prompt(
                 prompt,
                 prompt_id=prompt_id,
@@ -644,6 +648,7 @@ class Comfy:
             self._task_count += 1
         prompt_id = prompt_id or str(uuid.uuid4())
         assert prompt_id is not None
+        trace.get_current_span().set_attribute("comfy.prompt_id", str(prompt_id))
         client_id = client_id or self._progress_handler.client_id or None
         span_context = context.get_current()
         carrier = {}

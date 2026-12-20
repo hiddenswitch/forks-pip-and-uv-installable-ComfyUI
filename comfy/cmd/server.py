@@ -241,10 +241,13 @@ async def compress_body(request: web.Request, handler):
 @web.middleware
 async def opentelemetry_middleware(request: web.Request, handler):
     """Middleware to extract and propagate OpenTelemetry context from request headers"""
-    from opentelemetry import propagate
-    from opentelemetry import context
+    from opentelemetry import context, propagate, trace
 
-    # Extract OpenTelemetry context from headers
+    current_span = trace.get_current_span()
+    if current_span.get_span_context().is_valid and not current_span.get_span_context().is_remote:
+        return await handler(request)
+
+    # Extract OpenTelemetry context from headers when AioHttpServerInstrumentor is not active
     carrier = dict(request.headers)
     ctx = propagate.extract(carrier)
 
@@ -1519,6 +1522,8 @@ class PromptServer(ExecutorToClientProgress):
             prompt_id: str = request.match_info.get("prompt_id", "")
             if prompt_id == "":
                 return web.json_response(status=404)
+            from opentelemetry import trace
+            trace.get_current_span().set_attribute("comfy.prompt_id", str(prompt_id))
 
             if not self._can_read_prompt(request, prompt_id):
                 return web.Response(status=404)
@@ -1565,6 +1570,8 @@ class PromptServer(ExecutorToClientProgress):
             prompt_id: str = request.match_info.get("prompt_id", "")
             if not prompt_id or not self._can_read_prompt(request, prompt_id):
                 return web.Response(status=404)
+            from opentelemetry import trace
+            trace.get_current_span().set_attribute("comfy.prompt_id", str(prompt_id))
             known = (
                 prompt_id in self.background_tasks
                 or prompt_id in self.prompt_events
@@ -1593,6 +1600,8 @@ class PromptServer(ExecutorToClientProgress):
         @routes.get("/api/v1/prompts/{prompt_id}/events")
         async def get_api_v1_prompt_events(request: web.Request) -> web.StreamResponse:
             prompt_id = request.match_info["prompt_id"]
+            from opentelemetry import trace
+            trace.get_current_span().set_attribute("comfy.prompt_id", str(prompt_id))
             events = self.prompt_events.get(prompt_id)
             if not self._can_read_prompt(request, prompt_id):
                 return web.Response(status=404)
@@ -1691,6 +1700,8 @@ class PromptServer(ExecutorToClientProgress):
 
             content_digest = digest(prompt_dict)
             task_id = str(uuid.uuid4())
+            from opentelemetry import trace
+            trace.get_current_span().set_attribute("comfy.prompt_id", str(task_id))
             valid = await execution.validate_prompt(task_id, prompt_dict)
             if not valid[0]:
                 return web.Response(status=400, content_type="application/json", body=json.dumps(valid[1]))

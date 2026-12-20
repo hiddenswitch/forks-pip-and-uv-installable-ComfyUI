@@ -14,6 +14,7 @@ import jwt
 from aio_pika import connect_robust
 from aio_pika.abc import AbstractConnection, AbstractChannel
 from aio_pika.patterns import JsonRPC
+from opentelemetry import trace
 
 from .distributed_progress import ProgressHandlers
 from .distributed_types import RpcRequest, RpcReply
@@ -47,6 +48,8 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
 
     @tracer.start_as_current_span("Put Async")
     async def put_async(self, queue_item: QueueItem) -> TaskInvocation | None:
+        if queue_item is not None and queue_item.prompt_id:
+            trace.get_current_span().set_attribute("comfy.prompt_id", str(queue_item.prompt_id))
         assert self._is_caller
         assert self._rpc is not None
         reply: TaskInvocation
@@ -112,6 +115,8 @@ class DistributedPromptQueue(AbstractPromptQueue, AsyncAbstractPromptQueue):
     async def _callee_do_work_item(self, request: dict) -> dict:
         assert self._is_callee
         request_obj = RpcRequest.from_dict(request)
+        if request_obj.prompt_id:
+            trace.get_current_span().set_attribute("comfy.prompt_id", str(request_obj.prompt_id))
         item = (await request_obj.as_queue_tuple()).queue_tuple
         item_with_completer = QueueItem(item, self._loop.create_future())
         self._callee_local_in_progress[item_with_completer.prompt_id] = item_with_completer

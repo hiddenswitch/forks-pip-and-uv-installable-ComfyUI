@@ -11,6 +11,7 @@ from aio_pika import connect_robust
 from aio_pika.patterns import JsonRPC
 from aiohttp import web
 from aiormq import AMQPConnectionError
+from opentelemetry import trace
 from .executors import ContextVarExecutor
 from .distributed_progress import DistributedExecutorToClientProgress
 from .distributed_types import RpcRequest, RpcReply
@@ -76,14 +77,20 @@ class DistributedPromptWorker:
 
     @tracer.start_as_current_span("Do Work Item")
     async def _do_work_item(self, request: dict) -> dict:
+        if isinstance(request, dict) and request.get("prompt_id"):
+            trace.get_current_span().set_attribute("comfy.prompt_id", str(request["prompt_id"]))
         await self.on_will_complete_work_item(request)
         try:
             request_obj = RpcRequest.from_dict(request)
         except Exception as e:
             request_dict_prompt_id_recovered = request["prompt_id"] \
                 if request is not None and "prompt_id" in request else ""
+            if request_dict_prompt_id_recovered:
+                trace.get_current_span().set_attribute("comfy.prompt_id", str(request_dict_prompt_id_recovered))
             return asdict(RpcReply(request_dict_prompt_id_recovered, "", {},
                                    ExecutionStatus.from_exception(request_dict_prompt_id_recovered, e)))
+        if request_obj.prompt_id:
+            trace.get_current_span().set_attribute("comfy.prompt_id", str(request_obj.prompt_id))
         manifest = read_prompt_manifest(request_obj.prompt_id)
         if manifest is not None and manifest.get("status") == "cancelled":
             cancelled_status = ExecutionStatus("error", False, [("execution_interrupted", {"prompt_id": request_obj.prompt_id})])
