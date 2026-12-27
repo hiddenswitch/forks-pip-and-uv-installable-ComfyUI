@@ -15,12 +15,7 @@ from sqlalchemy.orm import Session
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from comfy.cli_args import args
-
-
-
 from comfy.cmd import execution
-from comfy.cmd import folder_paths
 from comfy.nodes_context import get_nodes
 from comfy.execution_context import current_execution_context
 import comfy.model_management
@@ -132,7 +127,7 @@ class UnusedMedia:
 
 @pytest.fixture
 def server(monkeypatch, tmp_path):
-    monkeypatch.setattr(current_execution_context().configuration, "disable_all_custom_nodes", True)
+    monkeypatch.setitem(current_execution_context().configuration, "disable_all_custom_nodes", True)
     fake = Server()
     monkeypatch.setattr(PromptServer, "instance", fake, raising=False)
     paths = current_execution_context().folder_names_and_paths.application_paths

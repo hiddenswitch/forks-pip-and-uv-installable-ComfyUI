@@ -3,8 +3,7 @@ from unittest.mock import Mock, call
 import pytest
 import torch
 
-
-
+from comfy.execution_context import current_execution_context
 import comfy.model_prefetch as model_prefetch  # noqa: E402
 
 
@@ -67,7 +66,7 @@ def test_prefetch_replay_closes_only_one_scope(monkeypatch, close_scope):
     graph = Mock(_comfy_active=True)
     graph.iterate.return_value = False
     monkeypatch.setattr(model_prefetch, "MALLOC_GRAPHS", {model_prefetch.threading.get_ident(): graph})
-    monkeypatch.setattr(model_prefetch.args, "disable_cuda_graphs", False)
+    monkeypatch.setitem(current_execution_context().configuration, "disable_cuda_graphs", False)
     module = torch.nn.Module()
     module._v_block = object()
     replay = Mock()

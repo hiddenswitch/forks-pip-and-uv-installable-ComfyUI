@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
+from comfy.execution_context import current_execution_context
 from comfy.cli_args import PerformanceFeature
 from comfy.cmd.cli import _build_config
 import comfy.model_management
@@ -24,7 +25,7 @@ def test_diffusion_graphs_cli():
     ([], "cudaMallocAsync", False),
 ])
 def test_diffusion_graphs_require_cuda_malloc(monkeypatch, fast, backend, expected):
-    monkeypatch.setattr(comfy.model_prefetch.args, "fast", fast)
+    monkeypatch.setitem(current_execution_context().configuration, "fast", fast)
     monkeypatch.setattr(torch.cuda, "get_allocator_backend", lambda: backend)
     assert comfy.model_prefetch.diffusion_graphs_enabled() is expected
 
@@ -342,7 +343,7 @@ def test_blas_workspace_is_restored_after_graph_reset(monkeypatch, recapture, co
     monkeypatch.setattr(prefetch, "MALLOC_GRAPHS", {prefetch.threading.get_ident(): malloc})
     monkeypatch.setattr(prefetch, "GRAPH_CAPTURE_STREAMS", {device: capture_stream})
     monkeypatch.setattr(prefetch, "GRAPH_WARMED_MODULES", {module})
-    monkeypatch.setattr(prefetch.args, "disable_cuda_graphs", False)
+    monkeypatch.setitem(current_execution_context().configuration, "disable_cuda_graphs", False)
     monkeypatch.setattr(prefetch, "pin_modules", lambda *args: (None, True))
     monkeypatch.setattr(prefetch, "_warmup_blas", warmup)
     monkeypatch.setattr(prefetch.comfy_aimdo.model_vbar, "vbar_fault", lambda block: signature)

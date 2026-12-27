@@ -6,10 +6,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from comfy.cli_args import args
-
-
-
+from comfy.execution_context import current_execution_context
 import comfy.model_prefetch as prefetch
 from comfy.text_encoders.llama import get_graph_owner
 
@@ -102,7 +99,7 @@ def test_dummy_owners_warm_replay_invalidate_and_cleanup_independently(monkeypat
     monkeypatch.setattr(prefetch, "PREFETCH_QUEUES", [])
     monkeypatch.setattr(prefetch, "GRAPH_WARMED_MODULES", weakref.WeakSet())
     monkeypatch.setattr(prefetch, "GRAPH_CAPTURE_STREAMS", {device: stream})
-    monkeypatch.setattr(prefetch.args, "disable_cuda_graphs", False)
+    monkeypatch.setitem(current_execution_context().configuration, "disable_cuda_graphs", False)
     monkeypatch.setattr(prefetch.model_management, "is_device_cuda", lambda device: True)
     monkeypatch.setattr(prefetch.model_management, "current_stream", lambda device: stream)
     monkeypatch.setattr(prefetch.model_management, "synchronize", lambda: None)
