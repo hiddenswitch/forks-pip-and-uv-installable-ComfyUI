@@ -1,6 +1,7 @@
+from __future__ import annotations
+from .tokenizer import tokenizer_from_json
 """GPT-OSS text encoder for Lens."""
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
@@ -405,7 +406,6 @@ class _GptOssRawTokenizer:
     """
 
     def __init__(self, tokenizer_json_bytes=None, **kwargs):
-        from tokenizers import Tokenizer
         if isinstance(tokenizer_json_bytes, torch.Tensor):
             tokenizer_json_bytes = bytes(tokenizer_json_bytes.tolist())
         if tokenizer_json_bytes is None:
@@ -414,7 +414,7 @@ class _GptOssRawTokenizer:
                 "encoder state dict. Re-bundle the encoder via bundle_te.py so it "
                 "embeds the tokenizer."
             )
-        self.tokenizer = Tokenizer.from_str(tokenizer_json_bytes.decode("utf-8"))
+        self.tokenizer = tokenizer_from_json(tokenizer_json_bytes)
 
     @classmethod
     def from_pretrained(cls, tokenizer_data, **kwargs):

@@ -1,3 +1,4 @@
+from .text_encoders import ace_music_flash
 import os
 
 import torch
@@ -1836,6 +1837,14 @@ class Direct3DV3(supported_models_base.BASE):
     def clip_target(self, state_dict={}):
         return None
 
+class Direct3DV3_1_1(Direct3DV3):
+    unet_config = {
+        "image_model": "direct3d_v3",
+        "depth": 22,
+    }
+
+    supported_inference_dtypes = [torch.bfloat16, torch.float32]  # the decoder's per-voxel state exceeds the fp16 range
+
 class TripoSplat(supported_models_base.BASE):
     # Image -> 3D gaussian splat flow denoiser
     unet_config = {
@@ -2578,6 +2587,36 @@ class Kandinsky5Image(Kandinsky5):
         return supported_models_base.ClipTarget(kandinsky5.Kandinsky5TokenizerImage, kandinsky5.te(**hunyuan_detect))
 
 
+class KandinskyImageSR(Kandinsky5):
+    unet_config = {
+        "image_model": "kandinsky5",
+        "use_text": False,
+        "model_dim": 2560,
+    }
+
+    unet_extra_config = {
+        "visual_embed_dim": 64,
+        "axes_dims": (32, 48, 48),
+        "rope_scale_factor": (1.0, 1.0, 1.0),
+        "baked_timesteps": (0.005, 0.01, 0.015, 0.02, 0.025, 0.035, 0.05, 0.07, 0.086, 0.1, 0.118, 0.134, 0.15, 0.17, 0.18, 0.1885, 0.207, 0.21, 0.2255, 0.244, 0.27, 0.278, 0.3, 0.312, 0.346, 0.38),
+    }
+
+    # one step from the input latent itself, x0 = x - t * v
+    sampling_settings = {
+        "shift": 1.0,
+        "noise_scale": 0.0,
+    }
+
+    latent_format = latent_formats.KandinskyImageSR
+    supported_inference_dtypes = [torch.bfloat16, torch.float16, torch.float32]
+
+    def get_model(self, state_dict, prefix="", device=None):
+        return model_base.KandinskyImageSR(self, device=device)
+
+    def clip_target(self, state_dict={}):
+        return None
+
+
 class ACEStep15(supported_models_base.BASE):
     unet_config = {
         "audio_model": "ace1.5",
@@ -2637,6 +2676,23 @@ class YuE2(supported_models_base.BASE):
         detect = hunyuan_video.llama_detect(state_dict, self.text_encoder_key_prefix[0])
         detect["num_hidden_layers"] = yue2.layer_count(state_dict, self.text_encoder_key_prefix[0])
         return supported_models_base.ClipTarget(yue2.YuE2Tokenizer, yue2.te(**detect))
+
+
+class AceMusicFlash(supported_models_base.BASE):
+    unet_config = {"audio_model": "ace_music_flash"}
+    unet_extra_config = {}
+    latent_format = latent_formats.AceMusicFlash
+    supported_inference_dtypes = [torch.bfloat16, torch.float32]
+    sampling_settings = {"multiplier": 1.0}
+    vae_key_prefix = ["vae."]
+    text_encoder_key_prefix = ["text_encoders."]
+
+    def get_model(self, state_dict, prefix="", device=None):
+        return model_base.AceMusicFlash(self, device=device)
+
+    def clip_target(self, state_dict={}):
+        return supported_models_base.ClipTarget(ace_music_flash.AceMusicFlashTokenizer,
+                                                ace_music_flash.AceMusicFlashTextEncoder)
 
 
 class MiniMaxMusic3(supported_models_base.BASE):
@@ -2964,6 +3020,7 @@ models = [
     ChromaRadiance,
     ACEStep,
     ACEStep15,
+    AceMusicFlash,
     MiniMaxMusic3,
     YuE2,
     Omnigen2,
@@ -2981,6 +3038,7 @@ models = [
     Flux2,
     Flux3,
     Lens,
+    KandinskyImageSR,
     Kandinsky5Image,
     Kandinsky5,
     Anima,
@@ -2992,6 +3050,8 @@ models = [
     CogVideoX_I2V,
     CogVideoX_T2V,
     SVD_img2vid,
+    Trellis2,
+    Direct3DV3_1_1,
     Direct3DV3,
     DepthAnything3,
 ]

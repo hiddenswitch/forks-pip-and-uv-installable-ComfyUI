@@ -59,6 +59,7 @@ reference; this review does not claim to have read the restricted author cards.
 | Krea 2 — `Krea2` | [Raw model card](https://huggingface.co/krea/Krea-2-Raw), [Turbo model card](https://huggingface.co/krea/Krea-2-Turbo), [style-LoRA trigger words](https://huggingface.co/Comfy-Org/Krea-2); not FLUX.1 Krea |
 | HunyuanImage 2.1 — `HunyuanImage21`, `HunyuanImage21Refiner` | [Author inference and prompt enhancement](https://github.com/Tencent-Hunyuan/HunyuanImage-2.1) |
 | Kandinsky 5 Image — `Kandinsky5Image` | [Official Kandinsky 5 examples](https://github.com/kandinskylab/kandinsky-5) |
+| Kandinsky ImageSR 2.0 — `KandinskyImageSR` | [Single-step image super-resolution without a text prompt](https://github.com/Comfy-Org/ComfyUI/pull/18511) |
 | LongCat Image — `LongCatImage` | [Generation card](https://huggingface.co/meituan-longcat/LongCat-Image), [editing card](https://huggingface.co/meituan-longcat/LongCat-Image-Edit) |
 | ERNIE — `ErnieImage` | [Base card](https://huggingface.co/baidu/ERNIE-Image), [Turbo card](https://huggingface.co/baidu/ERNIE-Image-Turbo); use the matching prompt enhancer |
 
@@ -92,6 +93,7 @@ reference; this review does not claim to have read the restricted author cards.
 |---|---|
 | Stable Audio — `StableAudio`, `StableAudio3` | [Open 1.0 model examples](https://huggingface.co/stabilityai/stable-audio-open-1.0), [Audio 3 Medium](https://huggingface.co/stabilityai/stable-audio-3-medium), [music/SFX variant index](https://huggingface.co/Comfy-Org/stable-audio-3) |
 | ACE-Step — `ACEStep`, `ACEStep15` | [Original ACE-Step lyrics and tags](https://github.com/ace-step/ACE-Step), [1.5 tutorial](ace_step_1_5_tutorial.md) |
+| ACE Music V1 Flash — `AceMusicFlash` | [Caption, lyrics, duration and optional ABC score](https://github.com/Comfy-Org/ComfyUI/pull/18379) |
 | YuE2 — `YuE2` | [Official 3B model card](https://huggingface.co/m-a-p/YuE2-3B), [text-to-music and cover workflows](https://huggingface.co/Comfy-Org/YuE2) |
 | MiniMax Music — `MiniMaxMusic3` | [Music3 author model card](https://huggingface.co/MiniMaxAI/MiniMax-Music3); use its lyric/style fields rather than video prompting syntax |
 
@@ -106,7 +108,7 @@ reference; this review does not claim to have read the restricted author cards.
 | PiD — `PiD` | [Official decoder instructions](https://github.com/nv-tlabs/PiD); match the source latent/model family, not a separate text-prompt recipe |
 | SeedVR2 — `SeedVR2` | [Restoration input instructions](https://github.com/ByteDance-Seed/SeedVR); source image/video supplies content |
 | RelayVSR — `WAN22_RelayVSR` | [Author inference and input reference](https://github.com/kopperx/RelayVSR#inference); video super-resolution with Wan and Flash checkpoints and bundled prompt embeddings. Use `RelayVSRConditioning`, sample with one step at CFG 1, then `VSRDecode` with the same source frames |
-| Direct3D-V3 — `Direct3DV3` | [Image-to-3D nodes and inputs](https://github.com/Comfy-Org/ComfyUI/pull/18144) |
+| Direct3D-V3 — `Direct3DV3`, `Direct3DV3_1_1` | [Image-to-3D nodes and inputs](https://github.com/Comfy-Org/ComfyUI/pull/18144) |
 | TRELLIS.2 — `Trellis2` | [Official image-to-3D examples](https://github.com/microsoft/TRELLIS.2) |
 | Hunyuan3D — `Hunyuan3Dv2`, `Hunyuan3Dv2_1`, `Hunyuan3Dv2mini` | [2.0 image-conditioned generation](https://github.com/Tencent-Hunyuan/Hunyuan3D-2), [2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) |
 | TripoSplat — `TripoSplat` | [Author model card](https://huggingface.co/VAST-AI/TripoSplat); supply reference images through the task's image inputs |

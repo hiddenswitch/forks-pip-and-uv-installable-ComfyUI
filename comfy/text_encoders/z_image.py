@@ -1,4 +1,4 @@
-from ..transformers_compat import Qwen2Tokenizer
+from .tokenizer import Qwen2Tokenizer
 
 from . import llama
 from .. import sd1_clip

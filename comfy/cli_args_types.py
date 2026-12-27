@@ -57,6 +57,7 @@ def is_valid_directory(path: str) -> str:
 
 class PerformanceFeature(enum.Enum):
     Fp16Accumulation = "fp16_accumulation"
+    DiffusionGraphs = "diffusion_graphs"
     Fp8MatrixMultiplication = "fp8_matrix_mult"
     CublasOps = "cublas_ops"
     AutoTune = "autotune"

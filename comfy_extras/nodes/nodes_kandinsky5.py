@@ -1,8 +1,8 @@
+from comfy import model_management, utils
+import math
 from comfy.nodes import base_nodes as nodes
 from comfy import node_helpers
 import torch
-import comfy.model_management
-import comfy.utils
 
 from typing_extensions import override
 from comfy_api.latest import ComfyExtension, io
@@ -34,10 +34,10 @@ class Kandinsky5ImageToVideo(io.ComfyNode):
 
     @classmethod
     def execute(cls, positive, negative, vae, width, height, length, batch_size, start_image=None) -> io.NodeOutput:
-        latent = torch.zeros([batch_size, 16, ((length - 1) // 4) + 1, height // 8, width // 8], device=comfy.model_management.intermediate_device())
+        latent = torch.zeros([batch_size, 16, ((length - 1) // 4) + 1, height // 8, width // 8], device=model_management.intermediate_device())
         cond_latent_out = {}
         if start_image is not None:
-            start_image = comfy.utils.common_upscale(start_image[:length].movedim(-1, 1), width, height, "bilinear", "center").movedim(1, -1)
+            start_image = utils.common_upscale(start_image[:length].movedim(-1, 1), width, height, "bilinear", "center").movedim(1, -1)
             encoded = vae.encode(start_image[:, :, :, :3])
             cond_latent_out["samples"] = encoded
 
@@ -125,6 +125,43 @@ class CLIPTextEncodeKandinsky5(io.ComfyNode):
         return io.NodeOutput(clip.encode_from_tokens_scheduled(tokens))
 
 
+# one-step timesteps of the reference creativity levels 0-8 at 1x, 2x and 4x
+IMAGESR_CREATIVITY = {
+    1: (0.005, 0.015, 0.025, 0.035, 0.05, 0.07, 0.086, 0.1, 0.118),
+    2: (0.07, 0.086, 0.118, 0.134, 0.15, 0.18, 0.21, 0.27, 0.3),
+    4: (0.17, 0.1885, 0.207, 0.2255, 0.244, 0.278, 0.312, 0.346, 0.38),
+}
+
+
+class KandinskyImageSRScheduler(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="KandinskyImageSRScheduler",
+            display_name="Kandinsky ImageSR Scheduler",
+            category="model/sampling/schedulers",
+            description="Sigmas for Kandinsky ImageSR, which samples in a single euler step. Creativity sets the starting sigma. "
+                        "Upscale the image with bicubic by the scale, split it into tiles of 1024x1024 or larger with 25% overlap, encode them with the FLUX.1 VAE, "
+                        "and merge the decoded tiles with the same overlap. Larger tiles score slightly higher and use more VRAM.",
+            inputs=[
+                io.Float.Input("scale", default=2.0, min=1.0, max=4.0, step=0.01, tooltip="The factor the image was upscaled by, 4 for anything larger. Values between 1, 2 and 4 interpolate between the reference levels."),
+                io.Float.Input("creativity", default=4.0, min=0.0, max=8.0, step=0.1, tooltip="Higher generates more new detail. Fractional values interpolate between the reference levels."),
+            ],
+            outputs=[io.Sigmas.Output()],
+        )
+
+    @classmethod
+    def execute(cls, scale, creativity) -> io.NodeOutput:
+        scale = min(max(scale, 1.0), 4.0)
+        creativity = min(max(creativity, 0.0), 8.0)
+        low = 1 if scale < 2 else 2
+        blend = math.log2(scale / low)
+        levels = [a + (b - a) * blend for a, b in zip(IMAGESR_CREATIVITY[low], IMAGESR_CREATIVITY[low * 2])]
+        i = min(int(creativity), len(levels) - 2)
+        t = levels[i] + (levels[i + 1] - levels[i]) * (creativity - i)
+        return io.NodeOutput(torch.tensor([t, 0.0]))
+
+
 class Kandinsky5Extension(ComfyExtension):
     @override
     async def get_node_list(self) -> list[type[io.ComfyNode]]:
@@ -132,6 +169,7 @@ class Kandinsky5Extension(ComfyExtension):
             Kandinsky5ImageToVideo,
             NormalizeVideoLatentStart,
             CLIPTextEncodeKandinsky5,
+            KandinskyImageSRScheduler,
         ]
 
 async def comfy_entrypoint() -> Kandinsky5Extension:

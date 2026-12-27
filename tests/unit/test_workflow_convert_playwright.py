@@ -587,6 +587,15 @@ def _normalize_api_output(output: dict) -> dict:
         for key, val in node_data.get("inputs", {}).items():
             if key == "_meta":
                 continue
+            # Painter uploads an empty canvas at serialization time. Undo
+            # only the mock upload response, preserving actual saved masks.
+            if class_type == "Painter" and key == "mask" and val == "threed/temp_upload.png":
+                val = ""
+            # When WebGL initializes before serialization the empty viewport
+            # has camera and lighting defaults instead of an empty string.
+            if (class_type == "Load3DAdvanced" and key == "viewport_state"
+                    and isinstance(val, dict) and val.get("model_3d_info") == []):
+                val = ""
             if (class_type, key) in _UI_STATE_INPUTS:
                 continue
             if isinstance(val, list) and len(val) == 2:

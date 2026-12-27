@@ -374,6 +374,11 @@ def _map_widgets(input_types: dict, widgets_values: list, node: dict | None = No
     in_optional = False
     serialized_widget_names = set(_serialized_widget_names_ordered(node))
     named_widgets = (node or {}).get("widgets_values_named") or {}
+    # New frontends restore widgets by name. A newly inserted widget must
+    # receive its default instead of consuming the next saved field.
+    restore_named = bool(named_widgets) and not any(
+        _input_type_and_opts(entry)[0] == "COMFY_DYNAMICGROUP_V3" for entry in required.values()
+    )
 
     for name, entry in list(required.items()) + list(optional.items()):
         if not in_optional and name in optional:
@@ -405,8 +410,8 @@ def _map_widgets(input_types: dict, widgets_values: list, node: dict | None = No
                 idx += 1
             continue
 
-        if idx < len(widgets_values):
-            val = widgets_values[idx]
+        if name in named_widgets or (not restore_named and idx < len(widgets_values)):
+            val = named_widgets[name] if name in named_widgets else widgets_values[idx]
             # Coerce empty-string placeholders: some saved workflows write ""
             # for INT/FLOAT fields that were left blank in the UI.  Fall back
             # to the default so the prompt passes validation.
@@ -428,7 +433,7 @@ def _map_widgets(input_types: dict, widgets_values: list, node: dict | None = No
 
         if type_spec == "COMFY_DYNAMICCOMBO_V3":
             idx = _consume_dynamic_combo_subwidgets(
-                name, result.get(name), opts, widgets_values, idx, result,
+                name, result.get(name), opts, widgets_values, idx, result, named_widgets,
             )
 
     return result, idx
@@ -441,6 +446,7 @@ def _consume_dynamic_combo_subwidgets(
     widgets_values: list,
     idx: int,
     result: dict,
+    named_widgets: dict,
 ) -> int:
     options = opts.get("options", [])
     if not options or selected_key is None:
@@ -466,8 +472,8 @@ def _consume_dynamic_combo_subwidgets(
             if sub_opts.get("forceInput"):
                 continue
             dotted = f"{parent_name}.{sub_name}"
-            if idx < len(widgets_values):
-                sub_value = widgets_values[idx]
+            if dotted in named_widgets or (not named_widgets and idx < len(widgets_values)):
+                sub_value = named_widgets[dotted] if dotted in named_widgets else widgets_values[idx]
                 result[dotted] = _wrap_value(sub_value, sub_type)
                 idx += 1
             else:
@@ -495,6 +501,7 @@ def _consume_dynamic_combo_subwidgets(
                     widgets_values,
                     idx,
                     result,
+                    named_widgets,
                 )
 
     return idx
@@ -1211,6 +1218,10 @@ def _get_inner_widget_value(inner_node: dict, target_name: str, node_mappings) -
     inner_wv = inner_node.get('widgets_values', [])
     if not isinstance(inner_wv, list):
         return False, None
+
+    if inner_node.get("widgets_values_named"):
+        values, _ = _map_widgets(input_types, inner_wv, node=inner_node)
+        return target_name in values, values.get(target_name)
 
     # Walk widgets in the same order _map_widgets does. Track the widget index
     # used to address widgets_values, advancing past extras (seed control,

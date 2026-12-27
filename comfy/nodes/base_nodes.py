@@ -2094,7 +2094,7 @@ class LoadImageOutput(LoadImage):
 
 
 class ImageScale:
-    upscale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos"]
+    upscale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos", "ravu"]
     crop_methods = ["disabled", "center"]
 
     @classmethod
@@ -2129,7 +2129,7 @@ class ImageScale:
 
 class ImageScaleBy:
     ESSENTIALS_CATEGORY = "Image Tools"
-    upscale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos"]
+    upscale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos", "ravu"]
 
     @classmethod
     def INPUT_TYPES(s):

@@ -1,3 +1,4 @@
+from .tokenizer import compile_tokenizer
 from importlib.resources import files
 
 import logging
@@ -31,7 +32,7 @@ class VoiceBpeTokenizer:
         vocab_file = vocab_file or get_vocab_file()
         self.tokenizer = None
         if vocab_file is not None:
-            self.tokenizer = Tokenizer.from_file(vocab_file)
+            self.tokenizer = compile_tokenizer(Tokenizer.from_file(vocab_file))
 
     def preprocess_text(self, txt, lang):
         txt = multilingual_cleaners(txt, lang)

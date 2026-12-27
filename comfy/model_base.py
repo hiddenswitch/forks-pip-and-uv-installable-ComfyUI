@@ -16,6 +16,8 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+from .model_sampling import CONST_NOISY_LATENT, ModelSamplingAV
+from .ldm.ace import music_flash
 from .ldm.wan import model_vsr
 from .ldm.minimax import sampling as minimax_sampling
 from .ldm.magi2 import model as magi2_model
@@ -127,7 +129,6 @@ from .model_sampling import EDM
 from .model_sampling import EPS
 from .model_sampling import IMG_TO_IMG
 from .model_sampling import IMG_TO_IMG_FLOW
-from .model_sampling import ModelSamplingAV
 from .model_sampling import ModelSamplingContinuousEDM
 from .model_sampling import ModelSamplingContinuousV
 from .model_sampling import ModelSamplingCosmosRFlow
@@ -161,6 +162,7 @@ class ModelType(Enum):
     IMG_TO_IMG_FLOW = 11
     V_PREDICTION_DDPM = 12
     FLOW_AV = 13
+    FLOW_NOISY_LATENT = 14
 
 
 def model_sampling(model_config, model_type):
@@ -201,6 +203,9 @@ def model_sampling(model_config, model_type):
     elif model_type == ModelType.FLOW_AV:
         c = CONST
         s = ModelSamplingAV
+    elif model_type == ModelType.FLOW_NOISY_LATENT:
+        c = CONST_NOISY_LATENT
+        s = ModelSamplingDiscreteFlow
 
     class ModelSampling(s, c):
         pass
@@ -496,7 +501,7 @@ class BaseModel(torch.nn.Module):
     def resize_cond_for_context_window(self, cond_key, cond_value, window, x_in, device, retain_index_list=[]):
         """Override in subclasses to handle model-specific cond slicing for context windows.
         Return a sliced cond object, or None to fall through to default handling.
-        Use comfy.context_windows.slice_cond() for common cases."""
+        Use context_windows.slice_cond() for common cases."""
         return None
 
     def context_window_modality_dims(self, latent_shapes, dim):
@@ -1442,6 +1447,9 @@ class LTXAV(BaseModel):
     def __init__(self, model_config, model_type=ModelType.FLUX, device=None):
         super().__init__(model_config, model_type, device=device, unet_model=LTXAVModel)  # TODO
 
+    def get_dynamic_vram__units(self):
+        return (list(self.diffusion_model.transformer_blocks), []) if self.diffusion_model.diffusion_graphs else ([], [])
+
     def extra_conds(self, **kwargs):
         out = super().extra_conds(**kwargs)
         attention_mask = kwargs.get("attention_mask", None)
@@ -2216,19 +2224,20 @@ class Trellis2(BaseModel):
 
     def extra_conds(self, **kwargs):
         out = super().extra_conds(**kwargs)
-        out["embeds"] = conds.CONDRegular(kwargs.get("embeds"))
-        # Shared across positive and negative conditioning.
-        for key in (
-            "trellis2_coords",
-            "trellis2_coord_counts",
-            "trellis2_generation_mode",
-            "trellis2_shape_slat",
-            "trellis2_proj_feats",
-            "trellis2_model_frame",
-        ):
-            value = kwargs.get(key)
-            if value is not None:
-                out[key] = conds.CONDConstant(value)
+        embeds = kwargs.get("embeds")
+        out["embeds"] = conds.CONDRegular(embeds)
+        # CONDConstant: shared across pos/neg
+        for k in ("trellis2_coords", "trellis2_coord_counts",
+                  "trellis2_generation_mode", "trellis2_shape_slat",
+                  "trellis2_proj_feats", "trellis2_model_frame", "trellis2_texture_guide"):
+            v = kwargs.get(k)
+            if v is not None:
+                out[k] = conds.CONDConstant(v)
+        coords, proj_feats = kwargs.get("trellis2_coords"), kwargs.get("trellis2_proj_feats")
+        if coords is not None and proj_feats is not None:
+            proj_feats = self.diffusion_model.stage_proj_feats(kwargs.get("trellis2_generation_mode"), proj_feats, kwargs.get("proj_feat_pack"),
+                                                               coords.to(kwargs["device"]), kwargs.get("trellis2_coord_resolution"))
+            out["trellis2_proj_feats"] = conds.CONDConstant(proj_feats)
         return out
 
 class Direct3DV3(BaseModel):
@@ -2520,10 +2529,11 @@ class MiniMaxH3(BaseModel):
         out = super().extra_conds(**kwargs)
         cross_attn = kwargs.get("cross_attn")
         if cross_attn is not None:
-            cross_attn = self.execute_diffusion_model(
-                "preprocess_text_embeds",
-                cross_attn.to(device=kwargs["device"], dtype=self.get_dtype_inference())
-            )
+            if not model_management.in_training:
+                cross_attn = self.execute_diffusion_model(
+                    "preprocess_text_embeds",
+                    cross_attn.to(device=kwargs["device"], dtype=self.get_dtype_inference())
+                )
             out["c_crossattn"] = CONDRegular(cross_attn)
 
         latent_shapes = kwargs.get("latent_shapes", None)
@@ -2798,7 +2808,7 @@ class HiDream(BaseModel):
 
 class HiDreamO1(BaseModel):
     """HiDream-O1-Image: pixel-space DiT (no VAE). Refs from HiDreamO1ReferenceImages and tokens from the stub TE flow through
-    extra_conds; the heavy preprocessing lives in comfy.ldm.hidream_o1.conditioning."""
+    extra_conds; the heavy preprocessing lives in ldm.hidream_o1.conditioning."""
     PATCH_SIZE = 32
 
     def __init__(self, model_config, model_type=ModelType.FLOW, device=None):
@@ -2971,6 +2981,25 @@ class YuE2(BaseModel):
     def memory_required(self, input_shape, cond_shapes={}):
         context_size = sum(math.prod(shape) for shape in cond_shapes.get("c_crossattn", []))
         return super().memory_required(input_shape, cond_shapes) + context_size * model_management.dtype_size(self.get_dtype_inference())
+
+
+class AceMusicFlash(BaseModel):
+    def __init__(self, model_config, device=None):
+        super().__init__(model_config, ModelType.FLOW, device=device, unet_model=music_flash.AceMusicFlashDiT)
+
+    def get_dynamic_vram__units(self):
+        return list(self.diffusion_model.layers), []
+
+    def extra_conds(self, **kwargs):
+        out = super().extra_conds(**kwargs)
+        device, dtype = kwargs["device"], self.get_dtype_inference()
+        text, fixed, music = self.diffusion_model.prepare(
+            kwargs["cross_attn"].to(device=device, dtype=dtype), kwargs["lyrics"].to(device=device, dtype=dtype),
+            kwargs["audio_codes"].to(device=device), kwargs["noise"].shape[-1])
+        out["c_crossattn"] = conds.CONDRegular(text)
+        out["fixed"] = conds.CONDRegular(fixed)
+        out["music"] = conds.CONDRegular(music)
+        return out
 
 
 class MiniMaxMusic3(BaseModel):
@@ -3177,6 +3206,9 @@ class Krea2(BaseModel):
     def __init__(self, model_config, model_type=ModelType.FLUX, device=None):
         super().__init__(model_config, model_type, device=device, unet_model=SingleStreamDiT)
         self.memory_usage_factor_conds = ("ref_latents",)
+
+    def get_dynamic_vram__units(self):
+        return list(self.diffusion_model.blocks), []
 
     def extra_conds(self, **kwargs):
         out = super().extra_conds(**kwargs)
@@ -3497,6 +3529,13 @@ class Kandinsky5Image(Kandinsky5):
         super().__init__(model_config, model_type, device=device)
 
     def concat_cond(self, **kwargs):
+        return None
+
+class KandinskyImageSR(Kandinsky5Image):
+    def __init__(self, model_config, model_type=ModelType.FLOW_NOISY_LATENT, device=None):
+        super().__init__(model_config, model_type, device=device)
+
+    def encode_adm(self, **kwargs):
         return None
 
 class RT_DETR_v4(BaseModel):

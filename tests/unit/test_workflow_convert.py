@@ -553,6 +553,17 @@ class TestExtraWidgets:
 # ── unit tests: _map_widgets ──────────────────────────────────────────────────
 
 class TestMapWidgets:
+    def test_named_values_survive_schema_insertion_and_stale_positions(self):
+        inputs = {"required": {
+            "image": ("STRING", {}),
+            "color": ("COMBO", {"default": "auto"}),
+            "codec": ("STRING", {}),
+        }}
+        result, _ = _map_widgets(inputs, ["old.png", "none"], node={
+            "widgets_values_named": {"image": "new.png", "codec": "none"},
+        })
+        assert result == {"image": "new.png", "color": "auto", "codec": "none"}
+
     def test_dynamic_group_and_viewport_widget_preserve_following_values(self):
         inputs = {
             "required": {

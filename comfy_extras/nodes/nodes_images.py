@@ -195,7 +195,7 @@ def _crop_image_with_mask(
 
     background = torch.tensor(bg_rgb, dtype=cropped_img.dtype, device=cropped_img.device).view(1, 3, 1, 1)
     composite = (cropped_img * cropped_mask + background * (1.0 - cropped_mask)).clamp(0, 1)
-    return composite, crop_bbox, scene_size
+    return composite, cropped_mask, crop_bbox, scene_size
 
 
 class ImageCropToMask(IO.ComfyNode):
@@ -239,7 +239,7 @@ class ImageCropToMask(IO.ComfyNode):
                 ),
                 IO.Color.Input("background", default="#000000", tooltip="Background color behind the masked subject."),
             ],
-            outputs=[IO.Image.Output(display_name="images")],
+            outputs=[IO.Image.Output(display_name="images"), IO.Mask.Output(display_name="masks")],
         )
 
     @classmethod
@@ -265,9 +265,9 @@ class ImageCropToMask(IO.ComfyNode):
                 "disabled",
             ).squeeze(1)
 
-        output_images = []
+        output_images, out_masks = [], []
         for batch_index in range(batch_size):
-            composite, _, _ = _crop_image_with_mask(
+            composite, cropped_mask, _, _ = _crop_image_with_mask(
                 images[batch_index],
                 masks[batch_index],
                 max_image_size=max(width, height),
@@ -277,13 +277,14 @@ class ImageCropToMask(IO.ComfyNode):
                 aspect_ratio=width / height,
             )
             composite = utils.common_upscale(composite, width, height, "lanczos", "disabled")
+            out_masks.append(utils.common_upscale(cropped_mask, width, height, "lanczos", "disabled").reshape(1, height, width).clamp(0, 1))
             output_images.append(composite.movedim(-3, -1))
 
         result = torch.cat(output_images, dim=0).to(
             device=model_management.intermediate_device(),
             dtype=model_management.intermediate_dtype(),
         )
-        return IO.NodeOutput(result)
+        return IO.NodeOutput(result, torch.cat(out_masks, dim=0).to(model_management.intermediate_device()))
 
 
 class BoundingBox(IO.ComfyNode):
@@ -654,7 +655,7 @@ class ResizeAndPadImage(IO.ComfyNode):
                 IO.Int.Input("target_width", default=512, min=1, max=MAX_RESOLUTION, step=1),
                 IO.Int.Input("target_height", default=512, min=1, max=MAX_RESOLUTION, step=1),
                 IO.Combo.Input("padding_color", options=["white", "black"], advanced=True),
-                IO.Combo.Input("interpolation", options=["area", "bicubic", "nearest-exact", "bilinear", "lanczos"], advanced=True),
+                IO.Combo.Input("interpolation", options=["area", "bicubic", "nearest-exact", "bilinear", "lanczos", "ravu"], advanced=True),
             ],
             outputs=[IO.Image.Output()],
         )
@@ -1051,7 +1052,7 @@ class ImageScaleToMaxDimension(IO.ComfyNode):
                 IO.Image.Input("image"),
                 IO.Combo.Input(
                     "upscale_method",
-                    options=["area", "lanczos", "bilinear", "nearest-exact", "bilinear", "bicubic"],
+                    options=["area", "lanczos", "bilinear", "nearest-exact", "bilinear", "bicubic", "ravu"],
                 ),
                 IO.Int.Input("largest_size", default=512, min=0, max=MAX_RESOLUTION, step=1),
             ],
