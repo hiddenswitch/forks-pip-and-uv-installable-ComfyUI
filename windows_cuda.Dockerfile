@@ -1,9 +1,10 @@
 # escape=`
 # Windows container images must share the Windows Server 2022 build of the host.
-ARG WINRELEASE=ltsc2022
-FROM mcr.microsoft.com/windows/server:${WINRELEASE} AS graphics
+ARG GRAPHICS_IMAGE=mcr.microsoft.com/windows/server:ltsc2022@sha256:93adeed1829da253ce765d5588938ee522039fdba965194c0c2105fce14976a8
+ARG CORE_IMAGE=mcr.microsoft.com/windows/servercore:ltsc2022-KB5022842@sha256:5662262ca25622f4f8ad593481dd58dea47713bce5e6c9fdef9089a92e7c75b1
+FROM ${GRAPHICS_IMAGE} AS graphics
 
-FROM mcr.microsoft.com/windows/servercore:${WINRELEASE}-KB5022842
+FROM ${CORE_IMAGE}
 USER ContainerAdministrator
 
 # Server Core omits the graphics and media libraries that OpenCV, PyAV, and
