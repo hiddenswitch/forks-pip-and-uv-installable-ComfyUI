@@ -5,7 +5,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from .. import sd1_clip
-from ..transformers_compat import Qwen2Tokenizer
+from .tokenizer import Qwen2Tokenizer
 from . import qwen_vl
 from .qwen35 import Qwen35VisionModel
 from .llama import BaseLlama, BaseQwen3, BaseGenerate, Llama2_, Qwen3VL_2BConfig, Qwen3VL_4BConfig, Qwen3VL_8BConfig, Qwen3VL_32BConfig

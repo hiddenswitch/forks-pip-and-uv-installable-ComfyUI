@@ -72,7 +72,8 @@ def test_lock_held_by_another_comfyui_uses_memory(db_path, caplog):
         holder.release()
 
 
-def test_database_locked_by_another_program(db_path, caplog):
+def test_database_locked_by_another_program(db_path, caplog, monkeypatch):
+    monkeypatch.setitem(current_execution_context().configuration, "database_url", f"sqlite:///{db_path}?timeout=0")
     sqlite3.connect(db_path).close()
     other = sqlite3.connect(db_path, isolation_level=None)
     other.execute("BEGIN EXCLUSIVE")

@@ -204,6 +204,7 @@ def get_comfyui_version():
 
 # Track deprecated paths that have been warned about to only warn once per file
 _deprecated_paths_warned = set()
+_unprefixed_api_routes = set()
 
 
 @web.middleware
@@ -219,6 +220,15 @@ async def deprecation_warning(request: web.Request, handler):
                 f"[DEPRECATION WARNING] Detected import of deprecated legacy API: {path}. "
                 f"This is likely caused by a custom node extension using outdated APIs. "
                 f"Please update your extensions or contact the extension author for an updated version."
+            )
+
+    elif request.match_info.route.resource is not None:
+        route_path = request.match_info.route.resource.canonical
+        if route_path in _unprefixed_api_routes and route_path not in _deprecated_paths_warned:
+            _deprecated_paths_warned.add(route_path)
+            logger.warning(
+                f"[DEPRECATION WARNING] {request.method} {route_path} was called without the /api prefix. "
+                f"Unprefixed API routes are deprecated and will be removed; use /api{route_path} instead."
             )
 
     response: web.Response = await handler(request)
@@ -1946,7 +1956,10 @@ class PromptServer(ExecutorToClientProgress):
             if isinstance(route, web.RouteDef):
                 api_routes.route(route.method, "/api" + route.path)(route.handler, **route.kwargs)
         self.app.add_routes(api_routes)
-        self.app.add_routes(self.routes)
+        for route in self.app.add_routes(self.routes):
+            path = route.resource.canonical
+            if not isinstance(route.resource, web.StaticResource) and path not in ("/", "/ws") and not path.startswith("/api/"):
+                _unprefixed_api_routes.add(path)
         # Registered after the /api duplication above, so these exist only under /api.
         self.deploy_to_cloud_routes.add_routes(self.app)
 

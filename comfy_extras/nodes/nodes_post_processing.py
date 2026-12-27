@@ -238,7 +238,7 @@ class Sharpen(io.ComfyNode):
 
 
 class ImageScaleToTotalPixels(io.ComfyNode):
-    upscale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos"]
+    upscale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos", "ravu"]
     crop_methods = ["disabled", "center"]
 
     @classmethod
@@ -249,7 +249,7 @@ class ImageScaleToTotalPixels(io.ComfyNode):
             category="image/upscaling",
             inputs=[
                 io.Image.Input("image"),
-                io.Combo.Input("upscale_method", options=cls.upscale_methods),
+                io.Combo.Input("upscale_method", options=cls.upscale_methods, default="area"),
                 io.Float.Input("megapixels", default=1.0, min=0.01, max=16.0, step=0.01),
                 io.Int.Input("resolution_steps", default=1, min=1, max=256, optional=True, advanced=True),
             ],
@@ -451,12 +451,12 @@ def scale_to_multiple_cover(input: torch.Tensor, multiple: int, scale_method: st
 
 
 class ResizeImageMaskNode(io.ComfyNode):
-    scale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos"]
+    scale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos", "ravu"]
     crop_methods = ["disabled", "center"]
 
     class ResizeTypedDict(TypedDict):
         resize_type: ResizeType
-        scale_method: Literal["nearest-exact", "bilinear", "area", "bicubic", "lanczos"]
+        scale_method: Literal["nearest-exact", "bilinear", "area", "bicubic", "lanczos", "ravu"]
         crop: Literal["disabled", "center"]
         multiplier: float
         width: int
@@ -526,7 +526,7 @@ class ResizeImageMaskNode(io.ComfyNode):
                     "scale_method",
                     options=cls.scale_methods,
                     default="area",
-                    tooltip="Interpolation algorithm. 'area' is best for downscaling, 'lanczos' for upscaling, 'nearest-exact' for pixel art.",
+                    tooltip="Use 'area' for downscaling, 'lanczos' for upscaling, and 'nearest-exact' for pixel art. 'ravu' uses edge-adaptive 2x passes and treats masks and alpha as independent luma channels.",
                 ),
             ],
             outputs=[io.MatchType.Output(template=template, display_name="resized")]

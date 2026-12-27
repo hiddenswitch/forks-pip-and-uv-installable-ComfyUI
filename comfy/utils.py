@@ -29,6 +29,7 @@ import contextlib
 import contextvars
 from . import storage
 import ctypes
+from . import ravu
 from .anonymous_file import create_anonymous_file
 import itertools
 import json
@@ -1383,6 +1384,8 @@ def common_upscale(samples, width, height, upscale_method, crop):
         out = bislerp(s, width, height)
     elif upscale_method == "lanczos":
         out = lanczos(s, width, height)
+    elif upscale_method == "ravu":
+        out = ravu.resize(s, width, height)
     else:
         out = torch.nn.functional.interpolate(s, size=(height, width), mode=upscale_method)
 

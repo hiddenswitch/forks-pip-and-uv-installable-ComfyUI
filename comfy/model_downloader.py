@@ -1050,6 +1050,9 @@ KNOWN_UNET_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/Krea-2", "diffusion_models/krea2_raw_fp8_scaled.safetensors"),
     HuggingFile("Comfy-Org/Krea-2", "diffusion_models/krea2_turbo_bf16.safetensors"),
     HuggingFile("Comfy-Org/Krea-2", "diffusion_models/krea2_turbo_fp8_scaled.safetensors"),
+    HuggingFile("Comfy-Org/Direct3D-V3", "diffusion_models/direct3d_v3_512_int8_convrot.safetensors"),
+    HuggingFile("Comfy-Org/Direct3D-V3", "diffusion_models/direct3d_v3_1024_int8_convrot.safetensors"),
+    HuggingFile("Comfy-Org/Direct3D-V3", "diffusion_models/direct3d_v3_1536_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/Krea-2", "diffusion_models/krea2_turbo_int8_convrot.safetensors"),
     # LTX-2.5
     HuggingFile("Lightricks/LTX-2.5", "diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors"),
@@ -1448,6 +1451,7 @@ KNOWN_CLIP_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/PixelDiT", "text_encoders/gemma_2_2b_it_elm_fp8_scaled.safetensors"),
     # Ideogram 4
     HuggingFile("Comfy-Org/Qwen3-VL", "text_encoders/qwen3vl_8b_fp8_scaled.safetensors"),
+    HuggingFile("Comfy-Org/SenseNova-U1", "text_encoders/qwen3.5_9b_sensenova_u1.6_pe_t2i_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/Qwen3-VL", "text_encoders/qwen3vl_4b_fp8_scaled.safetensors"),
     HuggingFile("Comfy-Org/JoyAI-Image-Edit", "text_encoders/qwen3vl_8b_joyimage_edit_bf16.safetensors"),
     HuggingFile("Comfy-Org/JoyAI-Image-Edit", "text_encoders/qwen3vl_8b_joyimage_edit_int8_convrot.safetensors"),

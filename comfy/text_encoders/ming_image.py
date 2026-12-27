@@ -1,9 +1,9 @@
+from .tokenizer import tokenizer_from_json
 from dataclasses import dataclass
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from tokenizers import Tokenizer
 
 from .. import ops as comfy_ops
 from .. import sd1_clip
@@ -266,7 +266,7 @@ class _MingRawTokenizer:
             tokenizer_json_bytes = tokenizer_json_bytes.numpy().tobytes()
         if not isinstance(tokenizer_json_bytes, bytes):
             raise ValueError("The Ming-Image text encoder file must contain the tokenizer_json tensor.")
-        self.tokenizer = Tokenizer.from_str(tokenizer_json_bytes.decode("utf-8"))
+        self.tokenizer = tokenizer_from_json(tokenizer_json_bytes)
 
     @classmethod
     def from_pretrained(cls, tokenizer_data, **kwargs):

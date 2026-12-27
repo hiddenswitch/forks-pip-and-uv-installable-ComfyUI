@@ -1193,9 +1193,11 @@ class ModelPatcher(ModelManageable, PatchSupport, metaclass=_ModelPatcherFactory
         for key in list(self.pinned):
             self.unpin_weight(key)
 
-    def _load_list(self, for_dynamic=False, default_device=None) -> list[LoadingListItem]:
+    def _load_list(self, for_dynamic=False, default_device=None, modules=None):
         loading = []
         for n, m in self.model.named_modules():
+            if modules is not None and m not in modules:
+                continue
             default = False
             params = {name: param for name, param in m.named_parameters(recurse=False)}
             for name, param in m.named_parameters(recurse=True):
@@ -1643,7 +1645,7 @@ class ModelPatcher(ModelManageable, PatchSupport, metaclass=_ModelPatcherFactory
         else:
             return f"<ModelPatcher for {self.model.__class__.__name__} ({info_str})>"
 
-    @_deprecate_method(version="0.3.2", message="WARNING the ModelPatcher.calculate_weight function is deprecated, please use: comfy.lora.calculate_weight instead")
+    @_deprecate_method(version="0.3.2", message="WARNING the ModelPatcher.calculate_weight function is deprecated, please use: lora.calculate_weight instead")
     def calculate_weight(self, patches, weight, key, intermediate_dtype=torch.float32):
         return lora.calculate_weight(patches, weight, key, intermediate_dtype=intermediate_dtype)
 
@@ -2151,6 +2153,7 @@ class ModelPatcherDynamic(ModelPatcher):
                 "failed": False,
                 "active": False,
                 "prompt_refs": 0,
+                "load_modules": None,
             }
 
     def is_dynamic(self):
@@ -2295,8 +2298,21 @@ class ModelPatcherDynamic(ModelPatcher):
         with self.use_ejected():
             self.unpatch_hooks()
 
-            vbar = self._vbar_get(create=True)
             pin_state = self.model.dynamic_pins[self.load_device]
+            get_modules = getattr(self.model, "get_dynamic_vram__modules", None)
+            modules = None if get_modules is None else frozenset(m for root in get_modules() for m in root.modules())
+            if modules != pin_state["load_modules"] and self._vbar_get() is not None:
+                model_management.synchronize()
+                model_prefetch.cleanup_prefetch_queues()
+                for m in self.model.modules():
+                    for name in ("_v", "_v_block", "_v_signature", "_v_weight", "_v_bias"):
+                        m.__dict__.pop(name, None)
+                    group = getattr(m, "_combined_linear", None)
+                    if group is not None:
+                        group._v = group._v_weight = None
+                self.model.dynamic_vbars.pop(self.load_device).close()
+            pin_state["load_modules"] = modules
+            vbar = self._vbar_get(create=True)
             if not pin_state["hostbufs_initialized"] and comfy_aimdo.host_buffer.lib is not None:
                 hostbuf_size = model_management.pinned_hostbuf_size(self.model_size())
                 pin_state["hostbuf_size"] = hostbuf_size
@@ -2313,7 +2329,7 @@ class ModelPatcherDynamic(ModelPatcher):
                 vbar.prioritize()
 
             # Prioritize smaller dynamic loads first, then larger modules by offload cost.
-            loading = self._load_list(for_dynamic=True, default_device=device_to)
+            loading = self._load_list(for_dynamic=True, default_device=device_to, modules=modules)
             sort_loading_list_in_place(loading, reverse=True)
 
             get_units = getattr(self.model, "get_dynamic_vram__units", None)
@@ -2498,6 +2514,8 @@ class ModelPatcherDynamic(ModelPatcher):
 
             for key, buf in self.model.named_buffers(recurse=True):
                 module, buf_name = utils.resolve_attr(self.model, key)
+                if modules is not None and module not in modules:
+                    continue
                 if key not in self.backup_buffers:
                     self.backup_buffers[key] = (module, buf)
                 model_dtype = getattr(module, buf_name + "_comfy_model_dtype", None)

@@ -1,5 +1,5 @@
+from .tokenizer import tokenizer_from_json
 import torch
-from tokenizers import Tokenizer
 
 from .. import ops
 from ..ldm.minimax_music.ar import CFG_SCALE, CFG_TOP_K, MAX_AUDIO_FRAMES, MiniMaxMusic3AR
@@ -42,7 +42,7 @@ class MiniMaxMusic3Tokenizer:
         if torch.is_tensor(tokenizer_json):
             tokenizer_json = tokenizer_json.detach().cpu().numpy().tobytes()
         self.tokenizer_json = tokenizer_json
-        self.tokenizer = Tokenizer.from_str(tokenizer_json.decode("utf-8"))
+        self.tokenizer = tokenizer_from_json(tokenizer_json)
         for token, expected in SPECIAL_TOKEN_IDS.items():
             if self.tokenizer.token_to_id(token) != expected:
                 raise ValueError(f"MiniMax Music3 tokenizer mismatch for {token}")

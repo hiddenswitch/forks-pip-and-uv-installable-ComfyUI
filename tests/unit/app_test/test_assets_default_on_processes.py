@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from importlib import resources
 
@@ -19,6 +20,7 @@ pytestmark = [pytest.mark.server_process, pytest.mark.xdist_group(name="server-p
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ENABLED_EVENT = "[assets-event] assets.enabled "
+ASSETS_OFF = [(), ("--disable-assets",), ("--enable-assets", "--disable-assets")]
 HEAD = ScriptDirectory(str(resources.files("comfy") / "alembic_db")).get_current_head()
 
 
@@ -56,9 +58,28 @@ def _revision(db: Path) -> str:
         return conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
 
 
-@pytest.mark.parametrize(("flags", "hashing"), [((), "false"), (("--enable-asset-hashing",), "true")])
-def test_enable_assets_turns_assets_on_and_hashing_stays_opt_in(tmp_path, flags, hashing):
-    result = _quick_start(tmp_path, "--enable-assets", *flags)
+@pytest.fixture(scope="module")
+def flag_starts(request, tmp_path_factory):
+    # Only launch selected cases. Each process still gets its own install and database.
+    starts = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for item in request.session.items:
+            if item.parent is request.node and "flag_start" in item.fixturenames:
+                flags = item.callspec.params["flags"]
+                base = tmp_path_factory.mktemp("assets")
+                starts[flags] = base, pool.submit(_quick_start, base, *flags)
+        yield starts
+
+
+@pytest.fixture
+def flag_start(flag_starts, flags):
+    base, result = flag_starts[flags]
+    return base, result.result()
+
+
+@pytest.mark.parametrize(("flags", "hashing"), [(("--enable-assets",), "false"), (("--enable-assets", "--enable-asset-hashing"), "true")])
+def test_enable_assets_turns_assets_on_and_hashing_stays_opt_in(flag_start, hashing):
+    tmp_path, result = flag_start
     output = result.stdout + result.stderr
 
     assert result.returncode == 0, result.stderr
@@ -69,9 +90,9 @@ def test_enable_assets_turns_assets_on_and_hashing_stays_opt_in(tmp_path, flags,
     assert "--enable-asset-hashing is ignored" not in output
 
 
-@pytest.mark.parametrize("flags", [(), ("--disable-assets",), ("--enable-assets", "--disable-assets")])
-def test_hashing_with_assets_off_is_ignored_with_one_warning(tmp_path, flags):
-    result = _quick_start(tmp_path, "--enable-asset-hashing", *flags)
+@pytest.mark.parametrize("flags", [("--enable-asset-hashing", *flags) for flags in ASSETS_OFF])
+def test_hashing_with_assets_off_is_ignored_with_one_warning(flag_start):
+    tmp_path, result = flag_start
     output = result.stdout + result.stderr
 
     assert result.returncode == 0, result.stderr
@@ -80,9 +101,9 @@ def test_hashing_with_assets_off_is_ignored_with_one_warning(tmp_path, flags):
     assert ENABLED_EVENT not in output
 
 
-@pytest.mark.parametrize("flags", [(), ("--disable-assets",), ("--enable-assets", "--disable-assets")])
-def test_assets_off_leaves_the_database_alone(tmp_path, flags):
-    result = _quick_start(tmp_path, *flags)
+@pytest.mark.parametrize("flags", ASSETS_OFF)
+def test_assets_off_leaves_the_database_alone(flag_start):
+    tmp_path, result = flag_start
 
     assert result.returncode == 0, result.stderr
     assert not _db(tmp_path).exists()

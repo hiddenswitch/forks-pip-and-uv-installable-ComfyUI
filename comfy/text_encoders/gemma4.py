@@ -1,6 +1,6 @@
+from .tokenizer import tokenizer_from_json
 from .. import audio as comfy_audio
 from dataclasses import dataclass
-from tokenizers import Tokenizer
 import math
 import numpy as np
 import re
@@ -1598,7 +1598,7 @@ class _Gemma4Tokenizer:
     def __init__(self, tokenizer_json_bytes=None, **kwargs):
         if isinstance(tokenizer_json_bytes, torch.Tensor):
             tokenizer_json_bytes = bytes(tokenizer_json_bytes.tolist())
-        self.tokenizer = Tokenizer.from_str(tokenizer_json_bytes.decode("utf-8"))
+        self.tokenizer = tokenizer_from_json(tokenizer_json_bytes)
 
     @classmethod
     def from_pretrained(cls, tokenizer_data, **kwargs):
