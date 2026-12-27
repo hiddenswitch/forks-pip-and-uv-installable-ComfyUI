@@ -34,10 +34,12 @@ RUN find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec \
 
 # Freeze the remaining distributions supplied by NGC. The named exceptions are
 # packages for which ComfyUI deliberately selects a different compatible
-# provider/version: OpenCV, the Transformers-facing hub/tokenizer pair, and
+# provider/version: OpenCV, the Transformers-facing hub/tokenizer pair,
+# fsspec (s3fs requires a newer matching release than NGC ships), and
 # TorchAudio (the CPU wheel avoids its exact CUDA-minor check while its tensor
 # transforms continue to use the NGC Torch runtime on CUDA tensors).
 RUN uv pip list --system --format freeze --exclude-editable \
+      --exclude fsspec \
       --exclude huggingface-hub \
       --exclude protobuf \
       --exclude requests \
@@ -65,13 +67,14 @@ COPY tests/custom_nodes_requirements.txt tests/custom_nodes_stable_abi_requireme
 # would satisfy it with a published release whose pins downgrade comfy-aimdo
 # and comfy-kitchen, so that requirement is overridden away (the checkout is
 # installed below, and ci/lock-excludes.txt does the same for the locks).
-# The NGC snapshot doubles as the constraint set so a node requirement cannot
+# The NGC snapshot doubles as the constraint set so neither installation can
 # move a preserved distribution; the check below then only confirms it.
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     uv pip install --no-deps \
       --index-url https://download.pytorch.org/whl/cpu \
       "torchaudio==2.11.0+cpu" \
     && uv pip install --extra dev \
+      --constraints /workspace/ngc-preserved.txt \
       -r /workspace/project/pyproject.toml \
     && uv pip install --no-build-isolation \
       --override /workspace/custom-node-overrides.txt \

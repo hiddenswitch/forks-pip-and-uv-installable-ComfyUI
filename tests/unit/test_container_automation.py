@@ -85,7 +85,9 @@ def test_multi_platform_tags_need_both_validated_platforms():
 
 def test_cuda_image_preserves_the_ngc_python_environment():
     dockerfile = (_source_root() / "Dockerfile").read_text(encoding="utf-8")
-    assert "ngc-preserved.txt" in dockerfile
+    for requirements in ("project/pyproject.toml", "requirements/custom_nodes_requirements.txt"):
+        install = dockerfile.split(f"-r /workspace/{requirements}", 1)[0].rsplit("uv pip install", 1)[-1]
+        assert "--constraints /workspace/ngc-preserved.txt" in install
     assert "torchaudio==2.11.0+cpu" in dockerfile
     assert "UV_NO_CACHE" not in dockerfile
     assert not re.search(r"(?<!uv )\bpip install\b", dockerfile)
