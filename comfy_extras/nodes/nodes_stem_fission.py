@@ -3,6 +3,7 @@ import torch
 from comfy.audio import fade_audio_delta
 from comfy.cmd import folder_paths
 from comfy.ldm.deformer.pipeline import SOURCES, DeFormerSeparator
+from comfy.ldm.htdemucs.pipeline import STEMS as DEMUCS_STEMS, DemucsSeparator
 from comfy.ldm.roformer.pipeline import PRESETS, RoFormerSeparator
 from comfy.ldm.stem_fission.pipeline import MODELS, QUALITY, StemSeparator
 from comfy_api.latest import ComfyExtension, io, ui
@@ -11,7 +12,7 @@ SeparatorModel = io.Custom("STEM_FISSION")
 AudioStems = io.Custom("AUDIO_STEMS")
 FISSION_STEMS = list(dict.fromkeys(name for model in MODELS.values() for name in model.stems))
 ROFORMER_STEMS = [name for _, _, outputs, residual in PRESETS.values() for name in (*outputs, residual) if name]
-STEMS = list(dict.fromkeys([*FISSION_STEMS, *SOURCES, *ROFORMER_STEMS]))
+STEMS = list(dict.fromkeys([*FISSION_STEMS, *SOURCES, *ROFORMER_STEMS, *DEMUCS_STEMS]))
 
 
 class StemFissionLoader(io.ComfyNode):
@@ -80,6 +81,37 @@ class DeFormerLoader(io.ComfyNode):
     def execute(cls, model_name, target, precision):
         path = folder_paths.get_full_path_or_raise("audio_encoders", model_name)
         return io.NodeOutput(DeFormerSeparator.load(path, target, precision))
+
+
+class HTDemucsLoader(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="HTDemucsLoader",
+            display_name="Load HTDemucs",
+            category="audio/stems",
+            inputs=[
+                io.Combo.Input(
+                    "model_name",
+                    options=[
+                        p
+                        for p in folder_paths.get_filename_list("audio_encoders")
+                        if p.endswith(".safetensors") and "htdemucs" in p.lower()
+                    ],
+                ),
+                io.Combo.Input(
+                    "target",
+                    options=["all", *DEMUCS_STEMS],
+                    tooltip="The FT model can skip unneeded specialists. Guitar and piano require 6s.",
+                ),
+            ],
+            outputs=[SeparatorModel.Output()],
+        )
+
+    @classmethod
+    def execute(cls, model_name, target):
+        path = folder_paths.get_full_path_or_raise("audio_encoders", model_name)
+        return io.NodeOutput(DemucsSeparator.load(path, target))
 
 
 class RoFormerSeparatorLoader(io.ComfyNode):
@@ -269,6 +301,7 @@ class StemFissionExtension(ComfyExtension):
             StemFissionLoader,
             DeFormerLoader,
             RoFormerSeparatorLoader,
+            HTDemucsLoader,
             StemFissionSeparate,
             SelectAudioStem,
             RemixAudioStem,

@@ -1,8 +1,11 @@
-"""Convert Stem Fission, DeFormer and RoFormer checkpoints to one safetensors per variant."""
+"""Convert Stem Fission, DeFormer, HTDemucs and RoFormer checkpoints to one safetensors per variant."""
 
 import argparse
 import hashlib
+from fractions import Fraction
 from pathlib import Path
+
+import numpy as np
 
 import torch
 from safetensors.torch import save_file
@@ -52,6 +55,23 @@ SHA256.update(
 )
 
 
+DEMUCS_FILES = {
+    "htdemucs": ["955717e8-8726e21a.th"],
+    "htdemucs_ft": ["f7e0c4bc-ba3fe64a.th", "d12395a8-e57c48e6.th", "92cfc3b6-ef3bcb9c.th", "04573f0d-f3cf25b2.th"],
+    "htdemucs_6s": ["5c90dfd2-34c22ccb.th"],
+}
+SHA256.update(
+    {
+        "955717e8-8726e21a.th": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4",
+        "f7e0c4bc-ba3fe64a.th": "ba3fe64ae8ef66ac9a4857222ce48efbdc5eb3ad375cb79dd13debee5aaa4066",
+        "d12395a8-e57c48e6.th": "e57c48e6b0e38af4f7118d7bd08c49f0a0c0edf7d09143bdd902ea0d237303e6",
+        "92cfc3b6-ef3bcb9c.th": "ef3bcb9c8b40d14ae5d51b6db2587339cc12c6b77c0be151ce6d69002e087bf2",
+        "04573f0d-f3cf25b2.th": "f3cf25b222c4eed7cd49dd8b2c9597d50c18bd154090f7b919cfa5f93cf22c49",
+        "5c90dfd2-34c22ccb.th": "34c22ccb381c6f9fdbf324f04e1e2fe21aaaf293f5ded163a162697ff9a02ddd",
+    }
+)
+
+
 def verified_weights(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -62,8 +82,40 @@ def verified_weights(path):
     return torch.load(path, map_location="cpu", weights_only=True, mmap=True)
 
 
+class DemucsTrainingClass:
+    """Inert placeholder for the class reference in the original package."""
+
+
+def demucs_state(path):
+    # Older packages store a class object and numpy scalar metrics next to the state dict.
+    allowed = [
+        (DemucsTrainingClass, "demucs.htdemucs.HTDemucs"),
+        Fraction,
+        np.dtype,
+        np.dtypes.Float64DType,
+        np.dtypes.Float32DType,
+        (np._core.multiarray.scalar, "numpy.core.multiarray.scalar"),
+    ]
+    with torch.serialization.safe_globals(allowed):
+        weights = verified_weights(path)["state"]
+    for name, tensor in weights.items():
+        tensor = tensor.float().contiguous()
+        if ".cross_attn.in_proj_" in name:
+            q, k, v = tensor.chunk(3)
+            yield name.replace("in_proj_", "query."), q.clone()
+            yield name.replace("in_proj_", "kv."), torch.cat((k, v))
+        else:
+            yield name.replace("in_proj_", "in_proj."), tensor
+
+
 def convert(source, variant, destination):
     destination.mkdir(parents=True, exist_ok=True)
+    if variant in DEMUCS_FILES:
+        state = {}
+        for i, filename in enumerate(DEMUCS_FILES[variant]):
+            state.update({f"{i}.{k}": tensor for k, tensor in demucs_state(source / filename)})
+        save_file(state, destination / f"{variant}.safetensors", metadata={"htdemucs": variant})
+        return
     if variant in ROFORMER_FILES:
         data = verified_weights(source / ROFORMER_FILES[variant])
         # Training aliases rotary frequencies across blocks. Safetensors requires independent storage.
@@ -105,7 +157,7 @@ def convert(source, variant, destination):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("variant", choices=[*MODELS, *VARIANTS, *ROFORMER_FILES])
+    parser.add_argument("variant", choices=[*MODELS, *VARIANTS, *ROFORMER_FILES, *DEMUCS_FILES])
     parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
     args = parser.parse_args()
     convert(args.source, args.variant, args.destination)

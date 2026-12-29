@@ -8,6 +8,8 @@ from comfy.component_model.folder_path_types import FolderNames
 from comfy.execution_context import context_folder_names_and_paths
 from comfy.ldm.deformer import model as df
 from comfy.ldm.deformer import pipeline as dp
+from comfy.ldm.htdemucs import pipeline as hp
+from comfy.ldm.htdemucs.model import HTDemucs
 from comfy.ldm.roformer import pipeline as rp
 from comfy.ldm.roformer.model import RoFormer
 from comfy.ldm.stem_fission import pipeline as sf
@@ -15,6 +17,7 @@ from comfy.ldm.stem_fission.encoder import AudioEncoder, EncoderConfig
 from comfy.ldm.stem_fission.separator import Separator, SeparatorConfig
 from comfy_extras.nodes.nodes_stem_fission import (
     DeFormerLoader,
+    HTDemucsLoader,
     RoFormerSeparatorLoader,
     SelectAudioStem,
     StemFissionSeparate,
@@ -136,3 +139,39 @@ def test_roformer_windows(tmp_path, monkeypatch, cpu, mel, count):
         torch.testing.assert_close(sum(tracks.values()), source.expand(2, -1))
     with pytest.raises(ValueError, match="mono or stereo"):
         model.separate(source.expand(3, -1), 48000)
+
+
+@torch.inference_mode()
+def test_demucs_fine_tunes(tmp_path, monkeypatch, cpu):
+    monkeypatch.setattr(hp, "SEGMENT", 8192)
+    monkeypatch.setattr(hp, "HTDemucs", lambda n: HTDemucs(n, base=8, width=32, depth=2))
+    path = tmp_path / "htdemucs_ft.safetensors"
+    state = {}
+    for i in range(4):
+        state.update(weights(hp.HTDemucs(4), f"{i}."))
+        state[f"{i}.tdecoder.3.conv_tr.bias"] += i
+    save_file(state, path, metadata={"htdemucs": "htdemucs_ft"})
+    folders = FolderNames()
+    folders["audio_encoders"] = ([str(tmp_path)], {".safetensors"})
+    with context_folder_names_and_paths(folders):
+        assert HTDemucsLoader.define_schema().node_id == "HTDemucsLoader"
+        model = HTDemucsLoader.execute(path.name, "all")[0]
+        voice = HTDemucsLoader.execute(path.name, "vocals")[0]
+        with pytest.raises(ValueError, match="Expected one"):
+            HTDemucsLoader.execute(path.name, "piano")
+    mix = torch.linspace(-0.2, 0.2, 8192).expand(2, -1)
+    tracks = model.separate(mix, 44100)
+    assert tuple(tracks) == hp.STEMS[:4]
+    for i, name in enumerate(tracks):
+        ref = model.models[i].predict(mix[None])
+        torch.testing.assert_close(tracks[name], ref[0, i])
+    torch.testing.assert_close(voice.separate(mix, 44100)["vocals"], tracks["vocals"])
+
+
+@torch.inference_mode()
+def test_demucs_six_sources():
+    model = HTDemucs(6, base=8, depth=2)
+    model.load_state_dict(weights(model))
+    result = model(torch.ones(1, 2, 8973))
+    assert result.shape == (1, 6, 2, 8973)
+    assert torch.isfinite(result).all()

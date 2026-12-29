@@ -1,0 +1,6 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "song.wav"}},
+  "2": {"class_type": "HTDemucsLoader", "inputs": {"model_name": "htdemucs_ft.safetensors", "target": "all"}},
+  "3": {"class_type": "StemFissionSeparate", "inputs": {"model": ["2", 0], "audio": ["1", 0]}},
+  "4": {"class_type": "SaveAudioStems", "inputs": {"stems": ["3", 0], "filename_prefix": "audio/htdemucs_ft", "format": "wav"}}
+}
