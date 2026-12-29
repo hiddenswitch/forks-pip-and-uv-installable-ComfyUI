@@ -6,7 +6,7 @@ from safetensors.torch import save_file
 
 from comfy.component_model.folder_path_types import FolderNames
 from comfy.execution_context import context_folder_names_and_paths
-from comfy.ldm.audio import beat_this
+from comfy.ldm.audio import basic_pitch, beat_this
 from comfy.ldm.audio.apollo import Apollo
 from comfy.ldm.deformer import model as df
 from comfy.ldm.deformer import pipeline as dp
@@ -17,7 +17,8 @@ from comfy.ldm.roformer.model import RoFormer
 from comfy.ldm.stem_fission import pipeline as sf
 from comfy.ldm.stem_fission.encoder import AudioEncoder, EncoderConfig
 from comfy.ldm.stem_fission.separator import Separator, SeparatorConfig
-from comfy_extras.nodes import nodes_apollo, nodes_beats
+from comfy.midi import encode_midi, variable_length
+from comfy_extras.nodes import nodes_apollo, nodes_beats, nodes_midi
 from comfy_extras.nodes.nodes_stem_fission import (
     DeFormerLoader,
     HTDemucsLoader,
@@ -307,3 +308,47 @@ def test_beat_tracking(tmp_path, monkeypatch, cpu):
     assert result[0]["samples"] == 44100
     with pytest.raises(ValueError, match="one recording"):
         nodes_beats.DetectMusicBeats.execute(tracker, dict(audio, waveform=torch.zeros(2, 1, 44100)))
+
+
+def test_basic_pitch_notes():
+    onsets = torch.zeros(64, 88)
+    frames = torch.zeros_like(onsets)
+    contours = torch.zeros(64, 264)
+    assert basic_pitch.decode((onsets, frames, contours), 22050) == []
+    onsets[3, 39] = 0.9
+    frames[3:30, 39] = 0.75
+    contours[3:17, 117] = 1
+    contours[17:30, 118] = 1
+    notes = basic_pitch.decode((onsets, frames, contours), 22050)
+    assert notes == [dict(start=768, end=30 * 256, pitch=60, velocity=95, bends=[[768, 0.0], [17 * 256, 33.3333]])]
+    assert basic_pitch.decode((onsets, frames, contours), 22050, minimum_ms=500) == []
+
+
+@torch.inference_mode()
+def test_pitch_checkpoint(tmp_path, cpu):
+    state = weights(basic_pitch.BasicPitch())
+    path = tmp_path / "basic_pitch.safetensors"
+    save_file(state, path, metadata={"basic_pitch": "icassp_2022"})
+    tracker = basic_pitch.Transcriber(str(path))
+    audio = {"waveform": torch.zeros(1, 2, 44100), "sample_rate": 44100}
+    result = nodes_midi.BasicPitchTranscribe.execute(tracker, audio, 5, 120, 0.99, 0.99, 127.7)[0]
+    assert result == dict(sample_rate=44100, samples=44100, bpm=120, program=5, notes=[])
+
+
+def test_midi_polyphony():
+    score = dict(
+        sample_rate=48000,
+        samples=48000,
+        bpm=120,
+        program=0,
+        notes=[dict(start=0, end=24000, pitch=60 + i, velocity=80, bends=[[12000, 100]]) for i in range(2)],
+    )
+    data = encode_midi(score)
+    assert data.startswith(b"MThd") and int.from_bytes(data[18:22], "big") == len(data) - 22
+    assert bytes([144, 60, 80]) in data and bytes([145, 61, 80]) in data
+    assert data.endswith(b"\xff\x2f\x00")
+    assert variable_length(128) == bytes([129, 0])
+    score["notes"] *= 8
+    with pytest.raises(ValueError, match="15 simultaneous"):
+        encode_midi(score)
+    assert encode_midi(score, False).startswith(b"MThd")
