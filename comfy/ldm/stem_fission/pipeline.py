@@ -12,7 +12,7 @@ import torch.nn.functional as F
 from torch import Tensor
 
 from ... import audio as dsp
-from ... import model_management, utils
+from ... import model_management, storage, utils
 from ...model_patcher import get_model_patcher_class
 from .encoder import AudioEncoder
 from .models import MODELS
@@ -77,7 +77,10 @@ class StemSeparator:
             network.load_state_dict(weights, strict=True, assign=True)
             network.eval().requires_grad_(False)
             patcher = get_model_patcher_class()(
-                network, load_device=device, offload_device=model_management.unet_offload_device()
+                network,
+                load_device=device,
+                offload_device=model_management.unet_offload_device(),
+                fast_disk=storage.state_dict_fast_disk(weights),
             )
             model_management.archive_model_dtypes(network)
             patchers.append(patcher)
@@ -113,7 +116,8 @@ class StemSeparator:
         """
         if waveform.ndim != 2 or waveform.shape[0] not in (1, CHANNELS) or waveform.shape[1] == 0:
             raise ValueError(f"expected a mono or stereo waveform [channels, samples], got {list(waveform.shape)}")
-        model_management.load_models_gpu(self.patchers)
+        # The fixed eight-second window needs workspace even when previous song models remain cached.
+        model_management.load_models_gpu(self.patchers, memory_required=4 * 1024**3)
         waveform = waveform.to("cpu", torch.float32).expand(CHANNELS, -1)
         estimates = self._separate_song(self._resample(waveform, sample_rate, SAMPLE_RATE))
         stems = {}

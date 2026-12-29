@@ -88,11 +88,15 @@ def test_chunk_overlap_and_embedded_progress(monkeypatch):
     server.send_sync = lambda event, data, sid: events.append((event, data))
     separator = StemSeparator(None, {("vocals",): None}, ("vocals", "other"), residual="other")
     separator.patchers = [SimpleNamespace(load_device=torch.device("cpu"))]
-    monkeypatch.setattr("comfy.model_management.load_models_gpu", lambda patchers: None)
+    reservations = []
+    monkeypatch.setattr(
+        "comfy.model_management.load_models_gpu", lambda patchers, memory_required: reservations.append(memory_required)
+    )
     separator._separate_chunk = lambda chunk: chunk.unsqueeze(0) * 0.5
     audio = {"waveform": torch.rand(1, 1, CHUNK_LENGTH + 1), "sample_rate": SAMPLE_RATE}
     with context_execute_prompt(server, "test", ProgressRegistryStub()), context_execute_node("7"):
         stems = StemFissionSeparate.execute(separator, audio)[0]
+    assert reservations == [4 * 1024**3]
     assert events[-1] == ("progress", {"node": "7", "prompt_id": "test", "value": 4, "max": 4})
     for track in stems[2].values():
         torch.testing.assert_close(track, audio["waveform"].expand(-1, 2, -1) / 2)
