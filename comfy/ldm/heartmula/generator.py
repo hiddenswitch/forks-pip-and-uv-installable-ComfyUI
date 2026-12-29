@@ -32,6 +32,12 @@ class Norm(nn.Module):
         return (full * torch.rsqrt(full.square().mean(-1, keepdim=True) + 1e-5)).to(x) * self.scale.to(x)
 
 
+def rotate(y, rope):
+    cos, sin = rope
+    a, b = y.float().unflatten(-1, (-1, 2)).unbind(-1)
+    return torch.stack((a * cos - b * sin, b * cos + a * sin), dim=-1).flatten(-2).to(y)
+
+
 class Layer(nn.Module):
     def __init__(self, width, heads, kv, hidden):
         super().__init__()
@@ -49,22 +55,17 @@ class Layer(nn.Module):
         self.mlp.w2 = ops.Linear(hidden, width, bias=False)
         self.mlp.w3 = ops.Linear(width, hidden, bias=False)
 
-    def forward(self, x, offset, rope, cache):
+    def forward(self, x, offset, rope, cache, causal=True):
         def split(y):
             return y.unflatten(-1, (-1, self.head)).transpose(1, 2)
 
-        def rotate(y):
-            cos, sin = rope
-            a, b = y.float().unflatten(-1, (-1, 2)).unbind(-1)
-            return torch.stack((a * cos - b * sin, b * cos + a * sin), dim=-1).flatten(-2).to(y)
-
         y = self.sa_norm(x)
-        q = rotate(split(self.attn.q_proj(y)))
+        q = rotate(split(self.attn.q_proj(y)), rope)
         end = offset + x.size(1)
-        cache[0, :, :, offset:end] = rotate(split(self.attn.k_proj(y)))
+        cache[0, :, :, offset:end] = rotate(split(self.attn.k_proj(y)), rope)
         cache[1, :, :, offset:end] = split(self.attn.v_proj(y))
         k, v = cache[:, :, :, :end].repeat_interleave(self.groups, dim=2).unbind(0)
-        out = F.scaled_dot_product_attention(q, k, v, is_causal=offset == 0)
+        out = F.scaled_dot_product_attention(q, k, v, is_causal=causal and offset == 0)
         x = x + self.attn.output_proj(out.transpose(1, 2).flatten(2))
         y = self.mlp_norm(x)
         return x + self.mlp.w2(F.silu(self.mlp.w1(y)) * self.mlp.w3(y))
@@ -82,12 +83,17 @@ class Transformer(nn.Module):
         cache = example.new_empty(len(self.layers), 2, example.shape[0], self.kv, length, self.head)
         return cache, rotary_table(length, self.head, example.device)
 
-    def forward(self, x, offset, buffers):
+    def forward(self, x, offset, buffers, controls=None, causal=True):
         cache, table = buffers
         rope = tuple(t[offset : offset + x.size(1)] for t in table)
-        for layer, kv in zip(self.layers, cache):
-            x = layer(x, offset, rope, kv)
-        return self.norm(x[:, -1])
+        for index, (layer, kv) in enumerate(zip(self.layers, cache)):
+            control = controls.get(index) if controls else None
+            if control is not None:
+                x = x * (1 + control[0]) + control[1]
+            x = layer(x, offset, rope, kv, causal)
+            if control is not None:
+                x = control[2](x, offset, control[3])
+        return self.norm(x[:, -1] if causal else x)
 
 
 class Prompt(nn.Module):
@@ -129,8 +135,8 @@ class Generator(nn.Module):
         self.codebook0_head = ops.Linear(3072, VOCAB, bias=False)
         self.audio_head = nn.Parameter(torch.empty(7, 3072, VOCAB))
 
-    def frame(self, x, offset, global_cache, local_cache, sampling):
-        h = self.backbone(x, offset, global_cache)
+    def frame(self, x, offset, global_cache, local_cache, sampling, controls=None):
+        h = self.backbone(x, offset, global_cache, controls)
         token = choose(self.codebook0_head(h), *sampling)
         tokens = [token]
         local = h[:, None]
@@ -142,7 +148,7 @@ class Generator(nn.Module):
             tokens.append(token)
         return torch.cat(tokens, 1)
 
-    def generate(self, x, count, sampling):
+    def generate(self, x, count, sampling, controls=None):
         global_cache = self.backbone.buffers_for(x, count + x.size(1))
         local_cache = self.decoder.buffers_for(x, 8)
         progress = utils.ProgressBar(count)
@@ -151,7 +157,7 @@ class Generator(nn.Module):
         indices = torch.arange(8, device=x.device) * VOCAB
         for _ in range(count):
             mm.throw_exception_if_processing_interrupted()
-            row = self.frame(x, offset, global_cache, local_cache, sampling)
+            row = self.frame(x, offset, global_cache, local_cache, sampling, controls)
             if (row >= 8192).any():
                 break
             frames.append(row)

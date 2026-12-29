@@ -96,7 +96,8 @@ class HeartCodec:
             prev = latent[:, HOP * 2 :]
             frames.append(latent.cpu())
             progress.update(1)
-        mm.load_models_gpu([self.decoder])
+        # Reserve space for the full-rate stereo activations and convolution workspace.
+        mm.load_models_gpu([self.decoder], memory_required=4 * 1024**3)
         output = torch.empty(2, (last + WINDOW) * SAMPLES)
         overlap = (WINDOW - HOP) * SAMPLES
         fade = torch.linspace(0, 1, overlap, dtype=torch.float64)
