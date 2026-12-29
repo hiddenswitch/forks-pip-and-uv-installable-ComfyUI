@@ -39,7 +39,21 @@ Choose **Audio → Music Studio** in the blueprint browser. Open the group to ed
 * For lyric-driven alternatives compare [MiniMax Music 3](../minimax_music3.json), [YuE2](../yue2_folk.json), [SheetSage2 melody conditioning](../yue2_cover.json) and [MuLaCover](../mulacover.json). ACE-Step also supports repaint, extraction, insertion, prepending and completion. See [generation settings](../music_generation.md).
 * For guided extraction use [SAM Audio](../sam_audio.md). For lead and backing vocal passes try [RoFormer](../roformer.md). [HTDemucs](../htdemucs.md) includes a four-model ensemble and a six-source option.
 * For multi-instrument transcription choose [MuScriptor](../muscriptor.md). For vocal intonation and harmonies use [RMVPE](../vocal_pitch.md), [ROSVOT](../rosvot.md) and [SoulX-Singer SVC](../soulx_svc.md). [Seed-VC and YingMusic-SVC](../singer_transfer.md) take reusable reference conditioning.
-* [Songwriting](../songwriting.json) combines descriptive references and drafts, translates or revises lyrics locally. [Multitrack mixing](../studio_mix.md) covers automation, inserts, ducking, metering and alternate renders.
+* [Songwriting](../songwriting.md) combines descriptive references and drafts, translates or revises lyrics locally. [Multitrack mixing](../studio_mix.md) covers automation, inserts, ducking, metering and alternate renders.
+
+## Choose a production preset
+
+These are starting settings for the nodes in the examples. Maximum Quality is the default in workflows 03 and 19. For each setting, compare the result against a level-matched bypass and check the tails of isolated tracks.
+
+| Preset | Separation | When to use it |
+|---|---|---|
+| Maximum Quality | Stem Fission Large, highest | Final exports. For ACE-Step Base or XL Base edits start at 60 steps, CFG 3, then use an explicit waveform transition. |
+| Balanced | Stem Fission Small, medium | Auditioning edits. For difficult bass parts try Large at medium before increasing overlap. |
+| Low VRAM | HTDemucs four-source | Draft splits on GPU or CPU. Use one model at a time. Start with short cues and save intermediates between graphs. |
+
+On the [four-bar evaluation fixtures](../music_evaluation.md) the three separator configurations above peaked at 5,262, 2,971 and 489 MiB of allocated CUDA memory respectively on an RTX A5000. The highest setting improved median SI-SDR over Large at medium by 1.7 dB for drums, 0.3 dB for bass and 1.0 dB for other parts. It took about four times as long. The fixtures have no vocals. Longer inputs and sequential model changes can need substantially more memory. The full generation and mastering graph used a 24 GiB card.
+
+For alignment, check the downbeat and meter before using a grid. Beat This found the intended pulse on the fixtures but sometimes inferred two beats per bar for a four-beat arrangement. Review swing and drum events particularly carefully before committing MIDI. MuScriptor matched most notes on the pop example and missed most on the swing fixture.
 
 ## Production limits
 
