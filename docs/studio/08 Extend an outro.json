@@ -1,0 +1,131 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "heartmula.wav"
+    }
+  },
+  "2": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "ace_1.5_vae.safetensors"
+    }
+  },
+  "3": {
+    "class_type": "VAEEncodeAudio",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ],
+      "vae": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_0.6b_ace15.safetensors",
+      "type": "ace"
+    }
+  },
+  "5": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "acestep_v1.5_xl_base_bf16.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "6": {
+    "class_type": "AceStep15Edit",
+    "inputs": {
+      "clip": [
+        "4",
+        0
+      ],
+      "source": [
+        "3",
+        0
+      ],
+      "task": "extend",
+      "track": "vocals",
+      "caption": "Intimate jazz pop, syncopated piano, warm clear female singing, upright bass and brushed drums",
+      "lyrics": "[Verse]\nHarbor lights are shining gold\nAll the stories left untold\n[Chorus]\nCatch the ferry with the tide\nI will meet you on the other side",
+      "language": "en",
+      "start_seconds": 0,
+      "end_seconds": 36.4,
+      "extend_seconds": 6
+    }
+  },
+  "7": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "5",
+        0
+      ],
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "6",
+        1
+      ],
+      "latent_image": [
+        "6",
+        2
+      ],
+      "seed": 187,
+      "steps": 60,
+      "cfg": 3,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1
+    }
+  },
+  "8": {
+    "class_type": "VAEDecodeAudio",
+    "inputs": {
+      "samples": [
+        "7",
+        0
+      ],
+      "vae": [
+        "2",
+        0
+      ]
+    }
+  },
+  "9": {
+    "class_type": "AudioPunchIn",
+    "inputs": {
+      "original": [
+        "1",
+        0
+      ],
+      "render": [
+        "8",
+        0
+      ],
+      "mode": "extend",
+      "start_seconds": 6,
+      "end_seconds": 9,
+      "fade_ms": 40,
+      "match_level": true
+    }
+  },
+  "10": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "9",
+        0
+      ],
+      "filename_prefix": "audio/extend",
+      "format": "wav"
+    }
+  }
+}

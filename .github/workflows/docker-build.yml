@@ -123,6 +123,10 @@ jobs:
       - name: Custom-node registration
         run: python -m pytest -v -s --timeout=900 tests/custom_nodes/test_installed_node_registration.py
       - name: Unit and CUDA tests
+        # Keep CPU tensor ops single-threaded through fixture teardown on the NVIDIA image.
+        env:
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
         run: |
           pytest -v --timeout=900 \
             tests/unit \

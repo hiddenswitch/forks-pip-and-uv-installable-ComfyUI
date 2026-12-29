@@ -1,0 +1,63 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "vocals.wav"
+    }
+  },
+  "2": {
+    "class_type": "SoulXScoreLoader",
+    "inputs": {
+      "model_name": "soulx_svs.safetensors"
+    }
+  },
+  "3": {
+    "class_type": "SoulXSing",
+    "inputs": {
+      "model": [
+        "2",
+        0
+      ],
+      "reference": [
+        "1",
+        0
+      ],
+      "reference_score": "{\"duration\": \"1.22 0.26 0.52 0.58 0.56 0.76 0.94\", \"phoneme\": \"<SP> en_DH-AH0 en_S-IH1-T-IY0 en_L-AY1-T-S en_AA1-R en_T-ER1-N-IH0-NG en_B-L-UW1\", \"note_pitch\": \"0 67 69 67 65 64 62\", \"note_type\": \"1 2 2 2 2 2 2\"}",
+      "target_score": [
+        "6",
+        0
+      ],
+      "control": "score",
+      "steps": 32,
+      "guidance": 3,
+      "seed": 42
+    }
+  },
+  "4": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "3",
+        0
+      ],
+      "filename_prefix": "audio/soulx_score",
+      "format": "wav"
+    }
+  },
+  "5": {
+    "class_type": "MidiFromJson",
+    "inputs": {
+      "score": "{\"sample_rate\": 48000, \"samples\": 310080, \"notes\": [{\"start\": 11520, \"end\": 33600, \"pitch\": 60, \"velocity\": 90}, {\"start\": 33600, \"end\": 55680, \"pitch\": 62, \"velocity\": 90}, {\"start\": 55680, \"end\": 77760, \"pitch\": 64, \"velocity\": 90}, {\"start\": 77760, \"end\": 99840, \"pitch\": 65, \"velocity\": 90}, {\"start\": 99840, \"end\": 121920, \"pitch\": 67, \"velocity\": 90}, {\"start\": 121920, \"end\": 144000, \"pitch\": 65, \"velocity\": 90}, {\"start\": 144000, \"end\": 188160, \"pitch\": 64, \"velocity\": 90}, {\"start\": 188160, \"end\": 210240, \"pitch\": 62, \"velocity\": 90}, {\"start\": 210240, \"end\": 232320, \"pitch\": 64, \"velocity\": 90}, {\"start\": 232320, \"end\": 254400, \"pitch\": 62, \"velocity\": 90}, {\"start\": 254400, \"end\": 298560, \"pitch\": 60, \"velocity\": 90}], \"program\": 0, \"bpm\": 120}"
+    }
+  },
+  "6": {
+    "class_type": "SoulXMidiScore",
+    "inputs": {
+      "midi": [
+        "5",
+        0
+      ],
+      "phonemes": "en_S-EY1-L en_W-IH1-TH en_M-IY1 en_AH0 en_K-R-AO1-S en_DH-AH0 en_S-IY1 en_T-UW1 en_DH-AH0 en_M-UW1-N en_L-AY1-T"
+    }
+  }
+}

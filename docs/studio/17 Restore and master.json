@@ -1,0 +1,87 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "compressed.wav"
+    }
+  },
+  "2": {
+    "class_type": "ApolloLoader",
+    "inputs": {
+      "model_name": "apollo.safetensors"
+    }
+  },
+  "3": {
+    "class_type": "ApolloRestore",
+    "inputs": {
+      "model": [
+        "2",
+        0
+      ],
+      "audio": [
+        "1",
+        0
+      ],
+      "strength": 0.5,
+      "window_seconds": 8
+    }
+  },
+  "4": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "3",
+        0
+      ],
+      "filename_prefix": "audio/apollo",
+      "format": "wav"
+    }
+  },
+  "5": {
+    "class_type": "SonicMasterLoader",
+    "inputs": {
+      "model_name": "sonicmaster.safetensors"
+    }
+  },
+  "6": {
+    "class_type": "SonicMasterAudio",
+    "inputs": {
+      "model": [
+        "5",
+        0
+      ],
+      "audio": [
+        "3",
+        0
+      ],
+      "instruction": "Increase the clarity of this song by emphasizing treble frequencies.",
+      "steps": 10,
+      "guidance": 1,
+      "mix": 0.35
+    }
+  },
+  "7": {
+    "class_type": "MusicMaster",
+    "inputs": {
+      "audio": [
+        "6",
+        0
+      ],
+      "mode": "normalize and limit",
+      "target_lufs": -14,
+      "ceiling_dbtp": -1,
+      "release_ms": 100
+    }
+  },
+  "8": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "7",
+        0
+      ],
+      "format": "wav",
+      "filename_prefix": "audio/restored"
+    }
+  }
+}

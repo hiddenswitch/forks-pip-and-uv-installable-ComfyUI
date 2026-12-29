@@ -16,6 +16,8 @@ def variable_length(number):
 
 
 def encode_midi(score, pitch_bends=True):
+    if isinstance(score.get("smf"), bytes):
+        return score["smf"]
     tempo = round(60000000 / score["bpm"])
     rate = score["sample_rate"]
     program = score["program"]

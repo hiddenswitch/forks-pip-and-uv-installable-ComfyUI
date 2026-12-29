@@ -1,0 +1,536 @@
+{
+  "version": 1,
+  "workflows": [
+    {
+      "prompt": "01 Song from a brief.json",
+      "blueprint": "Studio 01 Song from a brief.json",
+      "nodes": [
+        "HeartCodecDecode",
+        "HeartCodecLoader",
+        "HeartMuLaGenerate",
+        "HeartMuLaLoader",
+        "MossMusic",
+        "MossMusicLoader",
+        "MusicMaster",
+        "SaveAudioAdvanced",
+        "SaveText"
+      ],
+      "inputs": [],
+      "models": [
+        "audio_encoders/heartmula_3b_hny.safetensors",
+        "audio_encoders/heartcodec_20260123.safetensors",
+        "audio_encoders/moss_music_8b.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "02 Two vocal takes.json",
+      "blueprint": "Studio 02 Two vocal takes.json",
+      "nodes": [
+        "CheckpointLoaderSimple",
+        "ConditioningZeroOut",
+        "EmptyAceMusicFlashLatentAudio",
+        "KSampler",
+        "SaveAudioAdvanced",
+        "TextEncodeAceMusicFlash",
+        "VAEDecodeAudio"
+      ],
+      "inputs": [],
+      "models": [
+        "checkpoints/ace_music_v1_flash_int8_convrot.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "03 Four synchronized stems.json",
+      "blueprint": "Studio 03 Four synchronized stems.json",
+      "nodes": [
+        "LoadAudio",
+        "SaveAudioStems",
+        "StemFissionLoader",
+        "StemFissionSeparate"
+      ],
+      "inputs": [
+        "heartmula.wav"
+      ],
+      "models": [
+        "audio_encoders/stem-fission-v1-Large.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "04 Twelve stems and MIDI.json",
+      "blueprint": "Studio 04 Twelve stems and MIDI.json",
+      "nodes": [
+        "BasicPitchLoader",
+        "DeFormerLoader",
+        "LoadAudio",
+        "SaveAudioStems",
+        "SaveStemMidi",
+        "StemFissionSeparate"
+      ],
+      "inputs": [
+        "heartmula.wav"
+      ],
+      "models": [
+        "audio_encoders/deformer_m.safetensors",
+        "audio_encoders/basic_pitch.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "05 Instrumental and dry vocal.json",
+      "blueprint": "Studio 05 Instrumental and dry vocal.json",
+      "nodes": [
+        "LoadAudio",
+        "SaveAudioAdvanced",
+        "SaveAudioStems",
+        "SelectAudioStem",
+        "StemFissionLoader",
+        "StemFissionSeparate"
+      ],
+      "inputs": [
+        "heartmula.wav"
+      ],
+      "models": [
+        "audio_encoders/stem-fission-v1-Large.safetensors",
+        "audio_encoders/stem-fission-dereverb-v1-Large.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "06 Change lyrics.json",
+      "blueprint": "Studio 06 Change lyrics.json",
+      "nodes": [
+        "AceStep15Edit",
+        "CLIPLoader",
+        "KSampler",
+        "LoadAudio",
+        "MusicClip",
+        "MusicMaster",
+        "MusicTimeline",
+        "RenderMusicTimeline",
+        "SaveAudioAdvanced",
+        "SaveAudioStems",
+        "SelectAudioStem",
+        "StemFissionLoader",
+        "StemFissionSeparate",
+        "UNETLoader",
+        "VAEDecodeAudio",
+        "VAEEncodeAudio",
+        "VAELoader"
+      ],
+      "inputs": [
+        "heartmula.wav"
+      ],
+      "models": [
+        "vae/ace_1.5_vae.safetensors",
+        "text_encoders/qwen_0.6b_ace15.safetensors",
+        "diffusion_models/acestep_v1.5_xl_base_bf16.safetensors",
+        "audio_encoders/stem-fission-v1-Large.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "07 Change genre.json",
+      "blueprint": "Studio 07 Change genre.json",
+      "nodes": [
+        "AceStep15Edit",
+        "CLIPLoader",
+        "KSampler",
+        "LoadAudio",
+        "MusicClip",
+        "MusicMaster",
+        "MusicTimeline",
+        "RenderMusicTimeline",
+        "SaveAudioAdvanced",
+        "SaveAudioStems",
+        "SelectAudioStem",
+        "StemFissionLoader",
+        "StemFissionSeparate",
+        "UNETLoader",
+        "VAEDecodeAudio",
+        "VAEEncodeAudio",
+        "VAELoader"
+      ],
+      "inputs": [
+        "heartmula.wav"
+      ],
+      "models": [
+        "vae/ace_1.5_vae.safetensors",
+        "text_encoders/qwen_0.6b_ace15.safetensors",
+        "diffusion_models/acestep_v1.5_xl_base_bf16.safetensors",
+        "audio_encoders/stem-fission-v1-Large.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "08 Extend an outro.json",
+      "blueprint": "Studio 08 Extend an outro.json",
+      "nodes": [
+        "AceStep15Edit",
+        "AudioPunchIn",
+        "CLIPLoader",
+        "KSampler",
+        "LoadAudio",
+        "SaveAudioAdvanced",
+        "UNETLoader",
+        "VAEDecodeAudio",
+        "VAEEncodeAudio",
+        "VAELoader"
+      ],
+      "inputs": [
+        "heartmula.wav"
+      ],
+      "models": [
+        "vae/ace_1.5_vae.safetensors",
+        "text_encoders/qwen_0.6b_ace15.safetensors",
+        "diffusion_models/acestep_v1.5_xl_base_bf16.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "09 Add vocals.json",
+      "blueprint": "Studio 09 Add vocals.json",
+      "nodes": [
+        "AceStep15Edit",
+        "CLIPLoader",
+        "KSampler",
+        "LoadAudio",
+        "MusicClip",
+        "MusicMaster",
+        "MusicTimeline",
+        "RenderMusicTimeline",
+        "SaveAudioAdvanced",
+        "SaveAudioStems",
+        "UNETLoader",
+        "VAEDecodeAudio",
+        "VAEEncodeAudio",
+        "VAELoader"
+      ],
+      "inputs": [
+        "instrumental.wav"
+      ],
+      "models": [
+        "vae/ace_1.5_vae.safetensors",
+        "text_encoders/qwen_0.6b_ace15.safetensors",
+        "diffusion_models/acestep_v1.5_xl_base_bf16.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "10 Back a vocal.json",
+      "blueprint": "Studio 10 Back a vocal.json",
+      "nodes": [
+        "AudioMerge",
+        "LoadAudio",
+        "MagentaAccompany",
+        "MagentaRTLoader",
+        "SaveAudioAdvanced"
+      ],
+      "inputs": [
+        "vocals.wav"
+      ],
+      "models": [
+        "audio_encoders/magenta_rt3.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "11 Sing a MIDI phrase.json",
+      "blueprint": "Studio 11 Sing a MIDI phrase.json",
+      "nodes": [
+        "LoadAudio",
+        "MidiFromJson",
+        "SaveAudioAdvanced",
+        "SoulXMidiScore",
+        "SoulXScoreLoader",
+        "SoulXSing"
+      ],
+      "inputs": [
+        "vocals.wav"
+      ],
+      "models": [
+        "audio_encoders/soulx_svs.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "12 Add a drum track.json",
+      "blueprint": "Studio 12 Add a drum track.json",
+      "nodes": [
+        "AudioMerge",
+        "LoadAudio",
+        "MagentaAccompany",
+        "MagentaRTLoader",
+        "SaveAudioAdvanced"
+      ],
+      "inputs": [
+        "heartmula.wav"
+      ],
+      "models": [
+        "audio_encoders/magenta_rt3.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "13 Beat matched mashup.json",
+      "blueprint": "Studio 13 Beat matched mashup.json",
+      "nodes": [
+        "AlignMusicBeats",
+        "BeatThisLoader",
+        "DetectMusicBeats",
+        "LoadAudio",
+        "MusicClip",
+        "MusicHarmonyAnalysis",
+        "MusicMaster",
+        "MusicTimeline",
+        "RenderMusicTimeline",
+        "SaveAudioAdvanced",
+        "SaveText",
+        "SelectAudioStem",
+        "StemFissionLoader",
+        "StemFissionSeparate"
+      ],
+      "inputs": [
+        "heartmula.wav",
+        "ace_flash.wav"
+      ],
+      "models": [
+        "audio_encoders/beat_this_final0.safetensors",
+        "audio_encoders/stem-fission-v1-Large.safetensors"
+      ],
+      "runtime": [
+        "Rubber Band >=3"
+      ]
+    },
+    {
+      "prompt": "14 Analyze and transcribe.json",
+      "blueprint": "Studio 14 Analyze and transcribe.json",
+      "nodes": [
+        "BeatThisLoader",
+        "DetectMusicBeats",
+        "HeartTranscriptorLoader",
+        "LoadAudio",
+        "MossMusic",
+        "MossMusicLoader",
+        "MusicHarmonyAnalysis",
+        "SaveText",
+        "TranscribeLyrics"
+      ],
+      "inputs": [
+        "heartmula.wav"
+      ],
+      "models": [
+        "audio_encoders/hearttranscriptor.safetensors",
+        "audio_encoders/beat_this_final0.safetensors",
+        "audio_encoders/moss_music_8b.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "15 Tempo locked loop.json",
+      "blueprint": "Studio 15 Tempo locked loop.json",
+      "nodes": [
+        "BeatThisLoader",
+        "CLIPLoader",
+        "CLIPTextEncode",
+        "CheckpointLoaderSimple",
+        "DetectMusicBeats",
+        "EmptyLatentAudio",
+        "KSampler",
+        "MusicLoop",
+        "SaveAudioAdvanced",
+        "VAEDecodeAudio"
+      ],
+      "inputs": [],
+      "models": [
+        "checkpoints/stable_audio_3_medium.safetensors",
+        "text_encoders/t5gemma_b_b_ul2.safetensors",
+        "audio_encoders/beat_this_final0.safetensors"
+      ],
+      "runtime": [
+        "Rubber Band >=3"
+      ]
+    },
+    {
+      "prompt": "16 Sound effect.json",
+      "blueprint": "Studio 16 Sound effect.json",
+      "nodes": [
+        "MossSoundEffect",
+        "MossSoundEffectLoader",
+        "SaveAudioAdvanced"
+      ],
+      "inputs": [],
+      "models": [
+        "audio_encoders/moss_sfx_v2.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "17 Restore and master.json",
+      "blueprint": "Studio 17 Restore and master.json",
+      "nodes": [
+        "ApolloLoader",
+        "ApolloRestore",
+        "LoadAudio",
+        "MusicMaster",
+        "SaveAudioAdvanced",
+        "SonicMasterAudio",
+        "SonicMasterLoader"
+      ],
+      "inputs": [
+        "compressed.wav"
+      ],
+      "models": [
+        "audio_encoders/apollo.safetensors",
+        "audio_encoders/sonicmaster.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "18 Score a video.json",
+      "blueprint": "Studio 18 Score a video.json",
+      "nodes": [
+        "CLIPLoader",
+        "CLIPTextEncode",
+        "CheckpointLoaderSimple",
+        "CreateVideo",
+        "EmptyLatentAudio",
+        "GetVideoComponents",
+        "KSampler",
+        "LoadVideo",
+        "MossSoundEffect",
+        "MossSoundEffectLoader",
+        "MusicClip",
+        "MusicMaster",
+        "MusicOneShot",
+        "MusicTimeline",
+        "MusicVideoCue",
+        "RenderMusicTimeline",
+        "SaveAudioAdvanced",
+        "SaveAudioStems",
+        "SaveVideo",
+        "TrimAudioDuration",
+        "VAEDecodeAudio"
+      ],
+      "inputs": [
+        "cues.mp4"
+      ],
+      "models": [
+        "checkpoints/stable_audio_3_medium.safetensors",
+        "text_encoders/t5gemma_b_b_ul2.safetensors",
+        "audio_encoders/moss_sfx_v2.safetensors"
+      ],
+      "runtime": []
+    },
+    {
+      "prompt": "19 Song to multitrack master.json",
+      "blueprint": "Studio 19 Song to multitrack master.json",
+      "nodes": [
+        "HeartCodecDecode",
+        "HeartCodecLoader",
+        "HeartMuLaGenerate",
+        "HeartMuLaLoader",
+        "MusicClip",
+        "MusicMaster",
+        "MusicTimeline",
+        "RenderMusicTimeline",
+        "SaveAudioAdvanced",
+        "SaveAudioStems",
+        "SelectAudioStem",
+        "StemFissionLoader",
+        "StemFissionSeparate"
+      ],
+      "inputs": [],
+      "models": [
+        "audio_encoders/heartmula_3b_hny.safetensors",
+        "audio_encoders/heartcodec_20260123.safetensors",
+        "audio_encoders/stem-fission-v1-Large.safetensors"
+      ],
+      "runtime": []
+    }
+  ],
+  "checkpoints": {
+    "audio_encoders/heartmula_3b_hny.safetensors": {
+      "bytes": 15762816504,
+      "sha256": "93c14433afe9e12d570fa5f7d7418b68440ab353b9c7875622465eba9135e4e5"
+    },
+    "audio_encoders/heartcodec_20260123.safetensors": {
+      "bytes": 6292283000,
+      "sha256": "6d4eaaed35045d9d3af88a1b8a82464284c80403ecb8b95d91f88443746855f4"
+    },
+    "audio_encoders/moss_music_8b.safetensors": {
+      "bytes": 18105037424,
+      "sha256": "4a4b564c6b137cf556ad1bfa3300a33d12403ca70f4f7eaa827e7fd7a711d048"
+    },
+    "checkpoints/ace_music_v1_flash_int8_convrot.safetensors": {
+      "bytes": 6916029163,
+      "sha256": "488199ccb20e60b094a89b4f0a1e3a1d490a474e82eafe81ccb7c8baaa7fa71f"
+    },
+    "audio_encoders/stem-fission-v1-Large.safetensors": {
+      "bytes": 4136402608,
+      "sha256": "5dae4ab6b1e1fd01961b4d8bf01e1f49f66a8cbaffee23f252bdf60fe4a4cb8c"
+    },
+    "audio_encoders/deformer_m.safetensors": {
+      "bytes": 609995072,
+      "sha256": "bb2133843792372f923b22983cdb15b82b34bf8a258ff7d8895fd25aed40af9b"
+    },
+    "audio_encoders/basic_pitch.safetensors": {
+      "bytes": 144108,
+      "sha256": "2ca61141cd67def9e5f53a1781acc753155cfc0ad2bc2458729f38d49a4320c7"
+    },
+    "audio_encoders/stem-fission-dereverb-v1-Large.safetensors": {
+      "bytes": 3634548272,
+      "sha256": "a1647d56d59967d74f489671adc14a8c036c6323e5bdad85f88461df029dbe01"
+    },
+    "vae/ace_1.5_vae.safetensors": {
+      "bytes": 337431732,
+      "sha256": "6de92e3a862acd287e08b024ac90f0783a8635451b728721a33ff03565bcb2bb"
+    },
+    "text_encoders/qwen_0.6b_ace15.safetensors": {
+      "bytes": 1191588248,
+      "sha256": "fd4590c82153b8ddb67e15a2e7aaa8afa8b83a858c8a9b82a4831063156aa7a7"
+    },
+    "diffusion_models/acestep_v1.5_xl_base_bf16.safetensors": {
+      "bytes": 9974719930,
+      "sha256": "56bf816fc9a69a5f45635e867b2ad742e1e648eb51fadb7d124cb8332d2e0940"
+    },
+    "audio_encoders/magenta_rt3.safetensors": {
+      "bytes": 9472983248,
+      "sha256": "1c2bd6935ad4c9f63d44dfc2706df9833d04c23faf580a03a26aad388a094b15"
+    },
+    "audio_encoders/soulx_svs.safetensors": {
+      "bytes": 2818006112,
+      "sha256": "68cb65f99b8d0da64254259b00c99e72d58f72d7e4304bc3fe590bf85eb27ca3"
+    },
+    "audio_encoders/beat_this_final0.safetensors": {
+      "bytes": 81030312,
+      "sha256": "2d774ecaead20fd9d4892304abf45408ddbe2328bc6aad1385d2d6be7d7ed271"
+    },
+    "audio_encoders/hearttranscriptor.safetensors": {
+      "bytes": 3058364824,
+      "sha256": "2903cdd11112a7dae4d592b308aafb2e345a7790646c4688d7c9c7e8bf2c7800"
+    },
+    "checkpoints/stable_audio_3_medium.safetensors": {
+      "bytes": 9222116660,
+      "sha256": "48d9c65e290e7bcd5194e0633bfc2424a59ee9683f5c2d58762d997b7d8ce0b5"
+    },
+    "text_encoders/t5gemma_b_b_ul2.safetensors": {
+      "bytes": 1187264003,
+      "sha256": "1e1eba25be8872edb0d3c6335c6658fd6388e7b14b60da6e454e404cfcd8150e"
+    },
+    "audio_encoders/moss_sfx_v2.safetensors": {
+      "bytes": 12861645788,
+      "sha256": "59bba5999772547fce4c3cb534dde24affa03d5c0d605ba6221ca1267e084711"
+    },
+    "audio_encoders/apollo.safetensors": {
+      "bytes": 66368504,
+      "sha256": "c01d06733f5db2f3e1cd2d953b5d62ef0bb483d09e14670e19147123b4b2d750"
+    },
+    "audio_encoders/sonicmaster.safetensors": {
+      "bytes": 4079134328,
+      "sha256": "ed451d763772a8da982f6c75bd678f71b6357da018f64e3f190a6b826c73d730"
+    }
+  }
+}

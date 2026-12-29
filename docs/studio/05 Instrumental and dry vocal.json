@@ -1,0 +1,82 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "heartmula.wav"
+    }
+  },
+  "2": {
+    "class_type": "StemFissionLoader",
+    "inputs": {
+      "model_name": "stem-fission-v1-Large.safetensors",
+      "quality": "highest",
+      "target": "vocals"
+    }
+  },
+  "3": {
+    "class_type": "StemFissionSeparate",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ],
+      "model": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "SelectAudioStem",
+    "inputs": {
+      "stems": [
+        "3",
+        0
+      ],
+      "stem": "vocals"
+    }
+  },
+  "5": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "4",
+        1
+      ],
+      "format": "wav",
+      "filename_prefix": "audio/instrumental"
+    }
+  },
+  "6": {
+    "class_type": "StemFissionLoader",
+    "inputs": {
+      "model_name": "stem-fission-dereverb-v1-Large.safetensors",
+      "quality": "highest",
+      "target": "all"
+    }
+  },
+  "7": {
+    "class_type": "StemFissionSeparate",
+    "inputs": {
+      "audio": [
+        "4",
+        0
+      ],
+      "model": [
+        "6",
+        0
+      ]
+    }
+  },
+  "8": {
+    "class_type": "SaveAudioStems",
+    "inputs": {
+      "stems": [
+        "7",
+        0
+      ],
+      "format": "wav",
+      "filename_prefix": "audio/dry"
+    }
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "heartmula.wav"
+    }
+  },
+  "2": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "ace_1.5_vae.safetensors"
+    }
+  },
+  "3": {
+    "class_type": "VAEEncodeAudio",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ],
+      "vae": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_0.6b_ace15.safetensors",
+      "type": "ace"
+    }
+  },
+  "5": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "acestep_v1.5_xl_base_bf16.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "6": {
+    "class_type": "AceStep15Edit",
+    "inputs": {
+      "clip": [
+        "4",
+        0
+      ],
+      "source": [
+        "3",
+        0
+      ],
+      "task": "cover",
+      "track": "vocals",
+      "caption": "Acoustic country, brisk banjo, flatpicked guitar, vocal harmony",
+      "lyrics": "[Verse]\nCity lights are turning blue\nOn the avenue we knew\n[Chorus]\nI can hear the evening train\nCalling out your name again",
+      "language": "en",
+      "start_seconds": 0,
+      "end_seconds": 36.4,
+      "extend_seconds": 6
+    }
+  },
+  "7": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "5",
+        0
+      ],
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "6",
+        1
+      ],
+      "latent_image": [
+        "6",
+        2
+      ],
+      "seed": 187,
+      "steps": 60,
+      "cfg": 3,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1
+    }
+  },
+  "8": {
+    "class_type": "VAEDecodeAudio",
+    "inputs": {
+      "samples": [
+        "7",
+        0
+      ],
+      "vae": [
+        "2",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "8",
+        0
+      ],
+      "filename_prefix": "audio/cover",
+      "format": "wav"
+    }
+  },
+  "11": {
+    "class_type": "StemFissionLoader",
+    "inputs": {
+      "model_name": "stem-fission-v1-Large.safetensors",
+      "quality": "highest",
+      "target": "vocals"
+    }
+  },
+  "12": {
+    "class_type": "StemFissionSeparate",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ],
+      "model": [
+        "11",
+        0
+      ]
+    }
+  },
+  "13": {
+    "class_type": "SelectAudioStem",
+    "inputs": {
+      "stems": [
+        "12",
+        0
+      ],
+      "stem": "vocals"
+    }
+  },
+  "14": {
+    "class_type": "StemFissionSeparate",
+    "inputs": {
+      "audio": [
+        "8",
+        0
+      ],
+      "model": [
+        "11",
+        0
+      ]
+    }
+  },
+  "15": {
+    "class_type": "SelectAudioStem",
+    "inputs": {
+      "stems": [
+        "14",
+        0
+      ],
+      "stem": "vocals"
+    }
+  },
+  "40": {
+    "class_type": "MusicTimeline",
+    "inputs": {
+      "sample_rate": 48000,
+      "bpm": 120,
+      "beats_per_bar": 4
+    }
+  },
+  "41": {
+    "class_type": "MusicClip",
+    "inputs": {
+      "arrangement": [
+        "40",
+        0
+      ],
+      "audio": [
+        "15",
+        1
+      ],
+      "track": "band",
+      "unit": "samples",
+      "start": 0,
+      "offset": 0,
+      "duration": 0,
+      "gain_db": -3,
+      "pan": 0,
+      "fade_in_ms": 0,
+      "fade_out_ms": 0,
+      "automation": "{}"
+    }
+  },
+  "42": {
+    "class_type": "MusicClip",
+    "inputs": {
+      "arrangement": [
+        "41",
+        0
+      ],
+      "audio": [
+        "13",
+        0
+      ],
+      "track": "lead",
+      "unit": "samples",
+      "start": 0,
+      "offset": 0,
+      "duration": 0,
+      "gain_db": -3,
+      "pan": 0,
+      "fade_in_ms": 0,
+      "fade_out_ms": 0,
+      "automation": "{}"
+    }
+  },
+  "43": {
+    "class_type": "RenderMusicTimeline",
+    "inputs": {
+      "arrangement": [
+        "42",
+        0
+      ],
+      "unit": "samples",
+      "duration": 0
+    }
+  },
+  "44": {
+    "class_type": "MusicMaster",
+    "inputs": {
+      "audio": [
+        "43",
+        0
+      ],
+      "mode": "normalize and limit",
+      "target_lufs": -14,
+      "ceiling_dbtp": -1,
+      "release_ms": 100
+    }
+  },
+  "45": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "44",
+        0
+      ],
+      "format": "wav",
+      "filename_prefix": "audio/country"
+    }
+  },
+  "46": {
+    "class_type": "SaveAudioStems",
+    "inputs": {
+      "stems": [
+        "43",
+        1
+      ],
+      "format": "wav",
+      "filename_prefix": "audio/country"
+    }
+  }
+}

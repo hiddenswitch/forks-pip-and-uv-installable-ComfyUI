@@ -52,14 +52,15 @@ class Frontend(nn.Module):
     def __init__(self, width):
         super().__init__()
         self.stem = nn.Module()
-        self.stem.bn1d = nn.BatchNorm1d(128)
+        # A singleton spatial axis lets the managed operation stage parameters and running statistics together.
+        self.stem.bn1d = ops.BatchNorm2d(128)
         self.stem.conv2d = ops.Conv2d(1, 32, (4, 3), (4, 1), (0, 1), bias=False)
         self.stem.bn2d = ops.BatchNorm2d(32)
         self.blocks = nn.Sequential(*(FrontBlock(n) for n in (32, 64, 128)))
         self.linear = ops.Linear(1024, width)
 
     def forward(self, x):
-        y = self.stem.bn1d(x.transpose(1, 2)).unsqueeze(1)
+        y = self.stem.bn1d(x.transpose(1, 2).unsqueeze(2)).transpose(1, 2)
         y = F.gelu(self.stem.bn2d(self.stem.conv2d(y)))
         return self.linear(self.blocks(y).flatten(1, 2).transpose(1, 2))
 

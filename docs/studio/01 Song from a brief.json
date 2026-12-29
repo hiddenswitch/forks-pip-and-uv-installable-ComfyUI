@@ -1,0 +1,114 @@
+{
+  "1": {
+    "class_type": "HeartMuLaLoader",
+    "inputs": {
+      "model_name": "heartmula_3b_hny.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "HeartMuLaGenerate",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "tags": "jazz,pop,piano,female vocal,upright bass,brushed drums",
+      "lyrics": [
+        "7",
+        0
+      ],
+      "seed": 42,
+      "max_seconds": 48,
+      "guidance": 1.5,
+      "top_k": 50,
+      "temperature": 1.0
+    }
+  },
+  "3": {
+    "class_type": "HeartCodecLoader",
+    "inputs": {
+      "model_name": "heartcodec_20260123.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "HeartCodecDecode",
+    "inputs": {
+      "codec": [
+        "3",
+        0
+      ],
+      "codes": [
+        "2",
+        0
+      ],
+      "seed": 45,
+      "steps": 10,
+      "guidance": 1.25
+    }
+  },
+  "5": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "4",
+        0
+      ],
+      "filename_prefix": "audio/heartmula",
+      "format": "wav"
+    }
+  },
+  "6": {
+    "class_type": "MossMusicLoader",
+    "inputs": {
+      "model_name": "moss_music_8b.safetensors"
+    }
+  },
+  "7": {
+    "class_type": "MossMusic",
+    "inputs": {
+      "model": [
+        "6",
+        0
+      ],
+      "instruction": "Write an original jazz pop lyric about the last ferry leaving at sunrise. Return only two short lines for [Verse] and two for [Chorus], no title or explanation.",
+      "max_tokens": 256,
+      "temperature": 0.75,
+      "seed": 187
+    }
+  },
+  "8": {
+    "class_type": "MusicMaster",
+    "inputs": {
+      "audio": [
+        "4",
+        0
+      ],
+      "mode": "normalize and limit",
+      "target_lufs": -14,
+      "ceiling_dbtp": -1,
+      "release_ms": 100
+    }
+  },
+  "9": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "8",
+        0
+      ],
+      "format": "wav",
+      "filename_prefix": "audio/ferry_master"
+    }
+  },
+  "10": {
+    "class_type": "SaveText",
+    "inputs": {
+      "text": [
+        "7",
+        0
+      ],
+      "filename_prefix": "lyrics/ferry",
+      "format": "txt"
+    }
+  }
+}

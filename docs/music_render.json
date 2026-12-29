@@ -1,0 +1,11 @@
+{
+ "1":{"class_type":"LoadMusicMidi","inputs":{"filename":"lead.mid"}},
+ "2":{"class_type":"RenderMusicMidi","inputs":{"midi":["1",0],"soundfont":"TimGM6mb.sf2","sample_rate":48000,"gain":0.35,"tail_seconds":2,"pitch_bends":true}},
+ "3":{"class_type":"SaveAudioAdvanced","inputs":{"audio":["2",0],"filename_prefix":"audio/midi_lead","format":"wav"}},
+ "4":{"class_type":"LoadAudio","inputs":{"audio":"heartmula.wav"}},
+ "5":{"class_type":"MuScriptorLoader","inputs":{"model_name":"muscriptor_large.safetensors"}},
+ "6":{"class_type":"MuScriptorTranscribe","inputs":{"model":["5",0],"audio":["4",0],"bpm":125}},
+ "7":{"class_type":"RenderMusicMidi","inputs":{"midi":["6",0],"soundfont":"TimGM6mb.sf2","sample_rate":48000,"gain":0.35,"tail_seconds":2,"pitch_bends":false}},
+ "8":{"class_type":"SaveAudioAdvanced","inputs":{"audio":["7",0],"filename_prefix":"audio/midi_band","format":"wav"}},
+ "9":{"class_type":"SaveMidi","inputs":{"midi":["6",0],"filename_prefix":"midi/band","pitch_bends":false}}
+}

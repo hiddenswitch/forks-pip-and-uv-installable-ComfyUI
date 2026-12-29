@@ -1,0 +1,44 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "vocals.wav"
+    }
+  },
+  "2": {
+    "class_type": "SoulXScoreLoader",
+    "inputs": {
+      "model_name": "soulx_svs.safetensors"
+    }
+  },
+  "3": {
+    "class_type": "SoulXSing",
+    "inputs": {
+      "model": [
+        "2",
+        0
+      ],
+      "reference": [
+        "1",
+        0
+      ],
+      "reference_score": "{\"duration\": \"1.22 0.26 0.52 0.58 0.56 0.76 0.94\", \"phoneme\": \"<SP> en_DH-AH0 en_S-IH1-T-IY0 en_L-AY1-T-S en_AA1-R en_T-ER1-N-IH0-NG en_B-L-UW1\", \"note_pitch\": \"0 67 69 67 65 64 62\", \"note_type\": \"1 2 2 2 2 2 2\"}",
+      "target_score": "{\"duration\": \"0.24 0.46 0.46 0.46 0.46 0.46 0.46 0.92 0.46 0.46 0.46 0.92 0.24\", \"phoneme\": \"<SP> en_S-EY1-L en_W-IH1-TH en_M-IY1 en_AH0 en_K-R-AO1-S en_DH-AH0 en_S-IY1 en_T-UW1 en_DH-AH0 en_M-UW1-N en_L-AY1-T <SP>\", \"note_pitch\": \"0 60 62 64 65 67 65 64 62 64 62 60 0\", \"note_type\": \"1 2 2 2 2 2 2 2 2 2 2 2 1\"}",
+      "control": "score",
+      "steps": 32,
+      "guidance": 3,
+      "seed": 42
+    }
+  },
+  "4": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "3",
+        0
+      ],
+      "filename_prefix": "audio/soulx_score",
+      "format": "wav"
+    }
+  }
+}

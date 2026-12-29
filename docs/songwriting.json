@@ -1,0 +1,12 @@
+{
+ "1":{"class_type":"MossMusicLoader","inputs":{"model_name":"moss_music_8b.safetensors"}},
+ "2":{"class_type":"LoadAudio","inputs":{"audio":"heartmula.wav"}},
+ "3":{"class_type":"LoadAudio","inputs":{"audio":"ace_flash.wav"}},
+ "4":{"class_type":"MusicStyleReference","inputs":{"model":["1",0],"audio":["2",0],"focus":"instrumentation"}},
+ "5":{"class_type":"MusicStyleReference","inputs":{"model":["1",0],"audio":["3",0],"focus":"rhythm and vocal style","previous":["4",0]}},
+ "6":{"class_type":"SongwritingAssistant","inputs":{"model":["1",0],"task":"style","language":"English","brief":"An intimate live recording, in under forty words.","lyrics":"","max_tokens":128,"temperature":0,"seed":42,"references":["5",0]}},
+ "7":{"class_type":"SongwritingAssistant","inputs":{"model":["1",0],"task":"translate","language":"Spanish","brief":"Two short lines, preserve the city imagery.","lyrics":"[Verse]\nCity lights are turning blue\nOn the avenue we knew","max_tokens":128,"temperature":0,"seed":42,"references":["5",0]}},
+ "8":{"class_type":"SaveText","inputs":{"text":["6",0],"filename_prefix":"music/style","format":"txt"}},
+ "9":{"class_type":"SaveText","inputs":{"text":["7",0],"filename_prefix":"music/spanish","format":"txt"}},
+ "10":{"class_type":"SaveText","inputs":{"text":["6",1],"filename_prefix":"music/references","format":"json"}}
+}

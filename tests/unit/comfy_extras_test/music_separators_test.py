@@ -302,6 +302,12 @@ def test_beat_tracking(tmp_path, monkeypatch, cpu):
     path = tmp_path / "beat_this_final1.safetensors"
     save_file(state, path, metadata={"beat_this": "final1"})
     tracker = beat_this.BeatTracker.load(str(path))
+    norm = tracker.patcher.model.frontend.stem.bn1d
+    assert norm.comfy_cast_weights
+    reference = torch.nn.BatchNorm1d(128).eval()
+    reference.load_state_dict(norm.state_dict())
+    x = torch.randn(2, 128, 30)
+    torch.testing.assert_close(norm(x.unsqueeze(2)).squeeze(2), reference(x))
     prediction = tracker.predict(torch.zeros(22050))
     assert prediction.shape == (2, 51) and torch.isfinite(prediction).all()
     audio = {"sample_rate": 44100, "waveform": torch.zeros(1, 2, 44100)}
@@ -476,3 +482,18 @@ def test_score_roles():
     )
     notes, drums, chords = cover.lead_sheet(score, 0, 128, 1)
     assert notes.sum() == 0 and drums[0, 38] == 1 and chords[:, 4].sum() == 2
+
+
+def test_audio_model_retains_checkpoint_mapping(monkeypatch):
+    from comfy import memory_management, storage
+    from comfy.ldm.audio.managed import managed
+
+    state = torch.nn.Linear(4, 8).state_dict()
+    memory_management.mark_file_backed(state["weight"])
+    monkeypatch.setattr(storage, "state_dict_fast_disk", lambda values: values is state)
+    with torch.device("meta"):
+        network = torch.nn.Linear(4, 8)
+    patcher = managed(network, state)
+    assert patcher.fast_disk
+    assert network._comfy_file_backing["weight"].data_ptr() == state["weight"].data_ptr()
+    assert "bias" not in network._comfy_file_backing

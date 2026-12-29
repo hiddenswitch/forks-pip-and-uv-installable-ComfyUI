@@ -17,3 +17,7 @@ python tools/convert_stem_fission.py . "beat_this_$variant" --destination models
 ## Validation
 
 On an RTX A5000 with an 82.04-second YuE2 folk recording, all three native models reproduced every reference beat and downbeat timestamp from the same mono input. Models final0 and final1 returned 115 beats and final2 returned 114. All three returned 30 downbeats, an estimated 85.71 BPM and four beats per bar. Agreement with the model implementation does not establish ground truth. The offline graph with final0 preserved the source samples exactly in the 533,760-sample stereo cut starting at sample 8,640 at 48 kHz.
+
+## Offload check
+
+On a 36.4 s 48 kHz recording, final0 produced the same 75 beat positions and downbeat grid on an RTX A5000 in normal, low VRAM and no VRAM modes. The first prediction including checkpoint load took 0.72–0.76 s in low and no VRAM modes. Warm predictions took 0.09–0.12 s. Peak allocated CUDA memory measured 158 MiB in normal and low VRAM modes and 81 MiB with no weights kept resident. A forced interruption followed by another prediction returned the identical grid in all three modes. Measurements exclude audio decoding and resampling.

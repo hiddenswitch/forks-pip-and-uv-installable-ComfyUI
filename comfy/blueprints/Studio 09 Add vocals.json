@@ -1,0 +1,1396 @@
+{
+  "revision": 0,
+  "last_node_id": 47,
+  "last_link_id": 19,
+  "nodes": [
+    {
+      "id": 47,
+      "type": "f3a0b603-6f11-5f78-bfa9-17880ab6b188",
+      "pos": [
+        80,
+        120
+      ],
+      "size": [
+        480,
+        990
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "proxyWidgets": [
+          [
+            "1",
+            "audio"
+          ],
+          [
+            "6",
+            "task"
+          ],
+          [
+            "6",
+            "track"
+          ],
+          [
+            "6",
+            "caption"
+          ],
+          [
+            "6",
+            "lyrics"
+          ],
+          [
+            "7",
+            "seed"
+          ],
+          [
+            "40",
+            "bpm"
+          ],
+          [
+            "41",
+            "track"
+          ],
+          [
+            "42",
+            "track"
+          ]
+        ]
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [],
+  "version": 0.4,
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "f3a0b603-6f11-5f78-bfa9-17880ab6b188",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 47,
+          "lastLinkId": 19,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Studio 09 Add vocals",
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            -260,
+            0,
+            125,
+            80
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            4860,
+            0,
+            125,
+            80
+          ]
+        },
+        "inputs": [],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "LoadAudio",
+            "pos": [
+              0,
+              0
+            ],
+            "size": [
+              454,
+              290
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "audio"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  1,
+                  13
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "LoadAudio"
+            },
+            "widgets_values": [
+              "instrumental.wav"
+            ]
+          },
+          {
+            "id": 2,
+            "type": "VAELoader",
+            "pos": [
+              0,
+              382
+            ],
+            "size": [
+              454,
+              170
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "vae_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "vae_name"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "VAE",
+                "type": "VAE",
+                "slot_index": 0,
+                "links": [
+                  2,
+                  10
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "VAELoader"
+            },
+            "widgets_values": [
+              "ace_1.5_vae.safetensors"
+            ]
+          },
+          {
+            "id": 3,
+            "type": "VAEEncodeAudio",
+            "pos": [
+              540,
+              0
+            ],
+            "size": [
+              454,
+              200
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 1
+              },
+              {
+                "name": "vae",
+                "type": "VAE",
+                "link": 2
+              }
+            ],
+            "outputs": [
+              {
+                "name": "LATENT",
+                "type": "LATENT",
+                "slot_index": 0,
+                "links": [
+                  4
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "VAEEncodeAudio"
+            },
+            "widgets_values": []
+          },
+          {
+            "id": 4,
+            "type": "CLIPLoader",
+            "pos": [
+              0,
+              644
+            ],
+            "size": [
+              454,
+              230
+            ],
+            "flags": {},
+            "order": 3,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "clip_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "clip_name"
+                }
+              },
+              {
+                "name": "type",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "type"
+                }
+              },
+              {
+                "name": "device",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "device"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "CLIP",
+                "type": "CLIP",
+                "slot_index": 0,
+                "links": [
+                  3
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "CLIPLoader"
+            },
+            "widgets_values": [
+              "qwen_0.6b_ace15.safetensors",
+              "ace",
+              "default"
+            ]
+          },
+          {
+            "id": 5,
+            "type": "UNETLoader",
+            "pos": [
+              0,
+              966
+            ],
+            "size": [
+              454,
+              200
+            ],
+            "flags": {},
+            "order": 4,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "unet_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "unet_name"
+                }
+              },
+              {
+                "name": "weight_dtype",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "weight_dtype"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "MODEL",
+                "type": "MODEL",
+                "slot_index": 0,
+                "links": [
+                  5
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "UNETLoader"
+            },
+            "widgets_values": [
+              "acestep_v1.5_xl_base_bf16.safetensors",
+              "default"
+            ]
+          },
+          {
+            "id": 6,
+            "type": "AceStep15Edit",
+            "pos": [
+              1080,
+              0
+            ],
+            "size": [
+              454,
+              740
+            ],
+            "flags": {},
+            "order": 5,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "clip",
+                "type": "CLIP",
+                "link": 3
+              },
+              {
+                "name": "source",
+                "type": "LATENT",
+                "link": 4
+              },
+              {
+                "name": "task",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "task"
+                }
+              },
+              {
+                "name": "track",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "track"
+                }
+              },
+              {
+                "name": "caption",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "caption"
+                }
+              },
+              {
+                "name": "lyrics",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "lyrics"
+                }
+              },
+              {
+                "name": "start_seconds",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "start_seconds"
+                }
+              },
+              {
+                "name": "end_seconds",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "end_seconds"
+                }
+              },
+              {
+                "name": "extend_seconds",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "extend_seconds"
+                }
+              },
+              {
+                "name": "language",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "language"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "positive",
+                "type": "CONDITIONING",
+                "slot_index": 0,
+                "links": [
+                  6
+                ]
+              },
+              {
+                "name": "negative",
+                "type": "CONDITIONING",
+                "slot_index": 1,
+                "links": [
+                  7
+                ]
+              },
+              {
+                "name": "LATENT",
+                "type": "LATENT",
+                "slot_index": 2,
+                "links": [
+                  8
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "AceStep15Edit"
+            },
+            "widgets_values": [
+              "lego",
+              "vocals",
+              "Intimate jazz pop, syncopated piano, warm clear female singing, upright bass and brushed drums",
+              "[Verse]\nHarbor lights are shining gold\nAll the stories left untold\n[Chorus]\nCatch the ferry with the tide\nI will meet you on the other side",
+              0,
+              36.4,
+              6,
+              "en"
+            ]
+          },
+          {
+            "id": 7,
+            "type": "KSampler",
+            "pos": [
+              1620,
+              0
+            ],
+            "size": [
+              454,
+              440
+            ],
+            "flags": {},
+            "order": 6,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model",
+                "type": "MODEL",
+                "link": 5
+              },
+              {
+                "name": "seed",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "seed"
+                }
+              },
+              {
+                "name": "steps",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "steps"
+                }
+              },
+              {
+                "name": "cfg",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "cfg"
+                }
+              },
+              {
+                "name": "sampler_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "sampler_name"
+                }
+              },
+              {
+                "name": "scheduler",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "scheduler"
+                }
+              },
+              {
+                "name": "positive",
+                "type": "CONDITIONING",
+                "link": 6
+              },
+              {
+                "name": "negative",
+                "type": "CONDITIONING",
+                "link": 7
+              },
+              {
+                "name": "latent_image",
+                "type": "LATENT",
+                "link": 8
+              },
+              {
+                "name": "denoise",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "denoise"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "LATENT",
+                "type": "LATENT",
+                "slot_index": 0,
+                "links": [
+                  9
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "KSampler"
+            },
+            "widgets_values": [
+              187,
+              "fixed",
+              60,
+              3,
+              "euler",
+              "simple",
+              1
+            ]
+          },
+          {
+            "id": 8,
+            "type": "VAEDecodeAudio",
+            "pos": [
+              2160,
+              0
+            ],
+            "size": [
+              454,
+              200
+            ],
+            "flags": {},
+            "order": 7,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "samples",
+                "type": "LATENT",
+                "link": 9
+              },
+              {
+                "name": "vae",
+                "type": "VAE",
+                "link": 10
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  11,
+                  15
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "VAEDecodeAudio"
+            },
+            "widgets_values": []
+          },
+          {
+            "id": 10,
+            "type": "SaveAudioAdvanced",
+            "pos": [
+              2700,
+              0
+            ],
+            "size": [
+              454,
+              350
+            ],
+            "flags": {},
+            "order": 8,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 11
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMFY_DYNAMICCOMBO_V3",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SaveAudioAdvanced"
+            },
+            "widgets_values": [
+              "audio/lego",
+              "wav"
+            ]
+          },
+          {
+            "id": 40,
+            "type": "MusicTimeline",
+            "pos": [
+              0,
+              1258
+            ],
+            "size": [
+              454,
+              230
+            ],
+            "flags": {},
+            "order": 9,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "sample_rate",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "sample_rate"
+                }
+              },
+              {
+                "name": "bpm",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "bpm"
+                }
+              },
+              {
+                "name": "beats_per_bar",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "beats_per_bar"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO_TIMELINE",
+                "type": "AUDIO_TIMELINE",
+                "slot_index": 0,
+                "links": [
+                  12
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MusicTimeline"
+            },
+            "widgets_values": [
+              48000,
+              120,
+              4
+            ]
+          },
+          {
+            "id": 41,
+            "type": "MusicClip",
+            "pos": [
+              540,
+              292
+            ],
+            "size": [
+              454,
+              620
+            ],
+            "flags": {},
+            "order": 10,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "arrangement",
+                "type": "AUDIO_TIMELINE",
+                "link": 12
+              },
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 13
+              },
+              {
+                "name": "track",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "track"
+                }
+              },
+              {
+                "name": "unit",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "unit"
+                }
+              },
+              {
+                "name": "start",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "start"
+                }
+              },
+              {
+                "name": "offset",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "offset"
+                }
+              },
+              {
+                "name": "duration",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "duration"
+                }
+              },
+              {
+                "name": "gain_db",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "gain_db"
+                }
+              },
+              {
+                "name": "pan",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "pan"
+                }
+              },
+              {
+                "name": "fade_in_ms",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "fade_in_ms"
+                }
+              },
+              {
+                "name": "fade_out_ms",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "fade_out_ms"
+                }
+              },
+              {
+                "name": "automation",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "automation"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO_TIMELINE",
+                "type": "AUDIO_TIMELINE",
+                "slot_index": 0,
+                "links": [
+                  14
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MusicClip"
+            },
+            "widgets_values": [
+              "band",
+              "samples",
+              0,
+              0,
+              0,
+              -3,
+              0,
+              0,
+              0,
+              "{}"
+            ]
+          },
+          {
+            "id": 42,
+            "type": "MusicClip",
+            "pos": [
+              2700,
+              442
+            ],
+            "size": [
+              454,
+              620
+            ],
+            "flags": {},
+            "order": 11,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "arrangement",
+                "type": "AUDIO_TIMELINE",
+                "link": 14
+              },
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 15
+              },
+              {
+                "name": "track",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "track"
+                }
+              },
+              {
+                "name": "unit",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "unit"
+                }
+              },
+              {
+                "name": "start",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "start"
+                }
+              },
+              {
+                "name": "offset",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "offset"
+                }
+              },
+              {
+                "name": "duration",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "duration"
+                }
+              },
+              {
+                "name": "gain_db",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "gain_db"
+                }
+              },
+              {
+                "name": "pan",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "pan"
+                }
+              },
+              {
+                "name": "fade_in_ms",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "fade_in_ms"
+                }
+              },
+              {
+                "name": "fade_out_ms",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "fade_out_ms"
+                }
+              },
+              {
+                "name": "automation",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "automation"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO_TIMELINE",
+                "type": "AUDIO_TIMELINE",
+                "slot_index": 0,
+                "links": [
+                  16
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MusicClip"
+            },
+            "widgets_values": [
+              "lead",
+              "samples",
+              0,
+              0,
+              0,
+              -3,
+              0,
+              0,
+              0,
+              "{}"
+            ]
+          },
+          {
+            "id": 43,
+            "type": "RenderMusicTimeline",
+            "pos": [
+              3240,
+              0
+            ],
+            "size": [
+              454,
+              260
+            ],
+            "flags": {},
+            "order": 12,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "arrangement",
+                "type": "AUDIO_TIMELINE",
+                "link": 16
+              },
+              {
+                "name": "unit",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "unit"
+                }
+              },
+              {
+                "name": "duration",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "duration"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "mix",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  17
+                ]
+              },
+              {
+                "name": "tracks",
+                "type": "AUDIO_STEMS",
+                "slot_index": 1,
+                "links": [
+                  19
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "RenderMusicTimeline"
+            },
+            "widgets_values": [
+              "samples",
+              0
+            ]
+          },
+          {
+            "id": 44,
+            "type": "MusicMaster",
+            "pos": [
+              3780,
+              0
+            ],
+            "size": [
+              454,
+              320
+            ],
+            "flags": {},
+            "order": 13,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 17
+              },
+              {
+                "name": "mode",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "mode"
+                }
+              },
+              {
+                "name": "target_lufs",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "target_lufs"
+                }
+              },
+              {
+                "name": "ceiling_dbtp",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "ceiling_dbtp"
+                }
+              },
+              {
+                "name": "release_ms",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "release_ms"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  18
+                ]
+              },
+              {
+                "name": "report_json",
+                "type": "STRING",
+                "slot_index": 1,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MusicMaster"
+            },
+            "widgets_values": [
+              "normalize and limit",
+              -14,
+              -1,
+              100
+            ]
+          },
+          {
+            "id": 45,
+            "type": "SaveAudioAdvanced",
+            "pos": [
+              4320,
+              0
+            ],
+            "size": [
+              454,
+              350
+            ],
+            "flags": {},
+            "order": 14,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 18
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMFY_DYNAMICCOMBO_V3",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SaveAudioAdvanced"
+            },
+            "widgets_values": [
+              "audio/new_voice",
+              "wav"
+            ]
+          },
+          {
+            "id": 46,
+            "type": "SaveAudioStems",
+            "pos": [
+              3780,
+              412
+            ],
+            "size": [
+              454,
+              320
+            ],
+            "flags": {},
+            "order": 15,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "stems",
+                "type": "AUDIO_STEMS",
+                "link": 19
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [],
+            "properties": {
+              "Node name for S&R": "SaveAudioStems"
+            },
+            "widgets_values": [
+              "audio/new_voice",
+              "wav"
+            ]
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": 1,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 0,
+            "type": "AUDIO"
+          },
+          {
+            "id": 2,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 1,
+            "type": "VAE"
+          },
+          {
+            "id": 3,
+            "origin_id": 4,
+            "origin_slot": 0,
+            "target_id": 6,
+            "target_slot": 0,
+            "type": "CLIP"
+          },
+          {
+            "id": 4,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 6,
+            "target_slot": 1,
+            "type": "LATENT"
+          },
+          {
+            "id": 5,
+            "origin_id": 5,
+            "origin_slot": 0,
+            "target_id": 7,
+            "target_slot": 0,
+            "type": "MODEL"
+          },
+          {
+            "id": 6,
+            "origin_id": 6,
+            "origin_slot": 0,
+            "target_id": 7,
+            "target_slot": 6,
+            "type": "CONDITIONING"
+          },
+          {
+            "id": 7,
+            "origin_id": 6,
+            "origin_slot": 1,
+            "target_id": 7,
+            "target_slot": 7,
+            "type": "CONDITIONING"
+          },
+          {
+            "id": 8,
+            "origin_id": 6,
+            "origin_slot": 2,
+            "target_id": 7,
+            "target_slot": 8,
+            "type": "LATENT"
+          },
+          {
+            "id": 9,
+            "origin_id": 7,
+            "origin_slot": 0,
+            "target_id": 8,
+            "target_slot": 0,
+            "type": "LATENT"
+          },
+          {
+            "id": 10,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 8,
+            "target_slot": 1,
+            "type": "VAE"
+          },
+          {
+            "id": 11,
+            "origin_id": 8,
+            "origin_slot": 0,
+            "target_id": 10,
+            "target_slot": 0,
+            "type": "AUDIO"
+          },
+          {
+            "id": 12,
+            "origin_id": 40,
+            "origin_slot": 0,
+            "target_id": 41,
+            "target_slot": 0,
+            "type": "AUDIO_TIMELINE"
+          },
+          {
+            "id": 13,
+            "origin_id": 1,
+            "origin_slot": 0,
+            "target_id": 41,
+            "target_slot": 1,
+            "type": "AUDIO"
+          },
+          {
+            "id": 14,
+            "origin_id": 41,
+            "origin_slot": 0,
+            "target_id": 42,
+            "target_slot": 0,
+            "type": "AUDIO_TIMELINE"
+          },
+          {
+            "id": 15,
+            "origin_id": 8,
+            "origin_slot": 0,
+            "target_id": 42,
+            "target_slot": 1,
+            "type": "AUDIO"
+          },
+          {
+            "id": 16,
+            "origin_id": 42,
+            "origin_slot": 0,
+            "target_id": 43,
+            "target_slot": 0,
+            "type": "AUDIO_TIMELINE"
+          },
+          {
+            "id": 17,
+            "origin_id": 43,
+            "origin_slot": 0,
+            "target_id": 44,
+            "target_slot": 0,
+            "type": "AUDIO"
+          },
+          {
+            "id": 18,
+            "origin_id": 44,
+            "origin_slot": 0,
+            "target_id": 45,
+            "target_slot": 0,
+            "type": "AUDIO"
+          },
+          {
+            "id": 19,
+            "origin_id": 43,
+            "origin_slot": 1,
+            "target_id": 46,
+            "target_slot": 0,
+            "type": "AUDIO_STEMS"
+          }
+        ],
+        "extra": {},
+        "category": "Audio/Music Studio",
+        "description": "Open to edit the signal chain. Outputs are written to the local output folder."
+      }
+    ]
+  },
+  "extra": {}
+}

@@ -1,0 +1,13 @@
+# Multitrack production
+
+Queue [studio_mix.json](studio_mix.json) with a song named `heartmula.wav` and a synchronized vocal take named `harmony.wav`. Stage Stem Fission Large for the separation pass. The graph exports a band, lead and automated harmony plus the unmastered sum and a listening master. Keep the WAVs for floating-point editing. A stereo 48 kHz minute occupies about 23 MB per track before workspace and caching.
+
+Start a timeline at the delivery rate. Each Place Audio Clip creates a new timeline so you can branch for alternate mixes. Reuse a track name for overdubs. Start is the destination position and offset skips source audio. Zero duration takes the remainder. Times start at zero and round to the nearest sample. The beat and bar options use the project’s constant tempo. Render duration zero ends at the last clip. An explicit duration trims or pads the program.
+
+For a linear crossfade, overlap two clips by the fade length and set matching outgoing and incoming fades in milliseconds. The pan control attenuates the opposite channel. Mono clips feed both channels at unity in the center. Automation uses clip-relative positions in the selected unit. For instance, `{"gain_db":[[0,-18],[8,-6]],"pan":[[0,-1],[16,1]]}` ramps gain in dB and pans across the stereo field. Each curve replaces its static setting and holds its endpoint values.
+
+Chain inserts before placing a clip, or render a submix and route that audio into another timeline. For ducking, feed the vocal to the compressor’s sidechain and the band to the audio input. Pad the source for delay and reverb tails. A supplied convolution impulse retains its recorded gain. The built-in diffuse impulse has unit energy. Saturation and limiting deliberately alter peaks. The mixer does no automatic gain adjustment.
+
+The meter uses [De Man K weighting](https://github.com/csteinmetz1/pyloudnorm/blob/master/pyloudnorm/iirfilter.py), [absolute and relative gating](https://github.com/csteinmetz1/pyloudnorm/blob/master/pyloudnorm/meter.py) and fourfold sinc interpolation for estimated true peak. Clips shorter than 400 ms receive zero padding for measurement. Silence yields null levels. Normalize caps gain to protect headroom. Normalize and limit applies the requested gain before a linked limiter, so loudness may finish below target. Both allow 0.15 dB for differences between peak meters. Check the delivered encode independently.
+
+On the 36.4 s HeartMuLa and SoulX-Singer example, all three 48 kHz stereo WAVs summed exactly to the exported mix in float32. FFmpeg ebur128 measured the master at −14.0 LUFS, 5.2 LU range and −1.1 dBTP. Three more renders from HeartMuLa, SonicMaster and ACE Flash measured −14.0 to −14.1 LUFS and −1.1 to −1.2 dBTP with the same settings.

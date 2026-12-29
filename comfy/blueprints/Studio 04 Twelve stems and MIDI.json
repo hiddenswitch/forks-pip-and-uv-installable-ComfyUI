@@ -1,0 +1,442 @@
+{
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 7,
+      "type": "155d0f2c-5de2-521d-bd8e-4f7f1bfe613d",
+      "pos": [
+        80,
+        120
+      ],
+      "size": [
+        480,
+        360
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "proxyWidgets": [
+          [
+            "1",
+            "audio"
+          ],
+          [
+            "5",
+            "bpm"
+          ]
+        ]
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [],
+  "version": 0.4,
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "155d0f2c-5de2-521d-bd8e-4f7f1bfe613d",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 7,
+          "lastLinkId": 5,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Studio 04 Twelve stems and MIDI",
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            -260,
+            0,
+            125,
+            80
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            1620,
+            0,
+            125,
+            80
+          ]
+        },
+        "inputs": [],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "LoadAudio",
+            "pos": [
+              0,
+              0
+            ],
+            "size": [
+              454,
+              290
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "audio"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  2
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "LoadAudio"
+            },
+            "widgets_values": [
+              "heartmula.wav"
+            ]
+          },
+          {
+            "id": 2,
+            "type": "DeFormerLoader",
+            "pos": [
+              0,
+              382
+            ],
+            "size": [
+              454,
+              230
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "model_name"
+                }
+              },
+              {
+                "name": "target",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "target"
+                }
+              },
+              {
+                "name": "precision",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "precision"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STEM_FISSION",
+                "type": "STEM_FISSION",
+                "slot_index": 0,
+                "links": [
+                  1
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "DeFormerLoader"
+            },
+            "widgets_values": [
+              "deformer_m.safetensors",
+              "all",
+              "default"
+            ]
+          },
+          {
+            "id": 3,
+            "type": "StemFissionSeparate",
+            "pos": [
+              540,
+              0
+            ],
+            "size": [
+              454,
+              200
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model",
+                "type": "STEM_FISSION",
+                "link": 1
+              },
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 2
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO_STEMS",
+                "type": "AUDIO_STEMS",
+                "slot_index": 0,
+                "links": [
+                  4,
+                  5
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "StemFissionSeparate"
+            },
+            "widgets_values": []
+          },
+          {
+            "id": 4,
+            "type": "BasicPitchLoader",
+            "pos": [
+              0,
+              704
+            ],
+            "size": [
+              454,
+              170
+            ],
+            "flags": {},
+            "order": 3,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "model_name"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "BASIC_PITCH",
+                "type": "BASIC_PITCH",
+                "slot_index": 0,
+                "links": [
+                  3
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "BasicPitchLoader"
+            },
+            "widgets_values": [
+              "basic_pitch.safetensors"
+            ]
+          },
+          {
+            "id": 5,
+            "type": "SaveStemMidi",
+            "pos": [
+              1080,
+              0
+            ],
+            "size": [
+              454,
+              470
+            ],
+            "flags": {},
+            "order": 4,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model",
+                "type": "BASIC_PITCH",
+                "link": 3
+              },
+              {
+                "name": "stems",
+                "type": "AUDIO_STEMS",
+                "link": 4
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "pitch_bends",
+                "type": "BOOLEAN",
+                "link": null,
+                "widget": {
+                  "name": "pitch_bends"
+                }
+              },
+              {
+                "name": "bpm",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "bpm"
+                }
+              },
+              {
+                "name": "onset_threshold",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "onset_threshold"
+                }
+              },
+              {
+                "name": "frame_threshold",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "frame_threshold"
+                }
+              },
+              {
+                "name": "minimum_ms",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "minimum_ms"
+                }
+              }
+            ],
+            "outputs": [],
+            "properties": {
+              "Node name for S&R": "SaveStemMidi"
+            },
+            "widgets_values": [
+              "midi/deformer",
+              true,
+              120,
+              0.5,
+              0.3,
+              127.7
+            ]
+          },
+          {
+            "id": 6,
+            "type": "SaveAudioStems",
+            "pos": [
+              1080,
+              562
+            ],
+            "size": [
+              454,
+              320
+            ],
+            "flags": {},
+            "order": 5,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "stems",
+                "type": "AUDIO_STEMS",
+                "link": 5
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [],
+            "properties": {
+              "Node name for S&R": "SaveAudioStems"
+            },
+            "widgets_values": [
+              "audio/twelve",
+              "wav"
+            ]
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 0,
+            "type": "STEM_FISSION"
+          },
+          {
+            "id": 2,
+            "origin_id": 1,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 1,
+            "type": "AUDIO"
+          },
+          {
+            "id": 3,
+            "origin_id": 4,
+            "origin_slot": 0,
+            "target_id": 5,
+            "target_slot": 0,
+            "type": "BASIC_PITCH"
+          },
+          {
+            "id": 4,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 5,
+            "target_slot": 1,
+            "type": "AUDIO_STEMS"
+          },
+          {
+            "id": 5,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 6,
+            "target_slot": 0,
+            "type": "AUDIO_STEMS"
+          }
+        ],
+        "extra": {},
+        "category": "Audio/Music Studio",
+        "description": "Open to edit the signal chain. Outputs are written to the local output folder."
+      }
+    ]
+  },
+  "extra": {}
+}

@@ -194,9 +194,10 @@ def _cleanup(invalidate_nodes=True, unload_models=True):
     except (LookupError, AttributeError):
         pass
     from .. import model_management
+    # Drop unreachable prompt cycles before offload can copy their device weights back into host RAM.
+    gc.collect()
     if unload_models:
         model_management.unload_all_models()
-    gc.collect()
     try:
         model_management.soft_empty_cache()
     except:

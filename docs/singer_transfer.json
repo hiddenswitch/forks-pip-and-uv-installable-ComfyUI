@@ -1,0 +1,20 @@
+{
+  "1":{"class_type":"LoadAudio","inputs":{"audio":"vocals.wav"}},
+  "2":{"class_type":"LoadAudio","inputs":{"audio":"minimax3.wav"}},
+  "3":{"class_type":"TrimAudioDuration","inputs":{"audio":["2",0],"start_index":10,"duration":8}},
+  "4":{"class_type":"StemFissionLoader","inputs":{"model_name":"stem-fission-v1-Large.safetensors","target":"vocals","quality":"highest"}},
+  "5":{"class_type":"StemFissionSeparate","inputs":{"model":["4",0],"audio":["3",0]}},
+  "6":{"class_type":"SelectAudioStem","inputs":{"stems":["5",0],"stem":"vocals"}},
+  "7":{"class_type":"RMVPELoader","inputs":{"model_name":"rmvpe.safetensors"}},
+  "8":{"class_type":"VocalPitch","inputs":{"model":["7",0],"audio":["1",0],"threshold":0.03}},
+  "9":{"class_type":"VocalPitch","inputs":{"model":["7",0],"audio":["6",0],"threshold":0.03}},
+  "10":{"class_type":"SingerTransferLoader","inputs":{"model_name":"yingmusic.safetensors"}},
+  "11":{"class_type":"SingerTimbre","inputs":{"model":["10",0],"audio":["6",0],"pitch":["9",0]}},
+  "12":{"class_type":"SingerTransfer","inputs":{"model":["10",0],"reference":["11",0],"audio":["1",0],"pitch":["8",0],"steps":30,"guidance":0.7,"seed":42}},
+  "13":{"class_type":"SaveAudioAdvanced","inputs":{"audio":["12",0],"filename_prefix":"audio/yingmusic","format":"wav"}},
+  "14":{"class_type":"SingerTransferLoader","inputs":{"model_name":"seed_vc.safetensors"}},
+  "15":{"class_type":"SingerTimbre","inputs":{"model":["14",0],"audio":["6",0],"pitch":["9",0]}},
+  "16":{"class_type":"SingerTransfer","inputs":{"model":["14",0],"reference":["15",0],"audio":["1",0],"pitch":["8",0],"steps":30,"guidance":0.7,"seed":42}},
+  "17":{"class_type":"SaveAudioAdvanced","inputs":{"audio":["16",0],"filename_prefix":"audio/seed_vc","format":"wav"}},
+  "18":{"class_type":"SaveAudioAdvanced","inputs":{"audio":["6",0],"filename_prefix":"audio/timbre_ref","format":"wav"}}
+}

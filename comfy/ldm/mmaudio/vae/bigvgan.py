@@ -192,7 +192,7 @@ class BigVGANVocoder(torch.nn.Module):
                 "activation incorrectly specified. check the config file and look for 'activation'."
             )
 
-        self.conv_post = ops.Conv1d(ch, 1, 7, 1, padding=3)
+        self.conv_post = ops.Conv1d(ch, 1, 7, 1, padding=3, bias=getattr(h, "use_bias_at_final", True))
 
     def forward(self, x):
         # pre conv
@@ -214,6 +214,6 @@ class BigVGANVocoder(torch.nn.Module):
         # post conv
         x = self.activation_post(x)
         x = self.conv_post(x)
-        x = torch.tanh(x)
+        x = torch.tanh(x) if getattr(self.h, "use_tanh_at_final", True) else x.clamp(-1.0, 1.0)
 
         return x
