@@ -1,0 +1,293 @@
+{
+  "revision": 0,
+  "last_node_id": 5,
+  "last_link_id": 3,
+  "nodes": [
+    {
+      "id": 5,
+      "type": "854637d4-423b-55a6-b1a6-79fd2b7363b6",
+      "pos": [
+        80,
+        120
+      ],
+      "size": [
+        480,
+        270
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "proxyWidgets": [
+          [
+            "1",
+            "audio"
+          ]
+        ]
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [],
+  "version": 0.4,
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "854637d4-423b-55a6-b1a6-79fd2b7363b6",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 5,
+          "lastLinkId": 3,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Studio 03 Four synchronized stems",
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            -260,
+            0,
+            125,
+            80
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            1620,
+            0,
+            125,
+            80
+          ]
+        },
+        "inputs": [],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "LoadAudio",
+            "pos": [
+              0,
+              0
+            ],
+            "size": [
+              454,
+              290
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "audio"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  2
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "LoadAudio"
+            },
+            "widgets_values": [
+              "heartmula.wav"
+            ]
+          },
+          {
+            "id": 2,
+            "type": "StemFissionLoader",
+            "pos": [
+              0,
+              382
+            ],
+            "size": [
+              454,
+              230
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "model_name"
+                }
+              },
+              {
+                "name": "target",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "target"
+                }
+              },
+              {
+                "name": "quality",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "quality"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STEM_FISSION",
+                "type": "STEM_FISSION",
+                "slot_index": 0,
+                "links": [
+                  1
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "StemFissionLoader"
+            },
+            "widgets_values": [
+              "stem-fission-v1-Large.safetensors",
+              "all",
+              "highest"
+            ]
+          },
+          {
+            "id": 3,
+            "type": "StemFissionSeparate",
+            "pos": [
+              540,
+              0
+            ],
+            "size": [
+              454,
+              200
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model",
+                "type": "STEM_FISSION",
+                "link": 1
+              },
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 2
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO_STEMS",
+                "type": "AUDIO_STEMS",
+                "slot_index": 0,
+                "links": [
+                  3
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "StemFissionSeparate"
+            },
+            "widgets_values": []
+          },
+          {
+            "id": 4,
+            "type": "SaveAudioStems",
+            "pos": [
+              1080,
+              0
+            ],
+            "size": [
+              454,
+              320
+            ],
+            "flags": {},
+            "order": 3,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "stems",
+                "type": "AUDIO_STEMS",
+                "link": 3
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [],
+            "properties": {
+              "Node name for S&R": "SaveAudioStems"
+            },
+            "widgets_values": [
+              "audio/four",
+              "wav"
+            ]
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 0,
+            "type": "STEM_FISSION"
+          },
+          {
+            "id": 2,
+            "origin_id": 1,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 1,
+            "type": "AUDIO"
+          },
+          {
+            "id": 3,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 4,
+            "target_slot": 0,
+            "type": "AUDIO_STEMS"
+          }
+        ],
+        "extra": {},
+        "category": "Audio/Music Studio",
+        "description": "Open to edit the signal chain. Outputs are written to the local output folder."
+      }
+    ]
+  },
+  "extra": {}
+}

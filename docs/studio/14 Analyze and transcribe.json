@@ -1,0 +1,128 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "heartmula.wav"
+    }
+  },
+  "2": {
+    "class_type": "HeartTranscriptorLoader",
+    "inputs": {
+      "model_name": "hearttranscriptor.safetensors"
+    }
+  },
+  "3": {
+    "class_type": "TranscribeLyrics",
+    "inputs": {
+      "model": [
+        "2",
+        0
+      ],
+      "audio": [
+        "1",
+        0
+      ],
+      "language": "en"
+    }
+  },
+  "4": {
+    "class_type": "SaveText",
+    "inputs": {
+      "text": [
+        "3",
+        3
+      ],
+      "filename_prefix": "lyrics/segments",
+      "format": "json"
+    }
+  },
+  "5": {
+    "class_type": "SaveText",
+    "inputs": {
+      "text": [
+        "3",
+        2
+      ],
+      "filename_prefix": "lyrics/lrc",
+      "format": "txt"
+    }
+  },
+  "6": {
+    "class_type": "BeatThisLoader",
+    "inputs": {
+      "model_name": "beat_this_final0.safetensors"
+    }
+  },
+  "7": {
+    "class_type": "DetectMusicBeats",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ],
+      "model": [
+        "6",
+        0
+      ]
+    }
+  },
+  "8": {
+    "class_type": "MusicHarmonyAnalysis",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ],
+      "grid": [
+        "7",
+        0
+      ],
+      "phrase_bars": 2
+    }
+  },
+  "9": {
+    "class_type": "SaveText",
+    "inputs": {
+      "text": [
+        "8",
+        2
+      ],
+      "filename_prefix": "music/harmony",
+      "format": "json"
+    }
+  },
+  "10": {
+    "class_type": "MossMusicLoader",
+    "inputs": {
+      "model_name": "moss_music_8b.safetensors"
+    }
+  },
+  "11": {
+    "class_type": "MossMusic",
+    "inputs": {
+      "model": [
+        "10",
+        0
+      ],
+      "audio": [
+        "1",
+        0
+      ],
+      "instruction": "Describe the musical sections in order, identifying the verse, chorus and instrumental passages with approximate start and end times in seconds.",
+      "max_tokens": 384,
+      "temperature": 0,
+      "seed": 42
+    }
+  },
+  "12": {
+    "class_type": "SaveText",
+    "inputs": {
+      "text": [
+        "11",
+        0
+      ],
+      "filename_prefix": "music/structure",
+      "format": "txt"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "1": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "heartmula.wav"
+    }
+  },
+  "2": {
+    "class_type": "StemFissionLoader",
+    "inputs": {
+      "model_name": "stem-fission-v1-Large.safetensors",
+      "quality": "highest",
+      "target": "all"
+    }
+  },
+  "3": {
+    "class_type": "StemFissionSeparate",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ],
+      "model": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "SaveAudioStems",
+    "inputs": {
+      "stems": [
+        "3",
+        0
+      ],
+      "format": "wav",
+      "filename_prefix": "audio/four"
+    }
+  }
+}

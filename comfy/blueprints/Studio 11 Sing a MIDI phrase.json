@@ -1,0 +1,453 @@
+{
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 7,
+      "type": "3d982813-317d-5766-b9a5-cc01657559d8",
+      "pos": [
+        80,
+        120
+      ],
+      "size": [
+        480,
+        540
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "proxyWidgets": [
+          [
+            "1",
+            "audio"
+          ],
+          [
+            "5",
+            "score"
+          ],
+          [
+            "6",
+            "phonemes"
+          ],
+          [
+            "3",
+            "seed"
+          ]
+        ]
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [],
+  "version": 0.4,
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "3d982813-317d-5766-b9a5-cc01657559d8",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 7,
+          "lastLinkId": 5,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Studio 11 Sing a MIDI phrase",
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            -260,
+            0,
+            125,
+            80
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            2160,
+            0,
+            125,
+            80
+          ]
+        },
+        "inputs": [],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "LoadAudio",
+            "pos": [
+              0,
+              0
+            ],
+            "size": [
+              454,
+              290
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "audio"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  2
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "LoadAudio"
+            },
+            "widgets_values": [
+              "vocals.wav"
+            ]
+          },
+          {
+            "id": 2,
+            "type": "SoulXScoreLoader",
+            "pos": [
+              0,
+              382
+            ],
+            "size": [
+              454,
+              170
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "model_name"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "SOULX_SVS",
+                "type": "SOULX_SVS",
+                "slot_index": 0,
+                "links": [
+                  1
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SoulXScoreLoader"
+            },
+            "widgets_values": [
+              "soulx_svs.safetensors"
+            ]
+          },
+          {
+            "id": 5,
+            "type": "MidiFromJson",
+            "pos": [
+              0,
+              644
+            ],
+            "size": [
+              454,
+              290
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "score",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "score"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "MIDI",
+                "type": "MIDI",
+                "slot_index": 0,
+                "links": [
+                  3
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MidiFromJson"
+            },
+            "widgets_values": [
+              "{\"sample_rate\": 48000, \"samples\": 310080, \"notes\": [{\"start\": 11520, \"end\": 33600, \"pitch\": 60, \"velocity\": 90}, {\"start\": 33600, \"end\": 55680, \"pitch\": 62, \"velocity\": 90}, {\"start\": 55680, \"end\": 77760, \"pitch\": 64, \"velocity\": 90}, {\"start\": 77760, \"end\": 99840, \"pitch\": 65, \"velocity\": 90}, {\"start\": 99840, \"end\": 121920, \"pitch\": 67, \"velocity\": 90}, {\"start\": 121920, \"end\": 144000, \"pitch\": 65, \"velocity\": 90}, {\"start\": 144000, \"end\": 188160, \"pitch\": 64, \"velocity\": 90}, {\"start\": 188160, \"end\": 210240, \"pitch\": 62, \"velocity\": 90}, {\"start\": 210240, \"end\": 232320, \"pitch\": 64, \"velocity\": 90}, {\"start\": 232320, \"end\": 254400, \"pitch\": 62, \"velocity\": 90}, {\"start\": 254400, \"end\": 298560, \"pitch\": 60, \"velocity\": 90}], \"program\": 0, \"bpm\": 120}"
+            ]
+          },
+          {
+            "id": 6,
+            "type": "SoulXMidiScore",
+            "pos": [
+              540,
+              0
+            ],
+            "size": [
+              454,
+              320
+            ],
+            "flags": {},
+            "order": 3,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "midi",
+                "type": "MIDI",
+                "link": 3
+              },
+              {
+                "name": "phonemes",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "phonemes"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "slot_index": 0,
+                "links": [
+                  4
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SoulXMidiScore"
+            },
+            "widgets_values": [
+              "en_S-EY1-L en_W-IH1-TH en_M-IY1 en_AH0 en_K-R-AO1-S en_DH-AH0 en_S-IY1 en_T-UW1 en_DH-AH0 en_M-UW1-N en_L-AY1-T"
+            ]
+          },
+          {
+            "id": 3,
+            "type": "SoulXSing",
+            "pos": [
+              1080,
+              0
+            ],
+            "size": [
+              454,
+              620
+            ],
+            "flags": {},
+            "order": 4,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model",
+                "type": "SOULX_SVS",
+                "link": 1
+              },
+              {
+                "name": "reference",
+                "type": "AUDIO",
+                "link": 2
+              },
+              {
+                "name": "reference_score",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "reference_score"
+                }
+              },
+              {
+                "name": "target_score",
+                "type": "STRING",
+                "link": 4,
+                "widget": {
+                  "name": "target_score"
+                }
+              },
+              {
+                "name": "control",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "control"
+                }
+              },
+              {
+                "name": "steps",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "steps"
+                }
+              },
+              {
+                "name": "guidance",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "guidance"
+                }
+              },
+              {
+                "name": "seed",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "seed"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  5
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SoulXSing"
+            },
+            "widgets_values": [
+              "{\"duration\": \"1.22 0.26 0.52 0.58 0.56 0.76 0.94\", \"phoneme\": \"<SP> en_DH-AH0 en_S-IH1-T-IY0 en_L-AY1-T-S en_AA1-R en_T-ER1-N-IH0-NG en_B-L-UW1\", \"note_pitch\": \"0 67 69 67 65 64 62\", \"note_type\": \"1 2 2 2 2 2 2\"}",
+              "",
+              "score",
+              32,
+              3,
+              42,
+              "fixed"
+            ]
+          },
+          {
+            "id": 4,
+            "type": "SaveAudioAdvanced",
+            "pos": [
+              1620,
+              0
+            ],
+            "size": [
+              454,
+              350
+            ],
+            "flags": {},
+            "order": 5,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 5
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMFY_DYNAMICCOMBO_V3",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SaveAudioAdvanced"
+            },
+            "widgets_values": [
+              "audio/soulx_score",
+              "wav"
+            ]
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 0,
+            "type": "SOULX_SVS"
+          },
+          {
+            "id": 2,
+            "origin_id": 1,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 1,
+            "type": "AUDIO"
+          },
+          {
+            "id": 3,
+            "origin_id": 5,
+            "origin_slot": 0,
+            "target_id": 6,
+            "target_slot": 0,
+            "type": "MIDI"
+          },
+          {
+            "id": 4,
+            "origin_id": 6,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 3,
+            "type": "STRING"
+          },
+          {
+            "id": 5,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 4,
+            "target_slot": 0,
+            "type": "AUDIO"
+          }
+        ],
+        "extra": {},
+        "category": "Audio/Music Studio",
+        "description": "Open to edit the signal chain. Outputs are written to the local output folder."
+      }
+    ]
+  },
+  "extra": {}
+}

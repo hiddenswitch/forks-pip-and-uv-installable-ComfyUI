@@ -1,0 +1,494 @@
+{
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 6,
+  "nodes": [
+    {
+      "id": 7,
+      "type": "81006f35-e8eb-5336-afbb-abc26fa1e19e",
+      "pos": [
+        80,
+        120
+      ],
+      "size": [
+        480,
+        450
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "proxyWidgets": [
+          [
+            "1",
+            "audio"
+          ],
+          [
+            "3",
+            "role"
+          ],
+          [
+            "3",
+            "seed"
+          ]
+        ]
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [],
+  "version": 0.4,
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "81006f35-e8eb-5336-afbb-abc26fa1e19e",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 7,
+          "lastLinkId": 6,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Studio 10 Back a vocal",
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            -260,
+            0,
+            125,
+            80
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            2160,
+            0,
+            125,
+            80
+          ]
+        },
+        "inputs": [],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "LoadAudio",
+            "pos": [
+              0,
+              0
+            ],
+            "size": [
+              454,
+              290
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "audio"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  2,
+                  4
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "LoadAudio"
+            },
+            "widgets_values": [
+              "vocals.wav"
+            ]
+          },
+          {
+            "id": 2,
+            "type": "MagentaRTLoader",
+            "pos": [
+              0,
+              382
+            ],
+            "size": [
+              454,
+              170
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "model_name"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "MAGENTA_RT",
+                "type": "MAGENTA_RT",
+                "slot_index": 0,
+                "links": [
+                  1
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MagentaRTLoader"
+            },
+            "widgets_values": [
+              "magenta_rt3.safetensors"
+            ]
+          },
+          {
+            "id": 3,
+            "type": "MagentaAccompany",
+            "pos": [
+              540,
+              0
+            ],
+            "size": [
+              454,
+              440
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model",
+                "type": "MAGENTA_RT",
+                "link": 1
+              },
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 2
+              },
+              {
+                "name": "role",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "role"
+                }
+              },
+              {
+                "name": "seed",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "seed"
+                }
+              },
+              {
+                "name": "style_tokens",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "style_tokens"
+                }
+              },
+              {
+                "name": "temperature",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "temperature"
+                }
+              },
+              {
+                "name": "top_k",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "top_k"
+                }
+              },
+              {
+                "name": "audio_guidance",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "audio_guidance"
+                }
+              },
+              {
+                "name": "role_guidance",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "role_guidance"
+                }
+              },
+              {
+                "name": "style_guidance",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "style_guidance"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "accompaniment",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  3,
+                  5
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MagentaAccompany"
+            },
+            "widgets_values": [
+              "bass+drums+other",
+              42,
+              "fixed",
+              "64,267,706,560,22,995,408,281,740,245,956,59",
+              1.0,
+              30,
+              0.6,
+              3.6,
+              1.4
+            ]
+          },
+          {
+            "id": 4,
+            "type": "SaveAudioAdvanced",
+            "pos": [
+              1080,
+              0
+            ],
+            "size": [
+              454,
+              350
+            ],
+            "flags": {},
+            "order": 3,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 3
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMFY_DYNAMICCOMBO_V3",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SaveAudioAdvanced"
+            },
+            "widgets_values": [
+              "audio/accompaniment",
+              "wav"
+            ]
+          },
+          {
+            "id": 5,
+            "type": "AudioMerge",
+            "pos": [
+              1080,
+              442
+            ],
+            "size": [
+              454,
+              230
+            ],
+            "flags": {},
+            "order": 4,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio1",
+                "type": "AUDIO",
+                "link": 4
+              },
+              {
+                "name": "audio2",
+                "type": "AUDIO",
+                "link": 5
+              },
+              {
+                "name": "merge_method",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "merge_method"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  6
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "AudioMerge"
+            },
+            "widgets_values": [
+              "mean"
+            ]
+          },
+          {
+            "id": 6,
+            "type": "SaveAudioAdvanced",
+            "pos": [
+              1620,
+              0
+            ],
+            "size": [
+              454,
+              350
+            ],
+            "flags": {},
+            "order": 5,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 6
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMFY_DYNAMICCOMBO_V3",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SaveAudioAdvanced"
+            },
+            "widgets_values": [
+              "audio/preview_mix",
+              "wav"
+            ]
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 0,
+            "type": "MAGENTA_RT"
+          },
+          {
+            "id": 2,
+            "origin_id": 1,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 1,
+            "type": "AUDIO"
+          },
+          {
+            "id": 3,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 4,
+            "target_slot": 0,
+            "type": "AUDIO"
+          },
+          {
+            "id": 4,
+            "origin_id": 1,
+            "origin_slot": 0,
+            "target_id": 5,
+            "target_slot": 0,
+            "type": "AUDIO"
+          },
+          {
+            "id": 5,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 5,
+            "target_slot": 1,
+            "type": "AUDIO"
+          },
+          {
+            "id": 6,
+            "origin_id": 5,
+            "origin_slot": 0,
+            "target_id": 6,
+            "target_slot": 0,
+            "type": "AUDIO"
+          }
+        ],
+        "extra": {},
+        "category": "Audio/Music Studio",
+        "description": "Open to edit the signal chain. Outputs are written to the local output folder."
+      }
+    ]
+  },
+  "extra": {}
+}

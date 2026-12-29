@@ -1,0 +1,789 @@
+{
+  "revision": 0,
+  "last_node_id": 11,
+  "last_link_id": 9,
+  "nodes": [
+    {
+      "id": 11,
+      "type": "d2b0a07d-17fd-50fb-8625-9f047f94349e",
+      "pos": [
+        80,
+        120
+      ],
+      "size": [
+        480,
+        630
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "proxyWidgets": [
+          [
+            "2",
+            "tags"
+          ],
+          [
+            "7",
+            "instruction"
+          ],
+          [
+            "7",
+            "seed"
+          ],
+          [
+            "2",
+            "seed"
+          ],
+          [
+            "4",
+            "seed"
+          ]
+        ]
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [],
+  "version": 0.4,
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "d2b0a07d-17fd-50fb-8625-9f047f94349e",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 11,
+          "lastLinkId": 9,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Studio 01 Song from a brief",
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            -260,
+            0,
+            125,
+            80
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            3240,
+            0,
+            125,
+            80
+          ]
+        },
+        "inputs": [],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "HeartMuLaLoader",
+            "pos": [
+              0,
+              0
+            ],
+            "size": [
+              454,
+              170
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "model_name"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "HEARTMULA",
+                "type": "HEARTMULA",
+                "slot_index": 0,
+                "links": [
+                  1
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "HeartMuLaLoader"
+            },
+            "widgets_values": [
+              "heartmula_3b_hny.safetensors"
+            ]
+          },
+          {
+            "id": 6,
+            "type": "MossMusicLoader",
+            "pos": [
+              0,
+              262
+            ],
+            "size": [
+              454,
+              170
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "model_name"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "MOSS_MUSIC",
+                "type": "MOSS_MUSIC",
+                "slot_index": 0,
+                "links": [
+                  2
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MossMusicLoader"
+            },
+            "widgets_values": [
+              "moss_music_8b.safetensors"
+            ]
+          },
+          {
+            "id": 7,
+            "type": "MossMusic",
+            "pos": [
+              540,
+              0
+            ],
+            "size": [
+              454,
+              440
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model",
+                "type": "MOSS_MUSIC",
+                "link": 2
+              },
+              {
+                "name": "instruction",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "instruction"
+                }
+              },
+              {
+                "name": "max_tokens",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "max_tokens"
+                }
+              },
+              {
+                "name": "temperature",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "temperature"
+                }
+              },
+              {
+                "name": "seed",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "seed"
+                }
+              },
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": null
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "slot_index": 0,
+                "links": [
+                  3,
+                  9
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MossMusic"
+            },
+            "widgets_values": [
+              "Write an original jazz pop lyric about the last ferry leaving at sunrise. Return only two short lines for [Verse] and two for [Chorus], no title or explanation.",
+              256,
+              0.75,
+              187,
+              "fixed"
+            ]
+          },
+          {
+            "id": 2,
+            "type": "HeartMuLaGenerate",
+            "pos": [
+              1080,
+              0
+            ],
+            "size": [
+              454,
+              650
+            ],
+            "flags": {},
+            "order": 3,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model",
+                "type": "HEARTMULA",
+                "link": 1
+              },
+              {
+                "name": "tags",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "tags"
+                }
+              },
+              {
+                "name": "lyrics",
+                "type": "STRING",
+                "link": 3,
+                "widget": {
+                  "name": "lyrics"
+                }
+              },
+              {
+                "name": "seed",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "seed"
+                }
+              },
+              {
+                "name": "max_seconds",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "max_seconds"
+                }
+              },
+              {
+                "name": "guidance",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "guidance"
+                }
+              },
+              {
+                "name": "top_k",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "top_k"
+                }
+              },
+              {
+                "name": "temperature",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "temperature"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "HEART_AUDIO_CODES",
+                "type": "HEART_AUDIO_CODES",
+                "slot_index": 0,
+                "links": [
+                  5
+                ]
+              },
+              {
+                "name": "duration",
+                "type": "FLOAT",
+                "slot_index": 1,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "HeartMuLaGenerate"
+            },
+            "widgets_values": [
+              "jazz,pop,piano,female vocal,upright bass,brushed drums",
+              "[Verse]\n",
+              42,
+              "fixed",
+              48,
+              1.5,
+              50,
+              1.0
+            ]
+          },
+          {
+            "id": 3,
+            "type": "HeartCodecLoader",
+            "pos": [
+              0,
+              524
+            ],
+            "size": [
+              454,
+              170
+            ],
+            "flags": {},
+            "order": 4,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "model_name",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "model_name"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "HEARTCODEC",
+                "type": "HEARTCODEC",
+                "slot_index": 0,
+                "links": [
+                  4
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "HeartCodecLoader"
+            },
+            "widgets_values": [
+              "heartcodec_20260123.safetensors"
+            ]
+          },
+          {
+            "id": 4,
+            "type": "HeartCodecDecode",
+            "pos": [
+              1620,
+              0
+            ],
+            "size": [
+              454,
+              290
+            ],
+            "flags": {},
+            "order": 5,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "codec",
+                "type": "HEARTCODEC",
+                "link": 4
+              },
+              {
+                "name": "codes",
+                "type": "HEART_AUDIO_CODES",
+                "link": 5
+              },
+              {
+                "name": "seed",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "seed"
+                }
+              },
+              {
+                "name": "steps",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "steps"
+                }
+              },
+              {
+                "name": "guidance",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "guidance"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  6,
+                  7
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "HeartCodecDecode"
+            },
+            "widgets_values": [
+              45,
+              "fixed",
+              10,
+              1.25
+            ]
+          },
+          {
+            "id": 5,
+            "type": "SaveAudioAdvanced",
+            "pos": [
+              2160,
+              0
+            ],
+            "size": [
+              454,
+              350
+            ],
+            "flags": {},
+            "order": 6,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 6
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMFY_DYNAMICCOMBO_V3",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SaveAudioAdvanced"
+            },
+            "widgets_values": [
+              "audio/heartmula",
+              "wav"
+            ]
+          },
+          {
+            "id": 8,
+            "type": "MusicMaster",
+            "pos": [
+              2160,
+              442
+            ],
+            "size": [
+              454,
+              320
+            ],
+            "flags": {},
+            "order": 7,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 7
+              },
+              {
+                "name": "mode",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "mode"
+                }
+              },
+              {
+                "name": "target_lufs",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "target_lufs"
+                }
+              },
+              {
+                "name": "ceiling_dbtp",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "ceiling_dbtp"
+                }
+              },
+              {
+                "name": "release_ms",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "release_ms"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  8
+                ]
+              },
+              {
+                "name": "report_json",
+                "type": "STRING",
+                "slot_index": 1,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MusicMaster"
+            },
+            "widgets_values": [
+              "normalize and limit",
+              -14,
+              -1,
+              100
+            ]
+          },
+          {
+            "id": 9,
+            "type": "SaveAudioAdvanced",
+            "pos": [
+              2700,
+              0
+            ],
+            "size": [
+              454,
+              350
+            ],
+            "flags": {},
+            "order": 8,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 8
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMFY_DYNAMICCOMBO_V3",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SaveAudioAdvanced"
+            },
+            "widgets_values": [
+              "audio/ferry_master",
+              "wav"
+            ]
+          },
+          {
+            "id": 10,
+            "type": "SaveText",
+            "pos": [
+              1080,
+              742
+            ],
+            "size": [
+              454,
+              350
+            ],
+            "flags": {},
+            "order": 9,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "text",
+                "type": "STRING",
+                "link": 9
+              },
+              {
+                "name": "filename_prefix",
+                "type": "STRING",
+                "link": null,
+                "widget": {
+                  "name": "filename_prefix"
+                }
+              },
+              {
+                "name": "format",
+                "type": "COMBO",
+                "link": null,
+                "widget": {
+                  "name": "format"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "text",
+                "type": "STRING",
+                "slot_index": 0,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "SaveText"
+            },
+            "widgets_values": [
+              "lyrics/ferry",
+              "txt"
+            ]
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": 1,
+            "origin_slot": 0,
+            "target_id": 2,
+            "target_slot": 0,
+            "type": "HEARTMULA"
+          },
+          {
+            "id": 2,
+            "origin_id": 6,
+            "origin_slot": 0,
+            "target_id": 7,
+            "target_slot": 0,
+            "type": "MOSS_MUSIC"
+          },
+          {
+            "id": 3,
+            "origin_id": 7,
+            "origin_slot": 0,
+            "target_id": 2,
+            "target_slot": 2,
+            "type": "STRING"
+          },
+          {
+            "id": 4,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 4,
+            "target_slot": 0,
+            "type": "HEARTCODEC"
+          },
+          {
+            "id": 5,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 4,
+            "target_slot": 1,
+            "type": "HEART_AUDIO_CODES"
+          },
+          {
+            "id": 6,
+            "origin_id": 4,
+            "origin_slot": 0,
+            "target_id": 5,
+            "target_slot": 0,
+            "type": "AUDIO"
+          },
+          {
+            "id": 7,
+            "origin_id": 4,
+            "origin_slot": 0,
+            "target_id": 8,
+            "target_slot": 0,
+            "type": "AUDIO"
+          },
+          {
+            "id": 8,
+            "origin_id": 8,
+            "origin_slot": 0,
+            "target_id": 9,
+            "target_slot": 0,
+            "type": "AUDIO"
+          },
+          {
+            "id": 9,
+            "origin_id": 7,
+            "origin_slot": 0,
+            "target_id": 10,
+            "target_slot": 0,
+            "type": "STRING"
+          }
+        ],
+        "extra": {},
+        "category": "Audio/Music Studio",
+        "description": "Open to edit the signal chain. Outputs are written to the local output folder."
+      }
+    ]
+  },
+  "extra": {}
+}
