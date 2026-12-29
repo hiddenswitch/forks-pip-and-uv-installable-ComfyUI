@@ -1,0 +1,12 @@
+{
+  "1": {"class_type":"LoadAudio","inputs":{"audio":"vocals.wav"}},
+  "2": {"class_type":"RMVPELoader","inputs":{"model_name":"rmvpe.safetensors"}},
+  "3": {"class_type":"VocalPitch","inputs":{"audio":["1",0],"model":["2",0],"threshold":0.03}},
+  "4": {"class_type":"TuneVocalPitch","inputs":{"pitch":["3",0],"semitones":3,"strength":0}},
+  "5": {"class_type":"TrimAudioDuration","inputs":{"audio":["1",0],"start_index":10,"duration":6}},
+  "6": {"class_type":"VocalPitch","inputs":{"audio":["5",0],"model":["2",0],"threshold":0.03}},
+  "7": {"class_type":"SoulXReference","inputs":{"audio":["5",0],"pitch":["6",0]}},
+  "8": {"class_type":"SoulXLoader","inputs":{"model_name":"soulx_svc.safetensors"}},
+  "9": {"class_type":"SoulXConvert","inputs":{"model":["8",0],"reference":["7",0],"source":["1",0],"pitch":["4",0],"steps":32,"guidance":3,"seed":42}},
+  "10": {"class_type":"SaveAudioAdvanced","inputs":{"audio":["9",0],"filename_prefix":"audio/soulx_harmony","format":"wav"}}
+}
