@@ -6,7 +6,7 @@ from comfy.cmd import folder_paths
 from comfy.ldm.audio.basic_pitch import RATE, Transcriber, decode
 from comfy.midi import encode_midi
 from comfy_api.latest import ComfyExtension, io, ui
-from comfy_extras.nodes.nodes_stem_fission import AudioStems
+from .nodes_stem_fission import AudioStems
 
 Midi = io.Custom("MIDI")
 PitchModel = io.Custom("BASIC_PITCH")
