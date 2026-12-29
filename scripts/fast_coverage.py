@@ -48,6 +48,9 @@ UNIT_TESTS = [
     "tests/unit/test_fast_coverage_runner.py",
     "tests/unit/test_mini_weights.py",
     "tests/unit/test_mini_gguf.py",
+    "tests/unit/comfy_extras_test/ace_edit_test.py",
+    "tests/unit/comfy_extras_test/stem_fission_test.py",
+    "tests/unit/comfy_extras_test/music_separators_test.py",
     "tests/unit/test_validation.py",
     "tests/unit/test_execution_list.py",
 ]
