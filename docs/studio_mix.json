@@ -1,0 +1,19 @@
+{
+  "1":{"class_type":"LoadAudio","inputs":{"audio":"heartmula.wav"}},
+  "2":{"class_type":"LoadAudio","inputs":{"audio":"harmony.wav"}},
+  "3":{"class_type":"StemFissionLoader","inputs":{"model_name":"stem-fission-v1-Large.safetensors","target":"vocals","quality":"highest"}},
+  "4":{"class_type":"StemFissionSeparate","inputs":{"model":["3",0],"audio":["1",0]}},
+  "5":{"class_type":"SelectAudioStem","inputs":{"stems":["4",0],"stem":"vocals"}},
+  "6":{"class_type":"MusicEQ","inputs":{"audio":["5",0],"frequency_hz":3100,"gain_db":1,"q":0.8}},
+  "7":{"class_type":"MusicDynamics","inputs":{"audio":["6",0],"mode":"compressor","threshold_db":-16,"ratio":2,"attack_ms":15,"release_ms":120,"makeup_db":1}},
+  "8":{"class_type":"MusicEffect","inputs":{"audio":["2",0],"effect":"reverb","mix":0.12,"delay_ms":250,"feedback":0.35,"decay_seconds":1.4,"drive_db":3,"width":1}},
+  "9":{"class_type":"MusicTimeline","inputs":{"sample_rate":48000,"bpm":120,"beats_per_bar":4}},
+  "10":{"class_type":"MusicClip","inputs":{"arrangement":["9",0],"audio":["5",1],"track":"band","unit":"samples","start":0,"offset":0,"duration":0,"gain_db":-3,"pan":0,"fade_in_ms":0,"fade_out_ms":0,"automation":"{}"}},
+  "11":{"class_type":"MusicClip","inputs":{"arrangement":["10",0],"audio":["7",0],"track":"lead","unit":"samples","start":0,"offset":0,"duration":0,"gain_db":-3,"pan":0,"fade_in_ms":0,"fade_out_ms":0,"automation":"{}"}},
+  "12":{"class_type":"MusicClip","inputs":{"arrangement":["11",0],"audio":["8",0],"track":"harmony","unit":"seconds","start":0,"offset":0,"duration":0,"gain_db":-14,"pan":0.25,"fade_in_ms":50,"fade_out_ms":100,"automation":"{\"gain_db\":[[0,-30],[12,-30],[13,-14],[32,-14],[35,-30]]}"}},
+  "13":{"class_type":"RenderMusicTimeline","inputs":{"arrangement":["12",0],"unit":"samples","duration":0}},
+  "14":{"class_type":"MusicMaster","inputs":{"audio":["13",0],"mode":"normalize and limit","target_lufs":-14,"ceiling_dbtp":-1,"release_ms":100}},
+  "15":{"class_type":"SaveAudioStems","inputs":{"stems":["13",1],"filename_prefix":"audio/studio","format":"wav"}},
+  "16":{"class_type":"SaveAudioAdvanced","inputs":{"audio":["13",0],"filename_prefix":"audio/studio_mix","format":"wav"}},
+  "17":{"class_type":"SaveAudioAdvanced","inputs":{"audio":["14",0],"filename_prefix":"audio/studio_master","format":"wav"}}
+}
