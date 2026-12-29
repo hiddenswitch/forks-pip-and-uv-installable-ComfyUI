@@ -98,3 +98,66 @@ def test_punch_in_level_matching(mode):
     render["waveform"].zero_()
     silent = AudioPunchIn.execute(original, render, mode, 0, 0, 0, True)[0]["waveform"]
     assert not silent[..., -1].any()
+
+
+@pytest.mark.parametrize("task,point", [("prepend", 0), ("insert", 25), ("extend", 100)])
+def test_insert_latent_and_aligned_audio(task, point):
+    source = torch.randn(2, 64, 100)
+    pos, _, latent = AceStep15Edit.execute(Clip(), {"samples": source}, task, "bass", "folk", "", 1, 0, 2, "en").result
+    mask = latent["noise_mask"]
+    assert mask.sum().item() == 100
+    assert mask[..., point : point + 50].all()
+    assert torch.equal(latent["samples"][..., :point], source[..., :point])
+    assert torch.equal(latent["samples"][..., point + 50 :], source[..., point:])
+    assert pos[0][1]["ace_cover"] is False
+    original = {"waveform": torch.rand(1, 1, 100), "sample_rate": 25}
+    render = {"waveform": torch.ones(1, 1, 150), "sample_rate": 25}
+    for fade in (0, 200):
+        y = AudioPunchIn.execute(original, render, task, 1, 0, fade, False)[0]["waveform"]
+        assert y.size(-1) == 150
+        left, right = max(0, point - fade // 40), min(100, point + fade // 40)
+        assert torch.equal(y[..., :left], original["waveform"][..., :left])
+        assert torch.equal(y[..., right + 50 :], original["waveform"][..., right:])
+        assert (y[..., point : point + 50] == 1).all()
+
+
+@pytest.mark.parametrize("task", ["cover", "cover-nofsq"])
+def test_cover_uses_recording_not_timbre_reference(task):
+    class Tokens:
+        pool_window_size = 5
+
+        def tokenize(self, data):
+            assert data.shape == (2, 105, 64)
+            return data * 2, None
+
+    class Model:
+        prepare_condition = AceStepConditionGenerationModel.prepare_condition
+        tokenizer = Tokens()
+
+        def encoder(self, text, *args):
+            return text, None
+
+        def detokenizer(self, tokens):
+            return tokens
+
+        def decoder(self, **kwargs):
+            return kwargs["context_latents"]
+
+    x = torch.randn(2, 64, 101)
+    pos, neg, latent = AceStep15Edit.execute(Clip(), {"samples": x}, task, "bass", "jazz", "", 1, 0, 2, "en").result
+    opts = pos[0][1]
+    assert opts["ace_cover"] is (task == "cover")
+    assert neg[0][1]["ace_cover"] is opts["ace_cover"]
+    assert not latent["samples"].any() and "noise_mask" not in latent
+    out = AceStepConditionGenerationModel.forward(
+        Model(),
+        latent["samples"],
+        None,
+        None,
+        refer_audio=torch.zeros(2, 64, 17),
+        ace_source=opts["ace_source"],
+        ace_mask=opts["ace_mask"],
+        is_covers=opts["ace_cover"],
+    )
+    torch.testing.assert_close(out[:, :64], x * (2 if task == "cover" else 1))
+    assert out[:, 64:].all()

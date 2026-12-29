@@ -1131,6 +1131,15 @@ class AceStepConditionGenerationModel(nn.Module):
             refer_audio_order_mask = torch.arange(x.shape[0], device=x.device)
             src_latents = src_latents.movedim(-1, -2).to(x)
             chunk_masks = chunk_masks.movedim(-1, -2).expand_as(x)
+            if is_covers:
+                # The timbre reference and the recording being covered can be different lengths.
+                pad = -src_latents.shape[1] % self.tokenizer.pool_window_size
+                tokens = src_latents
+                if pad:
+                    silence = get_silence_latent(pad, x.device).movedim(-1, -2).to(x)
+                    tokens = torch.cat((tokens, silence.expand(x.shape[0], -1, -1)), dim=1)
+                hints, _ = self.tokenizer.tokenize(tokens)
+                precomputed_lm_hints_25Hz = self.detokenizer(hints)
 
         enc_hidden, enc_mask, context_latents = self.prepare_condition(
             text_hidden_states, text_attention_mask,

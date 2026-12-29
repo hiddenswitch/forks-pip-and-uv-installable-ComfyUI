@@ -930,10 +930,10 @@ class AudioPunchIn(IO.ComfyNode):
     def define_schema(cls):
         return IO.Schema(
             node_id="AudioPunchIn", display_name="Punch In Audio", category="audio",
-            description="Apply a region from an aligned full-length render. Extension blends just before the end of the original and appends the new tail.",
+            description="Apply a region from an aligned full-length render. For insertions, supply the full longer render and set the insertion point to match Edit Music.",
             inputs=[
                 IO.Audio.Input("original"), IO.Audio.Input("render"),
-                IO.Combo.Input("mode", options=["replace", "extend"]),
+                IO.Combo.Input("mode", options=["replace", "extend", "prepend", "insert"]),
                 IO.Float.Input("start_seconds", default=0, min=0, max=86400),
                 IO.Float.Input("end_seconds", default=0, min=0, max=86400, tooltip="Zero uses the end of the aligned audio."),
                 IO.Float.Input("fade_ms", default=40, min=0, max=5000),
@@ -955,12 +955,17 @@ class AudioPunchIn(IO.ComfyNode):
         edited = edited.expand(batch, channels, -1)
         length = result.shape[-1]
         fade = round(fade_ms * rate / 1000)
-        if mode == "extend":
-            if edited.shape[-1] <= length:
+        inserting = mode in ("extend", "prepend", "insert")
+        if inserting:
+            added = edited.shape[-1] - length
+            if added <= 0:
                 raise ValueError("An extension must be longer than the original")
-            start = length - min(length, fade)
-            end = edited.shape[-1]
-            reference = result[..., -3 * rate:]
+            point = {"extend": length, "prepend": 0, "insert": round(start_seconds * rate)}[mode]
+            if not 0 <= point <= length:
+                raise ValueError("Select an insertion point inside the original")
+            start = max(0, point - fade)
+            end = min(length, point + fade) + added
+            reference = result[..., max(0, point - 3 * rate):point + 3 * rate]
         else:
             start = round(start_seconds * rate)
             end = round(end_seconds * rate) if end_seconds else min(length, edited.shape[-1])
@@ -978,12 +983,17 @@ class AudioPunchIn(IO.ComfyNode):
             gain = torch.minimum(gain.clamp_max(4), 10 ** (-1 / 20) / peak.clamp_min(1e-5))
             region = region * gain.to(region)
 
-        if mode == "extend":
-            overlap = length - start
-            if overlap:
-                ramp = torch.linspace(0, torch.pi / 2, overlap, device=source.device).sin().square().to(source)
-                result[..., start:].lerp_(region[..., :overlap], ramp)
-            result = torch.cat([result, region[..., overlap:]], dim=-1)
+        if inserting:
+            left = point - start
+            right = end - added - point
+            for original_edge, new_edge, reverse in (
+                (result[..., start:point], region[..., :left], False),
+                (result[..., point:point + right], region[..., left + added:], True),
+            ):
+                if original_edge.shape[-1]:
+                    ramp = torch.linspace(0, torch.pi / 2, original_edge.shape[-1], device=source.device).sin().square().to(source)
+                    original_edge.lerp_(new_edge, ramp.flip(0) if reverse else ramp)
+            result = torch.cat([result[..., :point], region[..., left:left + added], result[..., point:]], dim=-1)
         else:
             delta = region - reference
             comfy_audio.fade_audio_delta(delta, fade, start > 0, end < length)

@@ -2946,7 +2946,7 @@ class ACEStep15(BaseModel):
                 raise ValueError("Connect the matching ACE edit latent to the sampler")
             out["ace_source"] = conds.CONDRegular(source)
             out["ace_mask"] = conds.CONDRegular(kwargs["ace_mask"])
-            out["is_covers"] = conds.CONDConstant(False)
+            out["is_covers"] = conds.CONDConstant(kwargs.get("ace_cover", False))
             out["refer_audio"] = conds.CONDRegular(ace_step15.get_silence_latent(min(750, noise.shape[-1]), device))
             return out
 

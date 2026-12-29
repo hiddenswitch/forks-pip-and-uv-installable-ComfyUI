@@ -288,15 +288,15 @@ class AceStep15Edit(IO.ComfyNode):
     def define_schema(cls):
         return IO.Schema(
             node_id="AceStep15Edit", display_name="Edit Music (ACE-Step 1.5)", category="audio/music",
-            description="Use ACE-Step 1.5 Base for track generation, extraction and completion. Repaint or extend a recording with Base or Turbo. End 0 selects the end of the source.",
+            description="Use ACE-Step 1.5 Base for track generation, extraction and completion. Repaint, extend, insert or cover with Base or Turbo. Cover uses semantic tokens. Cover-nofsq keeps the source latents. End 0 selects the end of the source.",
             inputs=[
                 IO.Clip.Input("clip"), IO.Latent.Input("source"),
-                IO.Combo.Input("task", options=["repaint", "extend", "lego", "extract", "complete"]),
+                IO.Combo.Input("task", options=["repaint", "extend", "prepend", "insert", "cover", "cover-nofsq", "lego", "extract", "complete"]),
                 IO.Combo.Input("track", options=cls.tracks, default="vocals", tooltip="Target instrument for lego, extract or complete."),
                 IO.String.Input("caption", multiline=True), IO.String.Input("lyrics", multiline=True),
-                IO.Float.Input("start_seconds", default=0, min=0, max=600, step=0.04, tooltip="Start of repaint or lego region."),
+                IO.Float.Input("start_seconds", default=0, min=0, max=600, step=0.04, tooltip="Insertion point or start of repaint or lego region."),
                 IO.Float.Input("end_seconds", default=0, min=0, max=600, step=0.04),
-                IO.Float.Input("extend_seconds", default=10, min=0.04, max=600, step=0.04),
+                IO.Float.Input("extend_seconds", default=10, min=0.04, max=600, step=0.04, tooltip="Duration to append, prepend or insert."),
                 IO.String.Input("language", default="en"),
             ],
             outputs=[IO.Conditioning.Output(display_name="positive"), IO.Conditioning.Output(display_name="negative"), IO.Latent.Output()],
@@ -311,11 +311,14 @@ class AceStep15Edit(IO.ComfyNode):
             raise ValueError("Encode the source audio with the ACE-Step 1.5 VAE")
         frames = samples.shape[-1]
         start, end = 0, frames
-        if task == "extend":
-            start = frames
-            end = frames + round(extend_seconds * 25)
-            tail = get_silence_latent(end, samples.device)[..., start:].to(samples)
-            samples = torch.cat([samples, tail.expand(samples.shape[0], -1, -1)], dim=-1)
+        if task in ("extend", "prepend", "insert"):
+            start = {"extend": frames, "prepend": 0, "insert": round(start_seconds * 25)}[task]
+            added = round(extend_seconds * 25)
+            if not 0 <= start <= frames or added <= 0:
+                raise ValueError("Select an insertion point inside the recording and a positive duration")
+            end = start + added
+            gap = get_silence_latent(end, samples.device)[..., start:].to(samples)
+            samples = torch.cat([samples[..., :start], gap.expand(samples.shape[0], -1, -1), samples[..., start:]], dim=-1)
         elif task in ("repaint", "lego"):
             start = round(start_seconds * 25)
             end = round(end_seconds * 25) if end_seconds else frames
@@ -326,7 +329,7 @@ class AceStep15Edit(IO.ComfyNode):
         mask[..., start:end] = 1
         context = samples
         latent = {"type": "audio"}
-        if task in ("repaint", "extend"):
+        if task in ("repaint", "extend", "prepend", "insert"):
             context = torch.where(mask.bool(), get_silence_latent(samples.shape[-1], samples.device).to(samples), samples)
             latent.update(samples=samples, noise_mask=mask)
         else:
@@ -334,8 +337,8 @@ class AceStep15Edit(IO.ComfyNode):
 
         name = track.upper()
         instructions = {
-            "repaint": "Repaint the mask area based on the given conditions:",
-            "extend": "Repaint the mask area based on the given conditions:",
+            **dict.fromkeys(("repaint", "extend", "prepend", "insert"), "Repaint the mask area based on the given conditions:"),
+            **dict.fromkeys(("cover", "cover-nofsq"), "Generate audio semantic tokens based on the given conditions:"),
             "lego": f"Generate the {name} track based on the audio context:",
             "extract": f"Extract the {name} track from the audio:",
             "complete": f"Complete the input track with {name}:",
@@ -343,7 +346,7 @@ class AceStep15Edit(IO.ComfyNode):
         tokens = clip.tokenize(caption, lyrics=lyrics, language=language, duration=samples.shape[-1] / 25,
                                ace_instruction=instructions[task], generate_audio_codes=False)
         conditioning = clip.encode_from_tokens_scheduled(tokens)
-        positive = node_helpers.conditioning_set_values(conditioning, {"ace_source": context, "ace_mask": mask})
+        positive = node_helpers.conditioning_set_values(conditioning, {"ace_source": context, "ace_mask": mask, "ace_cover": task == "cover"})
         negative = [[torch.zeros_like(emb), metadata.copy()] for emb, metadata in positive]
         return IO.NodeOutput(positive, negative, latent)
 

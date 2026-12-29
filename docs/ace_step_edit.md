@@ -25,6 +25,10 @@ checkpoint and the existing ACE text node.
 |---|---|
 | repaint | Set the same region on the edit and punch-in nodes. Use zero end to continue to the end. |
 | extend | Set the length to add in seconds and switch Punch In Audio to extend. It takes the overlap from the end of the original. |
+| prepend | Set the length to add and switch Punch In Audio to prepend. |
+| insert | Use insert on both nodes and set the same start in seconds. Set the length to add on the edit node. |
+| cover | Supply a new caption and lyrics and save the decoded audio directly. The model converts the source to 5 Hz semantic tokens and uses them for the new performance. |
+| cover-nofsq | As for cover, but condition on the original 25 Hz VAE features directly. |
 | lego | Choose the instrument and region. Save the decoded track directly or mix it with the original. |
 | extract | Choose a track and save the decoded audio directly. This is generative extraction. Use [Stem Fission](stem_fission.md) for mixture-based separation. |
 | complete | Choose a track to add to the arrangement and save the decoded result directly. |
@@ -40,7 +44,26 @@ before mastering, especially if replacing quiet passages.
 
 **Match level** applies a constant gain to each new passage, using the
 original region's RMS for replacement or the last three seconds for
-extension. Gain is shared across channels and capped at 4×. A silent reference
+extension. For insertions the reference spans up to three seconds on either side of the join. Gain is shared across channels and capped at 4×. A silent reference
 or render skips RMS matching. The new passage has a −1 dBFS sample peak
 ceiling. This leaves the original recording untouched outside the edit.
 Disable this option to retain the render's levels for manual mixing.
+
+## Alternative full-song and melody workflows
+
+The [YuE2 song graph](yue2_folk.json) uses the BF16 checkpoint from
+[Comfy-Org/YuE2](https://huggingface.co/Comfy-Org/YuE2/tree/8be617d5d24ce2fc5bcc6e8951363d89fe3566f4).
+Put `yue2_3b_bf16.safetensors` under `models/checkpoints`. For the
+[melody cover graph](yue2_cover.json) also install `sheetsage2_bf16.safetensors`
+under `models/audio_encoders` and supply `input/song.wav`. The graph transcribes
+the melody to ABC and uses that score to condition YuE2. Both graphs use the
+32-step DPM2 settings in the native blueprints. The duration control is an
+upper bound. Raise it if the log reports that sampling exhausted its token
+budget. The generated arrangement may have a different length from the source.
+
+An offline RTX A5000 run produced 82.04 seconds for the song. The cover reached
+the 45-second limit on the 13-second test excerpt. For sample-aligned edits,
+use the ACE workflow above. A six-second prepend or insert on that excerpt at
+60 Euler steps, CFG 3 and seed 187 preserved every original sample outside the
+40 ms fades. Shorter generations can produce silence. Check the new section
+before accepting a take.
