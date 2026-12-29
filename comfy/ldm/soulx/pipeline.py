@@ -1,3 +1,4 @@
+import json
 import math
 
 import torch
@@ -10,19 +11,23 @@ from ..audio.managed import managed
 from .model import HOP, RATE, Singer, Vocos, pitch_bins
 
 
+from .score import ScoreSinger, align
+
+
 class SoulX:
-    def __init__(self, path):
+    def __init__(self, path, mode="svc"):
         weights, meta = utils.load_torch_file(path, safe_load=True, return_metadata=True)
-        if (meta or {}).get("soulx") != "svc":
-            raise ValueError("Expected converted SoulX-Singer SVC weights")
+        if (meta or {}).get("soulx") != mode:
+            raise ValueError(f"Expected converted SoulX-Singer {mode} weights")
         self.filters = weights["mel.mel_basis"]
         self.window = weights["mel.hann_window"]
         with torch.device("meta"):
-            models = {
-                "whisper": AudioEncoder(80, 1500, 512, 8, 6, operations=ops),
-                "vocoder": Vocos(),
-                "singer": Singer(),
-            }
+            models = {"vocoder": Vocos()}
+            if mode == "svs":
+                models["singer"] = ScoreSinger()
+                self.phones = {v: i for i, v in enumerate(json.loads(meta["phones"]))}
+            else:
+                models.update(whisper=AudioEncoder(80, 1500, 512, 8, 6, operations=ops), singer=Singer())
         for name, model in models.items():
             state = {k.removeprefix(name + "."): v for k, v in weights.items() if k.startswith(name + ".")}
             setattr(self, name, managed(model, state))
@@ -46,6 +51,24 @@ class SoulX:
         mel = extractor(mono[:, None])
         mel = F.pad(mel, (0, 3000 - mel.shape[-1]))
         return self.whisper.model(mel.to(self.whisper.load_device))[0][:, :frames]
+
+    @torch.inference_mode()
+    def sing(self, reference, prompt_score, target_score, control, steps, guidance, seed):
+        prompt = align(prompt_score, self.phones)
+        target = align(target_score, self.phones)
+        if control == "melody" and ("f0" not in prompt or "f0" not in target):
+            raise ValueError("Melody mode requires 50 Hz f0 values for reference and target")
+        length = prompt["mel2note"].shape[1] * HOP
+        if reference.shape[-1] < length or reference.shape[0] != 1:
+            raise ValueError("Supply one reference at least as long as its score")
+        mm.load_models_gpu([self.singer])
+        device = self.singer.load_device
+        mel = self.mel(reference[:, :length].to(device))
+        model = self.singer.model
+        features = model.encode(prompt, target, control, device)
+        generated = model.sample(mel, features, steps, guidance, torch.Generator(device=device).manual_seed(seed))
+        mm.load_models_gpu([self.vocoder])
+        return self.vocoder.model(generated.to(self.vocoder.load_device)).cpu()
 
     @torch.inference_mode()
     def segment(self, ref, target, ref_pitch, target_pitch, steps, guidance, seed, transpose=0):
