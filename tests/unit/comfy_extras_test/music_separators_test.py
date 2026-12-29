@@ -6,7 +6,7 @@ from safetensors.torch import save_file
 
 from comfy.component_model.folder_path_types import FolderNames
 from comfy.execution_context import context_folder_names_and_paths
-from comfy.ldm.audio import basic_pitch, beat_this
+from comfy.ldm.audio import basic_pitch, beat_this, muscriptor
 from comfy.ldm.audio.apollo import Apollo
 from comfy.ldm.deformer import model as df
 from comfy.ldm.deformer import pipeline as dp
@@ -352,3 +352,35 @@ def test_midi_polyphony():
     with pytest.raises(ValueError, match="15 simultaneous"):
         encode_midi(score)
     assert encode_midi(score, False).startswith(b"MThd")
+
+
+def test_muscriptor_multitrack_ties():
+    performance = muscriptor.Performance(48000, 480000, 120)
+    performance.consume([1134, 103, 1168, 1133, 1040, 1301], 0)
+    assert performance.ties() == [1168, 1040, 1134]
+    performance.consume([*performance.ties(), 53, 1132, 1040], 1)
+    score = performance.finish()
+    assert score["notes"] == [
+        dict(start=48000, end=264000, pitch=36, velocity=100, program=33),
+        dict(start=48000, end=48480, pitch=36, velocity=100, program=128),
+    ]
+    data = encode_midi(score)
+    assert data[8:12] == bytes([0, 1, 0, 3])
+    assert data.count(b"MTrk") == 3
+    assert bytes([153, 36, 100]) in data and bytes([192, 33]) in data
+
+
+@torch.inference_mode()
+def test_muscriptor_cache():
+    model = muscriptor.TokenDecoder(64, 2)
+    model.load_state_dict(weights(model))
+    prefix = torch.zeros(1, 3, 64)
+    positions = torch.ones(1, 7, 64)
+    cache = torch.empty(2, 2, 1, 7, 1, 64)
+    tokens = torch.tensor([[1395, 1134]])
+    full = model(tokens, prefix, positions, cache, 0)
+    cache.fill_(torch.nan)
+    model(tokens[:, :1], prefix, positions, cache, 0)
+    incremental = model(tokens[:, 1:], prefix, positions, cache, 4)
+    torch.testing.assert_close(full, incremental)
+    assert len(model.generate(prefix, [], limit=3)) <= 3

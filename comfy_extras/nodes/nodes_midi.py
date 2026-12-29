@@ -4,6 +4,7 @@ from pathlib import Path
 from comfy import audio as audio_ops
 from comfy.cmd import folder_paths
 from comfy.ldm.audio.basic_pitch import RATE, Transcriber, decode
+from comfy.ldm.audio import muscriptor
 from comfy.midi import encode_midi
 from comfy_api.latest import ComfyExtension, io, ui
 from .nodes_stem_fission import AudioStems
@@ -148,9 +149,59 @@ class SaveStemMidi(io.ComfyNode):
         return io.NodeOutput(ui=ui.PreviewText("\n".join(paths)))
 
 
+MuModel = io.Custom("MUSCRIPTOR")
+
+
+class MuScriptorLoader(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        names = folder_paths.get_filename_list("audio_encoders")
+        return io.Schema(
+            node_id="MuScriptorLoader",
+            display_name="Load MuScriptor Large",
+            category="audio/MIDI",
+            inputs=[
+                io.Combo.Input(
+                    "model_name", options=[n for n in names if "muscriptor" in n.lower() and n.endswith(".safetensors")]
+                )
+            ],
+            outputs=[MuModel.Output()],
+        )
+
+    @classmethod
+    def execute(cls, model_name):
+        return io.NodeOutput(muscriptor.MuScriptor(folder_paths.get_full_path_or_raise("audio_encoders", model_name)))
+
+
+class MuScriptorTranscribe(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="MuScriptorTranscribe",
+            display_name="Mix to Multitrack MIDI (MuScriptor)",
+            category="audio/MIDI",
+            description="Greedy decoding with notes tied across five-second windows. Velocity is fixed. Use Save MIDI to export one track per program.",
+            inputs=[
+                MuModel.Input("model"),
+                io.Audio.Input("audio"),
+                io.Float.Input("bpm", default=120, min=10, max=600),
+            ],
+            outputs=[Midi.Output(), io.String.Output(display_name="score JSON")],
+        )
+
+    @classmethod
+    def execute(cls, model, audio, bpm):
+        wave, rate = audio["waveform"], audio["sample_rate"]
+        if wave.ndim != 3 or wave.size(0) != 1 or not wave.size(1) or not wave.size(-1) or rate <= 0:
+            raise ValueError("MuScriptor expects one nonempty recording")
+        mono = audio_ops.resample(wave[0].float().cpu().mean(0), rate, muscriptor.RATE)
+        score = model.transcribe(mono, rate, wave.size(-1), bpm)
+        return io.NodeOutput(score, json.dumps(score))
+
+
 class MidiExtension(ComfyExtension):
     async def get_node_list(self):
-        return [BasicPitchLoader, BasicPitchTranscribe, SaveMidi, SaveStemMidi]
+        return [BasicPitchLoader, BasicPitchTranscribe, SaveMidi, SaveStemMidi, MuScriptorLoader, MuScriptorTranscribe]
 
 
 async def comfy_entrypoint():
