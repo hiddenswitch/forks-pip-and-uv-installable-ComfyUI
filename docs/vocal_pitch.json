@@ -1,0 +1,8 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "vocals.wav"}},
+  "2": {"class_type": "RMVPELoader", "inputs": {"model_name": "rmvpe.safetensors"}},
+  "3": {"class_type": "VocalPitch", "inputs": {"audio": ["1", 0], "model": ["2", 0], "threshold": 0.03}},
+  "4": {"class_type": "TuneVocalPitch", "inputs": {"pitch": ["3", 0], "semitones": 0, "strength": 0}},
+  "5": {"class_type": "PitchToJson", "inputs": {"pitch": ["4", 0]}},
+  "6": {"class_type": "SaveText", "inputs": {"text": ["5", 0], "filename_prefix": "pitch/vocals", "format": "json"}}
+}
