@@ -1,26 +1,333 @@
 {
-  "1":{"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":"stable_audio_3_medium.safetensors"}},
-  "2":{"class_type":"CLIPLoader","inputs":{"clip_name":"t5gemma_b_b_ul2.safetensors","type":"stable_audio","device":"default"}},
-  "3":{"class_type":"CLIPTextEncode","inputs":{"clip":["2",0],"text":"Instrumental jazz trio playing a brisk swing groove in a warm, intimate recording studio. Upright bass walks steadily beneath brushed snare, delicate ride cymbal and syncopated acoustic piano chords. Clear natural stereo recording."}},
-  "4":{"class_type":"CLIPTextEncode","inputs":{"clip":["2",0],"text":""}},
-  "5":{"class_type":"EmptyLatentAudio","inputs":{"seconds":["9",0],"batch_size":1}},
-  "6":{"class_type":"KSampler","inputs":{"model":["1",0],"positive":["3",0],"negative":["4",0],"latent_image":["5",0],"seed":42,"steps":8,"cfg":1,"sampler_name":"lcm","scheduler":"simple","denoise":1}},
-  "7":{"class_type":"VAEDecodeAudio","inputs":{"samples":["6",0],"vae":["1",2]}},
-  "8":{"class_type":"LoadVideo","inputs":{"file":"cues.mp4"}},
-  "9":{"class_type":"MusicVideoCue","inputs":{"video":["8",0],"unit":"frames","start":0,"end":0,"sample_rate":48000,"handle_seconds":1}},
-  "10":{"class_type":"MusicVideoCue","inputs":{"video":["8",0],"unit":"frames","start":90,"end":0,"sample_rate":48000,"handle_seconds":0}},
-  "11":{"class_type":"MusicTimeline","inputs":{"sample_rate":48000,"bpm":120,"beats_per_bar":4}},
-  "12":{"class_type":"MusicClip","inputs":{"arrangement":["11",0],"audio":["23",0],"track":"score","unit":"samples","start":["9",1],"offset":0,"duration":0,"gain_db":-5,"pan":0,"fade_in_ms":100,"fade_out_ms":500,"automation":"{}"}},
-  "13":{"class_type":"MossSoundEffectLoader","inputs":{"model_name":"moss_sfx_v2.safetensors"}},
-  "14":{"class_type":"MossSoundEffect","inputs":{"model":["13",0],"prompt":"A single heavy wooden door slams shut in a quiet hallway, short echo.","negative":"","seconds":5.0,"seed":42,"steps":100,"guidance":4.0,"shift":5.0}},
-  "15":{"class_type":"MusicClip","inputs":{"arrangement":["12",0],"audio":["14",0],"track":"foley","unit":"samples","start":["10",1],"offset":0,"duration":0,"gain_db":-4,"pan":0,"fade_in_ms":0,"fade_out_ms":80,"automation":"{}"}},
-  "16":{"class_type":"RenderMusicTimeline","inputs":{"arrangement":["15",0],"unit":"samples","duration":["9",3]}},
-  "17":{"class_type":"MusicMaster","inputs":{"audio":["16",0],"mode":"normalize and limit","target_lufs":-16,"ceiling_dbtp":-1,"release_ms":100}},
-  "18":{"class_type":"SaveAudioAdvanced","inputs":{"audio":["17",0],"filename_prefix":"audio/cues","format":"wav"}},
-  "19":{"class_type":"SaveAudioStems","inputs":{"stems":["16",1],"filename_prefix":"audio/cues","format":"wav"}},
-  "20":{"class_type":"GetVideoComponents","inputs":{"video":["8",0]}},
-  "21":{"class_type":"CreateVideo","inputs":{"images":["20",0],"fps":["20",2],"audio":["17",0]}},
-  "22":{"class_type":"SaveVideo","inputs":{"video":["21",0],"filename_prefix":"video/cues","format":"mp4","format.codec":"h264"}},
-  "23":{"class_type":"TrimAudioDuration","inputs":{"audio":["7",0],"start_index":0,"duration":["24",0]}},
-  "24":{"class_type":"MusicVideoCue","inputs":{"video":["8",0],"unit":"seconds","start":0,"end":0,"sample_rate":48000,"handle_seconds":0}}
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "stable_audio_3_medium.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "t5gemma_b_b_ul2.safetensors",
+      "type": "stable_audio",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "text": "Instrumental jazz trio playing a brisk swing groove in a warm, intimate recording studio. Upright bass walks steadily beneath brushed snare, delicate ride cymbal and syncopated acoustic piano chords. Clear natural stereo recording."
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "text": ""
+    }
+  },
+  "5": {
+    "class_type": "EmptyLatentAudio",
+    "inputs": {
+      "seconds": [
+        "9",
+        0
+      ],
+      "batch_size": 1
+    }
+  },
+  "6": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "positive": [
+        "3",
+        0
+      ],
+      "negative": [
+        "4",
+        0
+      ],
+      "latent_image": [
+        "5",
+        0
+      ],
+      "seed": 42,
+      "steps": 8,
+      "cfg": 1,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "denoise": 1
+    }
+  },
+  "7": {
+    "class_type": "VAEDecodeAudio",
+    "inputs": {
+      "samples": [
+        "6",
+        0
+      ],
+      "vae": [
+        "1",
+        2
+      ]
+    }
+  },
+  "8": {
+    "class_type": "LoadVideo",
+    "inputs": {
+      "file": "cues.mp4"
+    }
+  },
+  "9": {
+    "class_type": "MusicVideoCue",
+    "inputs": {
+      "video": [
+        "8",
+        0
+      ],
+      "unit": "frames",
+      "start": 0,
+      "end": 0,
+      "sample_rate": 48000,
+      "handle_seconds": 1
+    }
+  },
+  "10": {
+    "class_type": "MusicVideoCue",
+    "inputs": {
+      "video": [
+        "8",
+        0
+      ],
+      "unit": "frames",
+      "start": 90,
+      "end": 0,
+      "sample_rate": 48000,
+      "handle_seconds": 0
+    }
+  },
+  "11": {
+    "class_type": "MusicTimeline",
+    "inputs": {
+      "sample_rate": 48000,
+      "bpm": 120,
+      "beats_per_bar": 4
+    }
+  },
+  "12": {
+    "class_type": "MusicClip",
+    "inputs": {
+      "arrangement": [
+        "11",
+        0
+      ],
+      "audio": [
+        "23",
+        0
+      ],
+      "track": "score",
+      "unit": "samples",
+      "start": [
+        "9",
+        1
+      ],
+      "offset": 0,
+      "duration": 0,
+      "gain_db": -5,
+      "pan": 0,
+      "fade_in_ms": 100,
+      "fade_out_ms": 500,
+      "automation": "{}"
+    }
+  },
+  "13": {
+    "class_type": "MossSoundEffectLoader",
+    "inputs": {
+      "model_name": "moss_sfx_v2.safetensors"
+    }
+  },
+  "14": {
+    "class_type": "MossSoundEffect",
+    "inputs": {
+      "model": [
+        "13",
+        0
+      ],
+      "prompt": "A single heavy wooden door slams shut in a quiet hallway, short echo.",
+      "negative": "",
+      "seconds": 5.0,
+      "seed": 42,
+      "steps": 100,
+      "guidance": 4.0,
+      "shift": 5.0
+    }
+  },
+  "15": {
+    "class_type": "MusicClip",
+    "inputs": {
+      "arrangement": [
+        "12",
+        0
+      ],
+      "audio": [
+        "25",
+        0
+      ],
+      "track": "foley",
+      "unit": "samples",
+      "start": [
+        "25",
+        1
+      ],
+      "offset": 0,
+      "duration": 0,
+      "gain_db": -4,
+      "pan": 0,
+      "fade_in_ms": 0,
+      "fade_out_ms": 80,
+      "automation": "{}"
+    }
+  },
+  "16": {
+    "class_type": "RenderMusicTimeline",
+    "inputs": {
+      "arrangement": [
+        "15",
+        0
+      ],
+      "unit": "samples",
+      "duration": [
+        "9",
+        3
+      ]
+    }
+  },
+  "17": {
+    "class_type": "MusicMaster",
+    "inputs": {
+      "audio": [
+        "16",
+        0
+      ],
+      "mode": "normalize and limit",
+      "target_lufs": -16,
+      "ceiling_dbtp": -1,
+      "release_ms": 100
+    }
+  },
+  "18": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "17",
+        0
+      ],
+      "filename_prefix": "audio/cues",
+      "format": "wav"
+    }
+  },
+  "19": {
+    "class_type": "SaveAudioStems",
+    "inputs": {
+      "stems": [
+        "16",
+        1
+      ],
+      "filename_prefix": "audio/cues",
+      "format": "wav"
+    }
+  },
+  "20": {
+    "class_type": "GetVideoComponents",
+    "inputs": {
+      "video": [
+        "8",
+        0
+      ]
+    }
+  },
+  "21": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "images": [
+        "20",
+        0
+      ],
+      "fps": [
+        "20",
+        2
+      ],
+      "audio": [
+        "17",
+        0
+      ]
+    }
+  },
+  "22": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "video": [
+        "21",
+        0
+      ],
+      "filename_prefix": "video/cues",
+      "format": "mp4",
+      "format.codec": "h264"
+    }
+  },
+  "23": {
+    "class_type": "TrimAudioDuration",
+    "inputs": {
+      "audio": [
+        "7",
+        0
+      ],
+      "start_index": 0,
+      "duration": [
+        "24",
+        0
+      ]
+    }
+  },
+  "24": {
+    "class_type": "MusicVideoCue",
+    "inputs": {
+      "video": [
+        "8",
+        0
+      ],
+      "unit": "seconds",
+      "start": 0,
+      "end": 0,
+      "sample_rate": 48000,
+      "handle_seconds": 0
+    }
+  },
+  "25": {
+    "class_type": "MusicOneShot",
+    "inputs": {
+      "audio": [
+        "14",
+        0
+      ],
+      "sample_rate": 48000,
+      "cue_sample": [
+        "10",
+        1
+      ],
+      "threshold_db": -24,
+      "preroll_ms": 80
+    }
+  }
 }
