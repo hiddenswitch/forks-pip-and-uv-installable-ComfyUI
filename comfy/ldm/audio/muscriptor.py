@@ -5,8 +5,8 @@ from torch import nn
 from torch.nn import functional as F
 
 from ... import model_management as mm, utils
-from ...model_patcher import get_model_patcher_class
 from ...ops import manual_cast as ops
+from .managed import managed
 
 RATE = 16000
 SEGMENT = 5 * RATE
@@ -100,16 +100,6 @@ class TokenDecoder(nn.Module):
                 break
             generated.append(token)
         return generated
-
-
-def managed(module, state):
-    module.load_state_dict(state, strict=True, assign=True)
-    module.eval().requires_grad_(False)
-    patcher = get_model_patcher_class()(
-        module, load_device=mm.get_torch_device(), offload_device=mm.unet_offload_device()
-    )
-    mm.archive_model_dtypes(module)
-    return patcher
 
 
 class MuScriptor:

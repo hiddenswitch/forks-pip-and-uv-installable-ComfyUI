@@ -10,6 +10,7 @@ from comfy.ldm.audio import basic_pitch, beat_this, muscriptor
 from comfy.ldm.audio.apollo import Apollo
 from comfy.ldm.deformer import model as df
 from comfy.ldm.deformer import pipeline as dp
+from comfy.ldm.heartmula import codec, flow, generator
 from comfy.ldm.htdemucs import pipeline as hp
 from comfy.ldm.htdemucs.model import HTDemucs
 from comfy.ldm.roformer import pipeline as rp
@@ -384,3 +385,55 @@ def test_muscriptor_cache():
     incremental = model(tokens[:, 1:], prefix, positions, cache, 4)
     torch.testing.assert_close(full, incremental)
     assert len(model.generate(prefix, [], limit=3)) <= 3
+
+
+@torch.inference_mode()
+def test_heart_cached_attention():
+    model = generator.Transformer(2, 4, 2, width=64, hidden=128)
+    model.load_state_dict(weights(model))
+    prompt = torch.linspace(-1, 1, 2 * 5 * 64).reshape(2, 5, 64)
+    cache = model.buffers_for(prompt, 5)
+    full = model(prompt, 0, cache)
+    cache[0].fill_(torch.nan)
+    model(prompt[:, :4], 0, cache)
+    streamed = model(prompt[:, 4:], 4, cache)
+    torch.testing.assert_close(full, streamed)
+    logits = torch.tensor([[1.0, 2.0, 3.0], [1.0, 0.0, 3.0]])
+    assert generator.choose(logits, 2.0, 1, 1.0, torch.Generator()).item() == 1
+
+
+@torch.inference_mode()
+def test_heart_flow():
+    estimator = flow.Estimator(width=48, depths=(1, 1))
+    estimator.load_state_dict(weights(estimator))
+    x = estimator(torch.ones(2, 16, 1024), torch.tensor([0.0, 0.5]))
+    assert x.shape == (2, 16, 256)
+    assert torch.isfinite(x).all() and not torch.equal(x[0], x[1])
+
+
+@torch.inference_mode()
+def test_heart_codec_overlap(cpu):
+    class Dummy:
+        load_device = torch.device("cpu")
+
+        def model(self, codes, noise, prev, steps, guidance):
+            if prev is not None:
+                assert prev.shape == (1, 104, 256)
+            return codes[0, 0].float().expand_as(noise)
+
+    class Decoder:
+        load_device = torch.device("cpu")
+
+        def model(self, frame):
+            return frame[0, 0, 0].expand(2, codec.WINDOW * codec.SAMPLES).clone()
+
+    model = object.__new__(codec.HeartCodec)
+    model.flow = Dummy()
+    model.decoder = Decoder()
+    codes = torch.arange(400).expand(8, -1)
+    y = model.decode(codes, 42, 10, 1.25)
+    assert y.shape == (2, 400 * 3840)
+    assert y[0, 320 * 3840] == 0 and y[0, -1] == 320
+    assert y[0, 346 * 3840].item() == pytest.approx(160, abs=0.001)
+    with pytest.raises(ValueError, match="eight"):
+        model.decode(codes[:7], 42, 10, 1.25)
