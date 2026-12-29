@@ -1,0 +1,7 @@
+{
+  "1": {"class_type": "HeartMuLaLoader", "inputs": {"model_name": "heartmula_3b_hny.safetensors"}},
+  "2": {"class_type": "HeartMuLaGenerate", "inputs": {"model": ["1", 0], "tags": "jazz,pop,piano,female vocal,upright bass,brushed drums", "lyrics": "[Verse]\nCity lights are turning blue\nOn the avenue we knew\n[Chorus]\nI can hear the evening train\nCalling out your name again", "seed": 42, "max_seconds": 48, "guidance": 1.5, "top_k": 50, "temperature": 1.0}},
+  "3": {"class_type": "HeartCodecLoader", "inputs": {"model_name": "heartcodec_20260123.safetensors"}},
+  "4": {"class_type": "HeartCodecDecode", "inputs": {"codec": ["3", 0], "codes": ["2", 0], "seed": 45, "steps": 10, "guidance": 1.25}},
+  "5": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["4", 0], "filename_prefix": "audio/heartmula", "format": "wav"}}
+}

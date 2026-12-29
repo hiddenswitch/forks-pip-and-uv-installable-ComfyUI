@@ -1,0 +1,105 @@
+from comfy.cmd import folder_paths
+from comfy.ldm.heartmula.codec import RATE, HeartCodec
+from comfy.ldm.heartmula.generator import HeartMuLa
+from comfy_api.latest import ComfyExtension, io
+
+HeartModel = io.Custom("HEARTMULA")
+CodecModel = io.Custom("HEARTCODEC")
+Codes = io.Custom("HEART_AUDIO_CODES")
+
+
+def choices(prefix):
+    names = folder_paths.get_filename_list("audio_encoders")
+    return io.Combo.Input(
+        "model_name", options=[n for n in names if prefix in n.lower() and n.endswith(".safetensors")]
+    )
+
+
+class HeartMuLaLoader(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="HeartMuLaLoader",
+            display_name="Load HeartMuLa 3B",
+            category="audio/HeartMuLa",
+            inputs=[choices("heartmula")],
+            outputs=[HeartModel.Output()],
+        )
+
+    @classmethod
+    def execute(cls, model_name):
+        return io.NodeOutput(HeartMuLa(folder_paths.get_full_path_or_raise("audio_encoders", model_name)))
+
+
+class HeartCodecLoader(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="HeartCodecLoader",
+            display_name="Load HeartCodec",
+            category="audio/HeartMuLa",
+            inputs=[choices("heartcodec")],
+            outputs=[CodecModel.Output()],
+        )
+
+    @classmethod
+    def execute(cls, model_name):
+        return io.NodeOutput(HeartCodec(folder_paths.get_full_path_or_raise("audio_encoders", model_name)))
+
+
+class HeartMuLaGenerate(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="HeartMuLaGenerate",
+            display_name="Generate Song (HeartMuLa)",
+            category="audio/HeartMuLa",
+            inputs=[
+                HeartModel.Input("model"),
+                io.String.Input("tags", default="jazz,pop,piano", multiline=True),
+                io.String.Input("lyrics", default="[Verse]\n", multiline=True),
+                io.Int.Input("seed", default=42, min=0, max=0xFFFFFFFFFFFFFFFF, control_after_generate=True),
+                io.Float.Input("max_seconds", default=120, min=1, max=480, step=0.08),
+                io.Float.Input("guidance", default=1.5, min=1, max=10, step=0.05),
+                io.Int.Input("top_k", default=50, min=1, max=8197),
+                io.Float.Input("temperature", default=1, min=0.01, max=3, step=0.01),
+            ],
+            outputs=[Codes.Output(), io.Float.Output(display_name="duration")],
+        )
+
+    @classmethod
+    def execute(cls, model, tags, lyrics, seed, max_seconds, guidance, top_k, temperature):
+        codes = model.generate(tags, lyrics, seed, max_seconds, guidance, top_k, temperature)
+        return io.NodeOutput(codes, codes.size(1) * 0.08)
+
+
+class HeartCodecDecode(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="HeartCodecDecode",
+            display_name="Decode Song (HeartCodec)",
+            category="audio/HeartMuLa",
+            inputs=[
+                CodecModel.Input("codec"),
+                Codes.Input("codes"),
+                io.Int.Input("seed", default=42, min=0, max=0xFFFFFFFFFFFFFFFF),
+                io.Int.Input("steps", default=10, min=1, max=100),
+                io.Float.Input("guidance", default=1.25, min=1, max=10, step=0.05),
+            ],
+            outputs=[io.Audio.Output()],
+        )
+
+    @classmethod
+    def execute(cls, codec, codes, seed, steps, guidance):
+        wave = codec.decode(codes, seed, steps, guidance)
+        return io.NodeOutput(dict(waveform=wave[None], sample_rate=RATE))
+
+
+class HeartExtension(ComfyExtension):
+    async def get_node_list(self):
+        return [HeartMuLaLoader, HeartCodecLoader, HeartMuLaGenerate, HeartCodecDecode]
+
+
+async def comfy_entrypoint():
+    return HeartExtension()
