@@ -1,0 +1,9 @@
+# MOSS Music 8B Instruct
+
+Stage the [Apache 2.0 checkpoint](https://huggingface.co/OpenMOSS-Team/MOSS-Music-8B-Instruct/tree/bf0bacb6ef934296b3cea5d0dd36b2dfbf719c3a) and run `python -m tools.convert_moss_music /path/to/snapshot` from the fork. This checks all four hashes and writes a 17 GiB file in `models/audio_encoders`. Keep `moss_music` in the filename. The native loader uses the bundled Qwen vocabulary and separate ComfyUI patchers for the audio tower and language model.
+
+In [the API example](moss_music.json), put a recording at `input/heartmula.wav`. One branch describes it. The other writes lyrics without audio. Send either string to a prompt node or edit the saved text. For other tasks ask for a key, chord sequence, arrangement, section timestamps, lyric rewrite or translation. Use temperature zero for greedy decoding. Treat the results as drafts. The seeded text example repeated the verse and chorus structure twice. Check section counts, names, timings and musical labels before rendering.
+
+The node accepts one 0.1–600 second recording, averaged to mono at 16 kHz. It processes the entire recording with global attention, so split long material if memory is tight. Generation shares the fork's Qwen3 cache and progress handling.
+
+On an RTX A5000, a 36.4 s HeartMuLa render with the example question and 128 greedy tokens took 7.9–9.6 s after loader construction with 18.27 GB peak allocated memory. With Transformers 4.57.1 the checkpoint's reference Python needed its audio configuration wrapped in WhisperConfig and the audio input mask set from token 151654. All 488 prompt IDs matched. The BF16 audio projection and first-token logits matched at 41.2 and 44.5 dB SNR respectively. Both runs described indie folk with fingerpicked guitar and understated vocals. Wording diverged during generation. The embedded graph also saved both text files with custom nodes disabled.

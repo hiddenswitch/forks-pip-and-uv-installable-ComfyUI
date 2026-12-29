@@ -10,7 +10,7 @@ from comfy.ldm.audio import basic_pitch, beat_this, muscriptor
 from comfy.ldm.audio.apollo import Apollo
 from comfy.ldm.deformer import model as df
 from comfy.ldm.deformer import pipeline as dp
-from comfy.ldm.heartmula import codec, flow, generator
+from comfy.ldm.heartmula import codec, cover, flow, generator
 from comfy.ldm.htdemucs import pipeline as hp
 from comfy.ldm.htdemucs.model import HTDemucs
 from comfy.ldm.roformer import pipeline as rp
@@ -19,7 +19,7 @@ from comfy.ldm.stem_fission import pipeline as sf
 from comfy.ldm.stem_fission.encoder import AudioEncoder, EncoderConfig
 from comfy.ldm.stem_fission.separator import Separator, SeparatorConfig
 from comfy.midi import encode_midi, variable_length
-from comfy_extras.nodes import nodes_apollo, nodes_beats, nodes_midi
+from comfy_extras.nodes import nodes_apollo, nodes_beats, nodes_heartmula, nodes_midi
 from comfy_extras.nodes.nodes_stem_fission import (
     DeFormerLoader,
     HTDemucsLoader,
@@ -41,7 +41,7 @@ def cpu(monkeypatch):
     monkeypatch.setattr(dp.model_management, "get_torch_device", lambda: torch.device("cpu"))
     monkeypatch.setattr(dp.model_management, "unet_offload_device", lambda: torch.device("cpu"))
     monkeypatch.setattr(dp.model_management, "should_use_bf16", lambda device: False)
-    monkeypatch.setattr(dp.model_management, "load_models_gpu", lambda patchers: None)
+    monkeypatch.setattr(dp.model_management, "load_models_gpu", lambda patchers, memory_required=0: None)
 
 
 @torch.inference_mode()
@@ -437,3 +437,42 @@ def test_heart_codec_overlap(cpu):
     assert y[0, 346 * 3840].item() == pytest.approx(160, abs=0.001)
     with pytest.raises(ValueError, match="eight"):
         model.decode(codes[:7], 42, 10, 1.25)
+
+
+def test_music_score_import():
+    score = nodes_midi.MidiFromJson.execute(
+        '{"sample_rate":48000,"samples":24000,"program":0,"bpm":120,"notes":[{"start":0,"end":24000,"pitch":60,"velocity":100}]}'
+    )[0]
+    notes, drums, chords = cover.lead_sheet(score, 0, 128, 1)
+    assert notes.shape == (4, 256)
+    assert notes[0, 120] == 1 and notes[1:, 121].sum() == 3
+    assert drums.sum() == chords.sum() == 0
+    with pytest.raises(ValueError, match="No notes"):
+        cover.lead_sheet(score, 1, 128, -1)
+    with pytest.raises(ValueError, match="distinct MIDI"):
+        nodes_heartmula.MuLaCoverGenerate.execute(None, score, 0, 0, 128, "pop", "line", 42, 5, 1.5, 10, 1)
+    with pytest.raises(ValueError, match="end"):
+        nodes_midi.MidiFromJson.execute(
+            '{"sample_rate":44100,"samples":100,"program":0,"bpm":120,"notes":[{"start":20,"end":20}]}'
+        )
+
+
+@torch.inference_mode()
+def test_cover_cross_attention_offset():
+    model = cover.Cross(48, 4)
+    model.load_state_dict(weights(model))
+    x = torch.randn(2, 6, 48)
+    context = model.prepare(torch.randn(2, 5, 48), 6)
+    torch.testing.assert_close(model(x[:, 5:], 5, context), model(x, 0, context)[:, 5:])
+
+
+def test_score_roles():
+    score = dict(
+        sample_rate=48000,
+        samples=48000,
+        bpm=120,
+        program=0,
+        notes=[dict(start=6000, end=18000, program=1, pitch=64), dict(start=0, end=6000, program=128, pitch=38)],
+    )
+    notes, drums, chords = cover.lead_sheet(score, 0, 128, 1)
+    assert notes.sum() == 0 and drums[0, 38] == 1 and chords[:, 4].sum() == 2

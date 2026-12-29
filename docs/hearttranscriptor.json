@@ -1,0 +1,7 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "heartmula.wav"}},
+  "2": {"class_type": "HeartTranscriptorLoader", "inputs": {"model_name": "hearttranscriptor.safetensors"}},
+  "3": {"class_type": "TranscribeLyrics", "inputs": {"model": ["2", 0], "audio": ["1", 0], "language": "en"}},
+  "4": {"class_type": "SaveText", "inputs": {"text": ["3", 3], "filename_prefix": "lyrics/segments", "format": "json"}},
+  "5": {"class_type": "SaveText", "inputs": {"text": ["3", 2], "filename_prefix": "lyrics/lrc", "format": "txt"}}
+}

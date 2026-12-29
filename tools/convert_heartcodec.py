@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import torch
 from safetensors.torch import load_file, save_file
@@ -21,8 +22,22 @@ MULA_SHARDS = {
 }
 
 
-def convert(source, destination, tokenizer=None):
+COVER_SHARDS = {
+    "model-00001-of-00005.safetensors": "49e1aeef5e59b3d041a199d7b794ce109d7a4c19ddf1de007d76b6ca45db6ab1",
+    "model-00002-of-00005.safetensors": "b3a7098ac8d2bc1a36bc86b06810b7f6abe9bf6e87060acf645bfce6c2fb5cad",
+    "model-00003-of-00005.safetensors": "e41847e7693378c1cec04dcac791156e9f33ef8bba6ad42c0662e207ba97a95b",
+    "model-00004-of-00005.safetensors": "77502e78a03432a607c4833c309b06659a1cd60b62236335735b72c148ecab52",
+    "model-00005-of-00005.safetensors": "7035def91cdbf20ecc44219414b8d1fedac391bb88b732424a76fe65c8612c63",
+}
+
+
+def convert(source, destination, tokenizer=None, style=None):
     shards = SHARDS if tokenizer is None else MULA_SHARDS
+    if style is not None:
+        if tokenizer is not None:
+            raise ValueError("Pass only one of --style or --tokenizer")
+        shards = COVER_SHARDS
+        tokenizer = source / "tokenizer.json"
     data = {}
     for filename, digest in shards.items():
         verify(source / filename, digest)
@@ -30,6 +45,30 @@ def convert(source, destination, tokenizer=None):
     destination.mkdir(exist_ok=True, parents=True)
     if tokenizer is not None:
         verify(tokenizer, "79e3e522635f3171300913bb421464a87de6222182a0570b9b2ccba2a964b2b4")
+        if style is not None:
+            verify(style / "model.safetensors", "0437e45c94563b09e13cb7a64478fc406947a93cb34a7e05870fc8dcd48e23fd")
+            verify(style / "tokenizer.json", "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a")
+            data.update({"style." + k: v for k, v in load_file(style / "model.safetensors").items()})
+            # Keep expanded FP32 weights evictable while safetensors serializes the model.
+            with TemporaryDirectory(dir=destination) as scratch:
+                for index, (key, tensor) in enumerate(data.items()):
+                    if tensor.dtype != torch.float32:
+                        mapped = torch.from_file(
+                            str(Path(scratch) / str(index)), shared=True, size=tensor.numel(), dtype=torch.float32
+                        )
+                        data[key] = mapped.view(tensor.shape).copy_(tensor)
+                save_file(
+                    data,
+                    destination / "mulacover.safetensors",
+                    metadata={
+                        "mulacover": "v1",
+                        "tokenizer": tokenizer.read_text(encoding="utf8"),
+                        "style_tokenizer": (style / "tokenizer.json").read_text(encoding="utf8"),
+                    },
+                )
+                data.clear()
+                del mapped
+            return
         save_file(
             data,
             destination / "heartmula_3b_hny.safetensors",
@@ -65,5 +104,6 @@ if __name__ == "__main__":
         type=Path,
         help="Convert the HeartMuLa generator instead, embedding this HeartMuLaGen tokenizer.json",
     )
+    parser.add_argument("--style", type=Path, help="Convert MuLaCover with the local Qwen3-Embedding-0.6B folder")
     args = parser.parse_args()
-    convert(args.source, args.destination, args.tokenizer)
+    convert(args.source, args.destination, args.tokenizer, args.style)

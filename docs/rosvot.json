@@ -1,0 +1,8 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "vocals.wav"}},
+  "2": {"class_type": "RosvotLoader", "inputs": {"model_name": "rosvot.safetensors"}},
+  "3": {"class_type": "SingingToMidi", "inputs": {"model": ["2", 0], "audio": ["1", 0], "bpm": 120, "threshold": 0.85}},
+  "4": {"class_type": "SaveMidi", "inputs": {"midi": ["3", 0], "filename_prefix": "midi/lead", "pitch_bends": false}},
+  "5": {"class_type": "SaveText", "inputs": {"text": ["3", 1], "filename_prefix": "midi/lead_score", "format": "json"}},
+  "6": {"class_type": "SaveText", "inputs": {"text": ["3", 2], "filename_prefix": "midi/lead_words", "format": "json"}}
+}

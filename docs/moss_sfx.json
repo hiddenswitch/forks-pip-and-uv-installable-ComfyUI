@@ -1,0 +1,5 @@
+{
+  "1": {"class_type": "MossSoundEffectLoader", "inputs": {"model_name": "moss_sfx_v2.safetensors"}},
+  "2": {"class_type": "MossSoundEffect", "inputs": {"model": ["1", 0], "prompt": "A single heavy wooden door slams shut in a quiet hallway, short echo.", "negative": "", "seconds": 5.0, "seed": 42, "steps": 100, "guidance": 4.0, "shift": 5.0}},
+  "3": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["2", 0], "filename_prefix": "audio/door", "format": "wav"}}
+}

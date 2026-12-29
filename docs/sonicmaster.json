@@ -1,0 +1,6 @@
+{
+  "1": {"class_type":"SonicMasterLoader","inputs":{"model_name":"sonicmaster.safetensors"}},
+  "2": {"class_type":"LoadAudio","inputs":{"audio":"heartmula.wav"}},
+  "3": {"class_type":"SonicMasterAudio","inputs":{"model":["1",0],"audio":["2",0],"instruction":"Increase the clarity of this song by emphasizing treble frequencies.","steps":10,"guidance":1,"mix":1}},
+  "4": {"class_type":"SaveAudioAdvanced","inputs":{"audio":["3",0],"filename_prefix":"audio/sonicmaster","format":"wav"}}
+}

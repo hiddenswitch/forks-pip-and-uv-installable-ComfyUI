@@ -1,0 +1,8 @@
+{
+  "1": {"class_type":"MossMusicLoader","inputs":{"model_name":"moss_music_8b.safetensors"}},
+  "2": {"class_type":"LoadAudio","inputs":{"audio":"heartmula.wav"}},
+  "3": {"class_type":"MossMusic","inputs":{"model":["1",0],"audio":["2",0],"instruction":"Describe the genre, instruments and vocals of this song.","max_tokens":384,"temperature":0,"seed":42}},
+  "4": {"class_type":"SaveText","inputs":{"text":["3",0],"format":"txt","filename_prefix":"music/caption"}},
+  "5": {"class_type":"MossMusic","inputs":{"model":["1",0],"instruction":"Write original English song lyrics about a lighthouse keeper hearing the dawn ferry. Return only four short lines each for [Verse] and [Chorus], no title or explanation.","max_tokens":256,"temperature":0.75,"seed":187}},
+  "6": {"class_type":"SaveText","inputs":{"text":["5",0],"format":"txt","filename_prefix":"music/lyrics"}}
+}
