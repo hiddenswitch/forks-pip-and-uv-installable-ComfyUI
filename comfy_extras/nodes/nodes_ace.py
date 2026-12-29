@@ -281,6 +281,73 @@ class ReferenceAudio(IO.ComfyNode):
             conditioning = node_helpers.conditioning_set_values(conditioning, {"reference_audio_timbre_latents": [latent["samples"]]}, append=True)
         return IO.NodeOutput(conditioning)
 
+class AceStep15Edit(IO.ComfyNode):
+    tracks = ["woodwinds", "brass", "fx", "synth", "strings", "percussion", "keyboard", "guitar", "bass", "drums", "backing_vocals", "vocals"]
+
+    @classmethod
+    def define_schema(cls):
+        return IO.Schema(
+            node_id="AceStep15Edit", display_name="Edit Music (ACE-Step 1.5)", category="audio/music",
+            description="Use ACE-Step 1.5 Base for track generation, extraction and completion. Repaint or extend a recording with Base or Turbo. End 0 selects the end of the source.",
+            inputs=[
+                IO.Clip.Input("clip"), IO.Latent.Input("source"),
+                IO.Combo.Input("task", options=["repaint", "extend", "lego", "extract", "complete"]),
+                IO.Combo.Input("track", options=cls.tracks, default="vocals", tooltip="Target instrument for lego, extract or complete."),
+                IO.String.Input("caption", multiline=True), IO.String.Input("lyrics", multiline=True),
+                IO.Float.Input("start_seconds", default=0, min=0, max=600, step=0.04, tooltip="Start of repaint or lego region."),
+                IO.Float.Input("end_seconds", default=0, min=0, max=600, step=0.04),
+                IO.Float.Input("extend_seconds", default=10, min=0.04, max=600, step=0.04),
+                IO.String.Input("language", default="en"),
+            ],
+            outputs=[IO.Conditioning.Output(display_name="positive"), IO.Conditioning.Output(display_name="negative"), IO.Latent.Output()],
+        )
+
+    @classmethod
+    def execute(cls, clip, source, task, track, caption, lyrics, start_seconds, end_seconds, extend_seconds, language):
+        from comfy.ldm.ace.ace_step15 import get_silence_latent
+
+        samples = source["samples"]
+        if samples.ndim != 3 or samples.shape[1] != 64 or not samples.shape[-1]:
+            raise ValueError("Encode the source audio with the ACE-Step 1.5 VAE")
+        frames = samples.shape[-1]
+        start, end = 0, frames
+        if task == "extend":
+            start = frames
+            end = frames + round(extend_seconds * 25)
+            tail = get_silence_latent(end, samples.device)[..., start:].to(samples)
+            samples = torch.cat([samples, tail.expand(samples.shape[0], -1, -1)], dim=-1)
+        elif task in ("repaint", "lego"):
+            start = round(start_seconds * 25)
+            end = round(end_seconds * 25) if end_seconds else frames
+        if not 0 <= start < end <= samples.shape[-1]:
+            raise ValueError("Select a nonempty region inside the source audio")
+
+        mask = samples.new_zeros((samples.shape[0], 1, samples.shape[-1]))
+        mask[..., start:end] = 1
+        context = samples
+        latent = {"type": "audio"}
+        if task in ("repaint", "extend"):
+            context = torch.where(mask.bool(), get_silence_latent(samples.shape[-1], samples.device).to(samples), samples)
+            latent.update(samples=samples, noise_mask=mask)
+        else:
+            latent["samples"] = torch.zeros_like(samples)
+
+        name = track.upper()
+        instructions = {
+            "repaint": "Repaint the mask area based on the given conditions:",
+            "extend": "Repaint the mask area based on the given conditions:",
+            "lego": f"Generate the {name} track based on the audio context:",
+            "extract": f"Extract the {name} track from the audio:",
+            "complete": f"Complete the input track with {name}:",
+        }
+        tokens = clip.tokenize(caption, lyrics=lyrics, language=language, duration=samples.shape[-1] / 25,
+                               ace_instruction=instructions[task], generate_audio_codes=False)
+        conditioning = clip.encode_from_tokens_scheduled(tokens)
+        positive = node_helpers.conditioning_set_values(conditioning, {"ace_source": context, "ace_mask": mask})
+        negative = [[torch.zeros_like(emb), metadata.copy()] for emb, metadata in positive]
+        return IO.NodeOutput(positive, negative, latent)
+
+
 class AceExtension(ComfyExtension):
     @override
     async def get_node_list(self) -> list[type[IO.ComfyNode]]:
@@ -290,6 +357,7 @@ class AceExtension(ComfyExtension):
             TextEncodeAceStepAudio15,
             EmptyAceStep15LatentAudio,
             ReferenceAudio,
+            AceStep15Edit,
             AceMusicFlashGenerateABC,
             TextEncodeAceMusicFlash,
             EmptyAceMusicFlashLatentAudio,

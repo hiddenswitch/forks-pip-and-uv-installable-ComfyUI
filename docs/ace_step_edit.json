@@ -1,0 +1,19 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "song.wav"}},
+  "2": {"class_type": "VAELoader", "inputs": {"vae_name": "ace_1.5_vae.safetensors"}},
+  "3": {"class_type": "VAEEncodeAudio", "inputs": {"audio": ["1", 0], "vae": ["2", 0]}},
+  "4": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_0.6b_ace15.safetensors", "type": "ace"}},
+  "5": {"class_type": "UNETLoader", "inputs": {"unet_name": "acestep_v1.5_base.safetensors", "weight_dtype": "default"}},
+  "6": {"class_type": "AceStep15Edit", "inputs": {
+    "clip": ["4", 0], "source": ["3", 0], "task": "repaint", "track": "drums",
+    "caption": "Funk instrumental with electric bass and a bright snare",
+    "lyrics": "[Instrumental]", "language": "en", "start_seconds": 2, "end_seconds": 5, "extend_seconds": 10
+  }},
+  "7": {"class_type": "KSampler", "inputs": {
+    "model": ["5", 0], "positive": ["6", 0], "negative": ["6", 1], "latent_image": ["6", 2],
+    "seed": 42, "steps": 50, "cfg": 5, "sampler_name": "euler", "scheduler": "simple", "denoise": 1
+  }},
+  "8": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["7", 0], "vae": ["2", 0]}},
+  "9": {"class_type": "AudioPunchIn", "inputs": {"original": ["1", 0], "render": ["8", 0], "mode": "replace", "start_seconds": 2, "end_seconds": 5, "fade_ms": 40, "match_level": true}},
+  "10": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["9", 0], "filename_prefix": "audio/edited", "format": "wav"}}
+}

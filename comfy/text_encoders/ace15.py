@@ -261,13 +261,14 @@ class ACE15Tokenizer(sd1_clip.SD1Tokenizer):
 
         lm_template = "<|im_start|>system\n# Instruction\nGenerate audio semantic tokens based on the given conditions:\n\n<|im_end|>\n<|im_start|>user\n# Caption\n{}\n\n# Lyric\n{}\n<|im_end|>\n<|im_start|>assistant\n{}\n\n<|im_end|>\n"
         lyrics_template = "# Languages\n{}\n\n# Lyric\n{}<|endoftext|><|endoftext|>"
-        qwen3_06b_template = "# Instruction\nGenerate audio semantic tokens based on the given conditions:\n\n# Caption\n{}\n\n# Metas\n{}\n<|endoftext|>\n<|endoftext|>"
+        instruction = kwargs.pop("ace_instruction", "Generate audio semantic tokens based on the given conditions:")
+        qwen3_06b_template = "# Instruction\n{}\n\n# Caption\n{}\n\n# Metas\n{}\n<|endoftext|>\n<|endoftext|>"
 
         llm_prompts = {
             "lm_prompt": lm_template.format(text, lyrics.strip(), cot_text),
             "lm_prompt_negative": lm_template.format(text_negative, lyrics_negative.strip(), cot_text_negative),
             "lyrics": lyrics_template.format(language if language is not None else "", lyrics),
-            "qwen3_06b": qwen3_06b_template.format(text, meta_cap),
+            "qwen3_06b": qwen3_06b_template.format(instruction, text, meta_cap),
         }
 
         out = {
@@ -363,20 +364,22 @@ class ACE15TEModel(torch.nn.Module):
 
         lm_metadata = token_weight_pairs["lm_metadata"]
         if lm_metadata["generate_audio_codes"]:
-            audio_codes = generate_audio_codes(getattr(self, self.lm_model, self.qwen3_06b), token_weight_pairs["lm_prompt"], token_weight_pairs["lm_prompt_negative"], min_tokens=lm_metadata["min_tokens"], max_tokens=lm_metadata["min_tokens"], seed=lm_metadata["seed"], cfg_scale=lm_metadata["cfg_scale"], temperature=lm_metadata["temperature"], top_p=lm_metadata["top_p"], top_k=lm_metadata["top_k"], min_p=lm_metadata["min_p"])
+            if self.lm_model is None:
+                raise ValueError("Generating audio codes requires a second ACE language model. Use DualCLIPLoader or turn off generate_audio_codes.")
+            audio_codes = generate_audio_codes(getattr(self, self.lm_model), token_weight_pairs["lm_prompt"], token_weight_pairs["lm_prompt_negative"], min_tokens=lm_metadata["min_tokens"], max_tokens=lm_metadata["min_tokens"], seed=lm_metadata["seed"], cfg_scale=lm_metadata["cfg_scale"], temperature=lm_metadata["temperature"], top_p=lm_metadata["top_p"], top_k=lm_metadata["top_k"], min_p=lm_metadata["min_p"])
             out["audio_codes"] = [audio_codes]
 
         return base_out, None, out
 
     def set_clip_options(self, options):
         self.qwen3_06b.set_clip_options(options)
-        lm_model = getattr(self, self.lm_model, None)
+        lm_model = getattr(self, self.lm_model) if self.lm_model else None
         if lm_model is not None:
             lm_model.set_clip_options(options)
 
     def reset_clip_options(self):
         self.qwen3_06b.reset_clip_options()
-        lm_model = getattr(self, self.lm_model, None)
+        lm_model = getattr(self, self.lm_model) if self.lm_model else None
         if lm_model is not None:
             lm_model.reset_clip_options()
 

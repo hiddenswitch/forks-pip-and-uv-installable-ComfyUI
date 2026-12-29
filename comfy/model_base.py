@@ -2940,6 +2940,16 @@ class ACEStep15(BaseModel):
         if cross_attn is not None:
             out['lyric_embed'] = conds.CONDRegular(conditioning_lyrics)
 
+        source = kwargs.get("ace_source")
+        if source is not None:
+            if source.shape[1:] != noise.shape[1:]:
+                raise ValueError("Connect the matching ACE edit latent to the sampler")
+            out["ace_source"] = conds.CONDRegular(source)
+            out["ace_mask"] = conds.CONDRegular(kwargs["ace_mask"])
+            out["is_covers"] = conds.CONDConstant(False)
+            out["refer_audio"] = conds.CONDRegular(ace_step15.get_silence_latent(min(750, noise.shape[-1]), device))
+            return out
+
         refer_audio = kwargs.get("reference_audio_timbre_latents", None)
         if refer_audio is None or len(refer_audio) == 0:
             refer_audio = ace_step15.get_silence_latent(noise.shape[2], device)
