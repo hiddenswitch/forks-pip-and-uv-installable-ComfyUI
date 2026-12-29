@@ -5,7 +5,12 @@ from scipy.io import wavfile
 from comfy.component_model.folder_path_types import FolderNames
 from comfy.execution_context import context_folder_names_and_paths
 from comfy.ldm.stem_fission.pipeline import StemSeparator
-from comfy_extras.nodes.nodes_stem_fission import RemixAudioStem, SaveAudioStems, SelectAudioStem, StemFissionSeparate
+from comfy_extras.nodes.nodes_stem_fission import (
+    RemixAudioStem,
+    SaveAudioStems,
+    SelectAudioStem,
+    StemFissionSeparate,
+)
 
 
 class TestSeparator:
@@ -72,10 +77,11 @@ def test_remix_preserves_unedited_samples():
 
 def test_chunk_overlap_and_embedded_progress(monkeypatch):
     from types import SimpleNamespace
+
     from comfy.distributed.server_stub import ServerStub
     from comfy.execution_context import context_execute_node, context_execute_prompt
-    from comfy.progress_types import ProgressRegistryStub
     from comfy.ldm.stem_fission.pipeline import CHUNK_LENGTH, SAMPLE_RATE
+    from comfy.progress_types import ProgressRegistryStub
 
     events = []
     server = ServerStub()

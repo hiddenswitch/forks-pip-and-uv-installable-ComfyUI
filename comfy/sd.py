@@ -2445,6 +2445,9 @@ def load_text_encoder_state_dicts(state_dicts=[], embedding_directory=None, clip
         elif te_model == TEModel.QWEN3VL_32B:
             clip_target.clip = minimax.te(**llama_detect(clip_data))
             clip_target.tokenizer = minimax.MiniMaxH3Tokenizer
+        elif te_model == TEModel.QWEN3_06B and clip_type == CLIPType.ACE:
+            clip_target.clip = ace15.te(lm_model=None, **llama_detect(clip_data))
+            clip_target.tokenizer = ace15.ACE15Tokenizer
         elif te_model == TEModel.QWEN3_06B:
             clip_target.clip = anima.te(**llama_detect(clip_data))
             clip_target.tokenizer = anima.AnimaTokenizer

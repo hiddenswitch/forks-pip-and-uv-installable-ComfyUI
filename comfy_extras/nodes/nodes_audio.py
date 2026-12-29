@@ -925,11 +925,78 @@ class AudioEqualizer3Band(IO.ComfyNode):
         return IO.NodeOutput({"waveform": eq_waveform, "sample_rate": sample_rate})
 
 
+class AudioPunchIn(IO.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return IO.Schema(
+            node_id="AudioPunchIn", display_name="Punch In Audio", category="audio",
+            description="Apply a region from an aligned full-length render. Extension blends just before the end of the original and appends the new tail.",
+            inputs=[
+                IO.Audio.Input("original"), IO.Audio.Input("render"),
+                IO.Combo.Input("mode", options=["replace", "extend"]),
+                IO.Float.Input("start_seconds", default=0, min=0, max=86400),
+                IO.Float.Input("end_seconds", default=0, min=0, max=86400, tooltip="Zero uses the end of the aligned audio."),
+                IO.Float.Input("fade_ms", default=40, min=0, max=5000),
+                IO.Boolean.Input("match_level", default=True, tooltip="Match RMS per batch item with a -1 dBFS sample peak ceiling on the new audio."),
+            ],
+            outputs=[IO.Audio.Output()],
+        )
+
+    @classmethod
+    def execute(cls, original, render, mode, start_seconds, end_seconds, fade_ms, match_level):
+        rate = original["sample_rate"]
+        source = original["waveform"]
+        edited = comfy_audio.resample(render["waveform"].to(source), render["sample_rate"], rate,
+                                      lowpass_filter_width=64, rolloff=0.95, resampling_method="sinc_interp_kaiser", beta=14.77)
+        if source.shape[1] not in (1, 2) or edited.shape[1] not in (1, 2):
+            raise ValueError("Punch In Audio requires mono or stereo audio")
+        batch, channels = torch.broadcast_shapes(source.shape[:2], edited.shape[:2])
+        result = source.expand(batch, channels, -1).clone()
+        edited = edited.expand(batch, channels, -1)
+        length = result.shape[-1]
+        fade = round(fade_ms * rate / 1000)
+        if mode == "extend":
+            if edited.shape[-1] <= length:
+                raise ValueError("An extension must be longer than the original")
+            start = length - min(length, fade)
+            end = edited.shape[-1]
+            reference = result[..., -3 * rate:]
+        else:
+            start = round(start_seconds * rate)
+            end = round(end_seconds * rate) if end_seconds else min(length, edited.shape[-1])
+            if not 0 <= start < end <= min(length, edited.shape[-1]):
+                raise ValueError("Select a nonempty interval covered by both recordings")
+            reference = result[..., start:end]
+
+        region = edited[..., start:end]
+        if match_level:
+            dims = (-2, -1)
+            target = reference.float().square().mean(dims, keepdim=True).sqrt()
+            rms = region.float().square().mean(dims, keepdim=True).sqrt()
+            peak = region.abs().amax(dims, keepdim=True).float()
+            gain = torch.where((target > 1e-5) & (rms > 1e-5), target / rms.clamp_min(1e-5), 1.0)
+            gain = torch.minimum(gain.clamp_max(4), 10 ** (-1 / 20) / peak.clamp_min(1e-5))
+            region = region * gain.to(region)
+
+        if mode == "extend":
+            overlap = length - start
+            if overlap:
+                ramp = torch.linspace(0, torch.pi / 2, overlap, device=source.device).sin().square().to(source)
+                result[..., start:].lerp_(region[..., :overlap], ramp)
+            result = torch.cat([result, region[..., overlap:]], dim=-1)
+        else:
+            delta = region - reference
+            comfy_audio.fade_audio_delta(delta, fade, start > 0, end < length)
+            result[..., start:end] += delta
+        return IO.NodeOutput({"waveform": result, "sample_rate": rate})
+
+
 class AudioExtension(ComfyExtension):
     @override
     async def get_node_list(self) -> list[type[IO.ComfyNode]]:
         return [
             EmptyLatentAudio,
+            AudioPunchIn,
             VAEEncodeAudio,
             VAEDecodeAudio,
             GetAudioLatentSize,

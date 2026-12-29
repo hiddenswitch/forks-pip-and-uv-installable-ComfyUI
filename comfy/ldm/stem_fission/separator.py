@@ -11,8 +11,8 @@ from dataclasses import dataclass
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
-from ...ops import manual_cast as ops
 
+from ...ops import manual_cast as ops
 from .rotary import apply_rotary, rotary_embedding
 
 SAMPLE_RATE = 44100

@@ -7,13 +7,13 @@
 
 from collections.abc import Iterable
 
-
 import torch
 import torch.nn.functional as F
-from ... import audio as dsp, model_management, utils
-from ...model_patcher import get_model_patcher_class
 from torch import Tensor
 
+from ... import audio as dsp
+from ... import model_management, utils
+from ...model_patcher import get_model_patcher_class
 from .encoder import AudioEncoder
 from .models import MODELS
 from .separator import CHANNELS, SAMPLE_RATE, Separator

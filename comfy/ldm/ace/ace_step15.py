@@ -64,7 +64,7 @@ def get_silence_latent(length, device):
                                 -8.5547e-01,  4.3359e-01,  4.2383e-01, -8.9453e-01, -5.0391e-01,
                                 -5.6152e-02, -2.9219e+00, -2.4658e-02,  5.0391e-01,  9.8438e-01,
                                 7.2754e-02, -2.1582e-01,  6.3672e-01,  1.0000e+00]]], device=device).movedim(-1, 1).repeat(1, 1, length)
-    silence_latent[:, :, :head.shape[-1]] = head
+    silence_latent[:, :, :head.shape[-1]] = head[:, :, :length]
     return silence_latent
 
 
@@ -1091,23 +1091,20 @@ class AceStepConditionGenerationModel(nn.Module):
             refer_audio_acoustic_hidden_states_packed, refer_audio_order_mask
         )
 
-        if precomputed_lm_hints_25Hz is not None:
-            lm_hints = precomputed_lm_hints_25Hz
-        else:
-            if audio_codes is not None:
-                if audio_codes.shape[1] * 5 < src_latents.shape[1]:
-                    audio_codes = torch.nn.functional.pad(audio_codes, (0, math.ceil(src_latents.shape[1] / 5) - audio_codes.shape[1]), "constant", 35847)
-                lm_hints_5Hz = self.tokenizer.quantizer.get_output_from_indices(audio_codes, dtype=text_hidden_states.dtype)
+        if is_covers is not False:
+            if precomputed_lm_hints_25Hz is not None:
+                lm_hints = precomputed_lm_hints_25Hz
             else:
-                lm_hints_5Hz, indices = self.tokenizer.tokenize(refer_audio_acoustic_hidden_states_packed)
+                if audio_codes is not None:
+                    if audio_codes.shape[1] * 5 < src_latents.shape[1]:
+                        audio_codes = torch.nn.functional.pad(audio_codes, (0, math.ceil(src_latents.shape[1] / 5) - audio_codes.shape[1]), "constant", 35847)
+                    lm_hints_5Hz = self.tokenizer.quantizer.get_output_from_indices(audio_codes, dtype=text_hidden_states.dtype)
+                else:
+                    lm_hints_5Hz, indices = self.tokenizer.tokenize(refer_audio_acoustic_hidden_states_packed)
 
-            lm_hints = self.detokenizer(lm_hints_5Hz)
+                lm_hints = self.detokenizer(lm_hints_5Hz)
 
-        lm_hints = lm_hints[:, :src_latents.shape[1], :]
-        if is_covers is None or is_covers is True:
-            src_latents = lm_hints
-        elif is_covers is False:
-            src_latents = refer_audio_acoustic_hidden_states_packed
+            src_latents = lm_hints[:, :src_latents.shape[1], :]
 
         context_latents = torch.cat([src_latents, chunk_masks.to(src_latents.dtype)], dim=-1)
 
@@ -1116,10 +1113,9 @@ class AceStepConditionGenerationModel(nn.Module):
     def forward(self, x, timestep, context, lyric_embed=None, refer_audio=None, audio_codes=None, is_covers=None, replace_with_null_embeds=False, **kwargs):
         text_attention_mask = None
         lyric_attention_mask = None
-        refer_audio_order_mask = None
         attention_mask = None
-        chunk_masks = None
-        src_latents = None
+        chunk_masks = kwargs.get("ace_mask")
+        src_latents = kwargs.get("ace_source")
         precomputed_lm_hints_25Hz = None
         lyric_hidden_states = lyric_embed
         text_hidden_states = context
@@ -1127,14 +1123,14 @@ class AceStepConditionGenerationModel(nn.Module):
 
         x = x.movedim(-1, -2)
 
-        if refer_audio_order_mask is None:
-            refer_audio_order_mask = torch.zeros((x.shape[0],), device=x.device, dtype=torch.long)
-
         if src_latents is None:
-            src_latents = x
-
-        if chunk_masks is None:
+            refer_audio_order_mask = torch.zeros((x.shape[0],), device=x.device, dtype=torch.long)
+            src_latents = refer_audio_acoustic_hidden_states_packed if is_covers is False else x
             chunk_masks = torch.ones_like(x)
+        else:
+            refer_audio_order_mask = torch.arange(x.shape[0], device=x.device)
+            src_latents = src_latents.movedim(-1, -2).to(x)
+            chunk_masks = chunk_masks.movedim(-1, -2).expand_as(x)
 
         enc_hidden, enc_mask, context_latents = self.prepare_condition(
             text_hidden_states, text_attention_mask,

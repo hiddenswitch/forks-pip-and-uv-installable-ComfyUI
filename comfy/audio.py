@@ -211,3 +211,14 @@ def treble_biquad(waveform, sample_rate, gain, central_freq=3000, Q=0.707):
     a1 = 2 * (A - 1 - temp3)
     a2 = A + 1 - temp2 - temp1
     return _biquad(waveform, b0, b1, b2, a0, a1, a2)
+
+
+def fade_audio_delta(delta, fade, fade_in, fade_out):
+    """Taper a freshly computed edit in place before adding it to the source."""
+    fade = min(fade, delta.shape[-1] // 2)
+    if fade > 0:
+        ramp = torch.linspace(0, torch.pi / 2, fade, device=delta.device).sin().square()
+        if fade_in:
+            delta[..., :fade] *= ramp
+        if fade_out:
+            delta[..., -fade:] *= ramp.flip(0)

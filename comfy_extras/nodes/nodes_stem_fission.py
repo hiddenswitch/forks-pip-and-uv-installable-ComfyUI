@@ -1,5 +1,6 @@
 import torch
 
+from comfy.audio import fade_audio_delta
 from comfy.cmd import folder_paths
 from comfy.ldm.stem_fission.pipeline import MODELS, QUALITY, StemSeparator
 from comfy_api.latest import ComfyExtension, io, ui
@@ -137,13 +138,7 @@ class RemixAudioStem(io.ComfyNode):
                 )
         gain = 0 if gain_db <= -96 else 10 ** (gain_db / 20)
         delta = new[..., start:end] * gain - old[..., start:end]
-        fade = min(round(fade_ms * rate / 1000), (end - start) // 2)
-        if fade:
-            ramp = torch.linspace(0, torch.pi / 2, fade, device=old.device).sin().square()
-            if start:
-                delta[..., :fade] *= ramp
-            if end < old.shape[-1]:
-                delta[..., -fade:] *= ramp.flip(0)
+        fade_audio_delta(delta, round(fade_ms * rate / 1000), start > 0, end < old.shape[-1])
         result = mix.expand_as(old).clone()
         result[..., start:end] += delta
         updated = old.clone()

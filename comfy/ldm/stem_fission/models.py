@@ -7,7 +7,6 @@
 
 from dataclasses import dataclass
 
-
 from .encoder import EncoderConfig
 from .separator import SeparatorConfig
 
