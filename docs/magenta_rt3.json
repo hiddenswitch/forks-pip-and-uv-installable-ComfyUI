@@ -1,0 +1,8 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "heartmula.wav"}},
+  "2": {"class_type": "MagentaRTLoader", "inputs": {"model_name": "magenta_rt3.safetensors"}},
+  "3": {"class_type": "MagentaAccompany", "inputs": {"audio": ["1", 0], "model": ["2", 0], "role": "bass+drums", "seed": 42, "style_tokens": "64,267,706,560,22,995,408,281,740,245,956,59", "temperature": 1.0, "top_k": 30, "audio_guidance": 0.6, "role_guidance": 3.6, "style_guidance": 1.4}},
+  "4": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["3", 0], "format": "wav", "filename_prefix": "audio/accompaniment"}},
+  "5": {"class_type": "AudioMerge", "inputs": {"audio1": ["1", 0], "audio2": ["3", 0], "merge_method": "mean"}},
+  "6": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["5", 0], "format": "wav", "filename_prefix": "audio/preview_mix"}}
+}
