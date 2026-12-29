@@ -17,5 +17,6 @@ def test_reference_chain():
     assert result == "lyrics" and json.loads(refs)[0] == ["instruments", "acoustic"]
     instruction = model.answer.call_args.args[0]
     assert all(x in instruction for x in ("French", "words", "waltz"))
+    assert "Translate the above lyrics into French" in instruction.splitlines()[-1]
     with pytest.raises(ValueError):
         SongwritingAssistant.execute(model, "revise", "English", "brief", "", 100, 0, 42)

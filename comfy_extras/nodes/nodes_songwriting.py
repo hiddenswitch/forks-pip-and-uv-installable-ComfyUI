@@ -74,7 +74,12 @@ class SongwritingAssistant(io.ComfyNode):
         instruction = (
             f"{TASKS[task]} Use {language}. Brief: {brief}\nStyle references: {style}\nSource lyrics: {lyrics}"
         )
-        if task in ("write", "translate", "revise"):
+        if task == "translate":
+            instruction = (
+                f"Style references: {style}\n{brief}\n{lyrics}\n"
+                f"Translate the above lyrics into {language}. Output ONLY the {language} translation, line by line. Keep section headers."
+            )
+        elif task in ("write", "revise"):
             instruction += "\nUse English section tags in square brackets. Return only lyrics and tags."
         return io.NodeOutput(model.answer(instruction, max_tokens, temperature, seed), style)
 
