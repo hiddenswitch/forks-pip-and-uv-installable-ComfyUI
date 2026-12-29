@@ -83,7 +83,9 @@ def environment(lanes=LANES):
 
 def compare_baseline(old, new):
     if old.get("environment") != new["environment"]:
-        raise ValueError("Baseline environment or test selection differs; measure a matching baseline")
+        raise ValueError(
+            "Baseline environment or test selection differs; measure a matching baseline"
+        )
     if old.get("test_exit_code") != 0 or new["test_exit_code"] != 0:
         raise ValueError("Coverage baselines require successful test runs")
     for covered, total in [
@@ -101,7 +103,9 @@ def run_command(command, *, env, deadline):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise TimeoutError("Coverage exceeded its time budget")
-    with subprocess.Popen(command, cwd=ROOT, env=env, start_new_session=os.name == "posix") as process:
+    with subprocess.Popen(
+        command, cwd=ROOT, env=env, start_new_session=os.name == "posix"
+    ) as process:
         try:
             return process.wait(timeout=remaining)
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
@@ -137,7 +141,11 @@ def archive_process_data(output):
 def check_source_inventory(report):
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
     packages = project["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"]
-    expected = {path.relative_to(ROOT).as_posix() for package in packages for path in (ROOT / package).rglob("*.py")}
+    expected = {
+        path.relative_to(ROOT).as_posix()
+        for package in packages
+        for path in (ROOT / package).rglob("*.py")
+    }
     missing = expected - report["files"].keys()
     assert not missing, f"Shipped Python files missing from coverage: {sorted(missing)}"
 
@@ -160,7 +168,9 @@ def main():
     current_environment = environment(lanes)
     baseline = json.loads(args.baseline.read_text()) if args.baseline else None
     if baseline is not None and baseline.get("environment") != current_environment:
-        parser.error("Baseline environment or test selection differs; measure a matching baseline")
+        parser.error(
+            "Baseline environment or test selection differs; measure a matching baseline"
+        )
     env = dict(
         os.environ,
         COVERAGE_FILE=str(output / ".coverage"),
@@ -186,54 +196,23 @@ def main():
         return 1
     results = []
     if "unit" in lanes:
-        results.append(
-            run(
-                [
-                    "-m",
-                    "coverage",
-                    "run",
-                    "-m",
-                    "pytest",
-                    "-o",
-                    "addopts=",
-                    "--timeout=30",
-                    "-ra",
-                    "--durations=10",
-                    "-m",
-                    "not timing and not requires_weights and not requires_network and not requires_accelerator",
-                    "--junitxml=" + str(output / "tests.xml"),
-                    *UNIT_TESTS,
-                ],
-                {"CUDA_VISIBLE_DEVICES": "", "COMFYUI_COVERAGE_CONTEXT": "unit"},
-                time.monotonic() + args.unit_budget,
-            )
-        )
+        results.append(run([
+            "-m", "coverage", "run", "-m", "pytest",
+            "-o", "addopts=", "--timeout=30", "-ra", "--durations=10",
+            "-m", "not timing and not requires_weights and not requires_network and not requires_accelerator",
+            "--junitxml=" + str(output / "tests.xml"),
+            *UNIT_TESTS,
+        ], {"CUDA_VISIBLE_DEVICES": "", "COMFYUI_COVERAGE_CONTEXT": "unit"}, time.monotonic() + args.unit_budget))
     if "mini" in lanes:
-        results.append(
-            run(
-                [
-                    "-m",
-                    "coverage",
-                    "run",
-                    "-m",
-                    "pytest",
-                    "-o",
-                    "addopts=",
-                    "-o",
-                    "timeout_method=signal",
-                    "--timeout=600",
-                    "-ra",
-                    "--durations=10",
-                    "--weights=mini",
-                    "--junitxml=" + str(output / "mini.xml"),
-                    *MINI_TESTS,
-                ],
-                {
-                    "COMFYUI_COVERAGE_CONTEXT": "mini",
-                },
-                time.monotonic() + args.mini_budget,
-            )
-        )
+        results.append(run([
+            "-m", "coverage", "run", "-m", "pytest",
+            "-o", "addopts=", "-o", "timeout_method=signal", "--timeout=600", "-ra", "--durations=10",
+            "--weights=mini",
+            "--junitxml=" + str(output / "mini.xml"),
+            *MINI_TESTS,
+        ], {
+            "COMFYUI_COVERAGE_CONTEXT": "mini",
+        }, time.monotonic() + args.mini_budget))
     result = max(results, default=0)
 
     deadline = time.monotonic() + 600
@@ -250,8 +229,14 @@ def main():
     check_source_inventory(report)
     worker = report["files"]["comfy/distributed/process_pool_executor.py"]
     tree = ast.parse((ROOT / "comfy/distributed/process_pool_executor.py").read_text())
-    wrapper = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_wrap_with_context")
-    assert {n.lineno for n in wrapper.body} <= set(worker["executed_lines"]), "worker coverage missing"
+    wrapper = next(
+        n
+        for n in tree.body
+        if isinstance(n, ast.FunctionDef) and n.name == "_wrap_with_context"
+    )
+    assert {n.lineno for n in wrapper.body} <= set(worker["executed_lines"]), (
+        "worker coverage missing"
+    )
     report["environment"] = current_environment
     report["test_exit_code"] = result
     (output / "coverage.json").write_text(json.dumps(report))
