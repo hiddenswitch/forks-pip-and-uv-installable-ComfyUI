@@ -1,4 +1,4 @@
-"""Convert the original Meta Stem Fission and DeFormer files to one safetensors per variant."""
+"""Convert Stem Fission, DeFormer and RoFormer checkpoints to one safetensors per variant."""
 
 import argparse
 import hashlib
@@ -34,6 +34,24 @@ SHA256.update(
 )
 
 
+ROFORMER_FILES = {
+    "roformer_bs_317": "model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+    "roformer_karaoke": "mel_band_roformer_karaoke_becruily.ckpt",
+    "roformer_instrumental": "mel_band_roformer_instrumental_becruily.ckpt",
+    "roformer_dereverb": "dereverb_mel_band_roformer_anvuew_sdr_19.1729.ckpt",
+    "roformer_duality_v2": "melband_roformer_instvox_duality_v2.ckpt",
+}
+SHA256.update(
+    {
+        "model_bs_roformer_ep_317_sdr_12.9755.ckpt": "5b84f37e8d444c8cb30c79d77f613a41c05868ff9c9ac6c7049c00aefae115aa",
+        "mel_band_roformer_karaoke_becruily.ckpt": "d3aa262ac01df870b9fc033e9c7b6cad33fe04fc9c148b6c40841326a515a0e0",
+        "mel_band_roformer_instrumental_becruily.ckpt": "a8da6632a1c25efb1c9be783ce9ea367d226d4b918cd6c3717c8b1d7a396041d",
+        "dereverb_mel_band_roformer_anvuew_sdr_19.1729.ckpt": "9262877b87e9ebb0fb808a456b0a411fa677f5df31c8383c1254af531c078970",
+        "melband_roformer_instvox_duality_v2.ckpt": "b4a69558708f2857e36ac86a0e03ed95c4e3d8b9c5b8113963987d0d7df7e20f",
+    }
+)
+
+
 def verified_weights(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -46,6 +64,16 @@ def verified_weights(path):
 
 def convert(source, variant, destination):
     destination.mkdir(parents=True, exist_ok=True)
+    if variant in ROFORMER_FILES:
+        data = verified_weights(source / ROFORMER_FILES[variant])
+        # Training aliases rotary frequencies across blocks. Safetensors requires independent storage.
+        state = {k: v.clone() if k.endswith(".freqs") else v.contiguous() for k, v in data.items()}
+        save_file(
+            state,
+            destination / f"{variant}.safetensors",
+            metadata={"roformer": variant},
+        )
+        return
     if variant in VARIANTS:
         data = verified_weights(source / f"{variant}.pt")
         readout = len(VARIANTS[variant][0]) - 2
@@ -54,7 +82,11 @@ def convert(source, variant, destination):
             key = key.replace(".layers.", ".").replace(".q_norm.scale", ".q_scale").replace(".k_norm.scale", ".k_scale")
             key = key.replace(f"upsamplers.{readout}.slots.", "readouts.")
             state[key] = value.float().contiguous()
-        save_file(state, destination / f"{variant}.safetensors", metadata={"deformer": variant})
+        save_file(
+            state,
+            destination / f"{variant}.safetensors",
+            metadata={"deformer": variant},
+        )
         return
     spec = MODELS[variant]
     components = {"encoder": spec.encoder_weights}
@@ -63,13 +95,17 @@ def convert(source, variant, destination):
     for prefix, filename in components.items():
         for key, weight in verified_weights(source / filename).items():
             state[f"{prefix}.{key}"] = weight.contiguous()
-    save_file(state, destination / f"stem-fission-{variant}.safetensors", metadata={"stem_fission": variant})
+    save_file(
+        state,
+        destination / f"stem-fission-{variant}.safetensors",
+        metadata={"stem_fission": variant},
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("variant", choices=[*MODELS, *VARIANTS])
+    parser.add_argument("variant", choices=[*MODELS, *VARIANTS, *ROFORMER_FILES])
     parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
     args = parser.parse_args()
     convert(args.source, args.variant, args.destination)

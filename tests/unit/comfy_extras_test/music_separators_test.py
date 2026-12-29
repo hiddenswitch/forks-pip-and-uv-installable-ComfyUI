@@ -4,16 +4,18 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
-from comfy.cmd import folder_paths
 from comfy.component_model.folder_path_types import FolderNames
 from comfy.execution_context import context_folder_names_and_paths
 from comfy.ldm.deformer import model as df
 from comfy.ldm.deformer import pipeline as dp
+from comfy.ldm.roformer import pipeline as rp
+from comfy.ldm.roformer.model import RoFormer
 from comfy.ldm.stem_fission import pipeline as sf
 from comfy.ldm.stem_fission.encoder import AudioEncoder, EncoderConfig
 from comfy.ldm.stem_fission.separator import Separator, SeparatorConfig
 from comfy_extras.nodes.nodes_stem_fission import (
     DeFormerLoader,
+    RoFormerSeparatorLoader,
     SelectAudioStem,
     StemFissionSeparate,
 )
@@ -101,3 +103,36 @@ def test_fission_networks(tmp_path, monkeypatch, cpu, variant):
     vocals = sf.StemSeparator.load(path, target="vocals", quality="high")
     assert len(vocals.patchers) == 2
     torch.testing.assert_close(vocals.separate(mix, 48000)["vocals"], tracks["vocals"])
+
+
+@pytest.mark.parametrize("mel,count", [(False, 1), (True, 2)])
+@torch.inference_mode()
+def test_roformer_windows(tmp_path, monkeypatch, cpu, mel, count):
+    def tiny(mel, outputs):
+        return RoFormer(mel, outputs, width=8, depth=1, heads=1)
+
+    monkeypatch.setattr(rp, "RoFormer", tiny)
+    monkeypatch.setattr(rp, "RATE", 4096)
+    outputs = ("vocals", "instrumental")
+    monkeypatch.setitem(
+        rp.PRESETS,
+        "test",
+        (mel, 1, outputs[:count], "instrumental" if count == 1 else None),
+    )
+    path = tmp_path / "roformer_test.safetensors"
+    save_file(weights(tiny(mel, count)), path, metadata={"roformer": "test"})
+    folders = FolderNames()
+    folders["audio_encoders"] = ([str(tmp_path)], {".safetensors"})
+    with context_folder_names_and_paths(folders):
+        assert RoFormerSeparatorLoader.define_schema().node_id == "RoFormerSeparatorLoader"
+        model = RoFormerSeparatorLoader.execute(path.name, "2")[0]
+    source = torch.linspace(-0.5, 0.5, 5901)[None]
+    tracks = model.separate(source, 48000)
+    assert tuple(tracks) == outputs
+    for track in tracks.values():
+        assert track.shape == (2, source.numel())
+        assert torch.isfinite(track).all() and track.any()
+    if count == 1:
+        torch.testing.assert_close(sum(tracks.values()), source.expand(2, -1))
+    with pytest.raises(ValueError, match="mono or stereo"):
+        model.separate(source.expand(3, -1), 48000)

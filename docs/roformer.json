@@ -1,0 +1,10 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "song.wav"}},
+  "2": {"class_type": "RoFormerSeparatorLoader", "inputs": {"model_name": "roformer_duality_v2.safetensors", "overlap": "4"}},
+  "3": {"class_type": "StemFissionSeparate", "inputs": {"model": ["2", 0], "audio": ["1", 0]}},
+  "4": {"class_type": "SaveAudioStems", "inputs": {"stems": ["3", 0], "filename_prefix": "audio/duality", "format": "wav"}},
+  "5": {"class_type": "SelectAudioStem", "inputs": {"stems": ["3", 0], "stem": "vocals"}},
+  "6": {"class_type": "RoFormerSeparatorLoader", "inputs": {"model_name": "roformer_karaoke.safetensors", "overlap": "4"}},
+  "7": {"class_type": "StemFissionSeparate", "inputs": {"model": ["6", 0], "audio": ["5", 0]}},
+  "8": {"class_type": "SaveAudioStems", "inputs": {"stems": ["7", 0], "filename_prefix": "audio/vocal_pass", "format": "wav"}}
+}

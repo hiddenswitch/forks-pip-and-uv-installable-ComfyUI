@@ -3,13 +3,15 @@ import torch
 from comfy.audio import fade_audio_delta
 from comfy.cmd import folder_paths
 from comfy.ldm.deformer.pipeline import SOURCES, DeFormerSeparator
+from comfy.ldm.roformer.pipeline import PRESETS, RoFormerSeparator
 from comfy.ldm.stem_fission.pipeline import MODELS, QUALITY, StemSeparator
 from comfy_api.latest import ComfyExtension, io, ui
 
 SeparatorModel = io.Custom("STEM_FISSION")
 AudioStems = io.Custom("AUDIO_STEMS")
 FISSION_STEMS = list(dict.fromkeys(name for model in MODELS.values() for name in model.stems))
-STEMS = list(dict.fromkeys([*FISSION_STEMS, *SOURCES]))
+ROFORMER_STEMS = [name for _, _, outputs, residual in PRESETS.values() for name in (*outputs, residual) if name]
+STEMS = list(dict.fromkeys([*FISSION_STEMS, *SOURCES, *ROFORMER_STEMS]))
 
 
 class StemFissionLoader(io.ComfyNode):
@@ -80,12 +82,43 @@ class DeFormerLoader(io.ComfyNode):
         return io.NodeOutput(DeFormerSeparator.load(path, target, precision))
 
 
+class RoFormerSeparatorLoader(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="RoFormerSeparatorLoader",
+            display_name="Load BS / Mel-Band RoFormer",
+            category="audio/stems",
+            inputs=[
+                io.Combo.Input(
+                    "model_name",
+                    options=[
+                        p
+                        for p in folder_paths.get_filename_list("audio_encoders")
+                        if p.endswith(".safetensors") and "roformer" in p.lower()
+                    ],
+                ),
+                io.Combo.Input(
+                    "overlap",
+                    options=["2", "4", "8"],
+                    tooltip="More overlapping windows take longer and smooth transitions.",
+                ),
+            ],
+            outputs=[SeparatorModel.Output()],
+        )
+
+    @classmethod
+    def execute(cls, model_name, overlap):
+        path = folder_paths.get_full_path_or_raise("audio_encoders", model_name)
+        return io.NodeOutput(RoFormerSeparator.load(path, int(overlap)))
+
+
 class StemFissionSeparate(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
             node_id="StemFissionSeparate",
-            display_name="Separate Audio (Stem Fission / DeFormer)",
+            display_name="Separate Audio into Stems",
             search_aliases=["isolate vocals", "dereverb", "source separation"],
             category="audio/stems",
             inputs=[SeparatorModel.Input("model"), io.Audio.Input("audio")],
@@ -101,7 +134,13 @@ class StemFissionSeparate(io.ComfyNode):
         for item in waveform:
             for name, estimate in model.separate(item, rate).items():
                 tracks[name].append(estimate)
-        return io.NodeOutput((waveform.cpu().float(), rate, {k: torch.stack(v) for k, v in tracks.items()}))
+        return io.NodeOutput(
+            (
+                waveform.cpu().float(),
+                rate,
+                {k: torch.stack(v) for k, v in tracks.items()},
+            )
+        )
 
 
 class SelectAudioStem(io.ComfyNode):
@@ -113,7 +152,10 @@ class SelectAudioStem(io.ComfyNode):
             category="audio/stems",
             search_aliases=["karaoke", "instrumental", "acapella"],
             inputs=[AudioStems.Input("stems"), io.Combo.Input("stem", options=STEMS)],
-            outputs=[io.Audio.Output(display_name="isolated"), io.Audio.Output(display_name="mix minus stem")],
+            outputs=[
+                io.Audio.Output(display_name="isolated"),
+                io.Audio.Output(display_name="mix minus stem"),
+            ],
         )
 
     @classmethod
@@ -123,7 +165,8 @@ class SelectAudioStem(io.ComfyNode):
             raise ValueError(f"Requested {stem}. Available stems: {', '.join(tracks)}")
         selected = tracks[stem]
         return io.NodeOutput(
-            {"waveform": selected, "sample_rate": rate}, {"waveform": mix - selected, "sample_rate": rate}
+            {"waveform": selected, "sample_rate": rate},
+            {"waveform": mix - selected, "sample_rate": rate},
         )
 
 
@@ -138,7 +181,14 @@ class RemixAudioStem(io.ComfyNode):
             inputs=[
                 AudioStems.Input("stems"),
                 io.Combo.Input("stem", options=STEMS),
-                io.Float.Input("gain_db", default=0.0, min=-96.0, max=24.0, step=0.1, tooltip="-96 mutes the stem."),
+                io.Float.Input(
+                    "gain_db",
+                    default=0.0,
+                    min=-96.0,
+                    max=24.0,
+                    step=0.1,
+                    tooltip="-96 mutes the stem.",
+                ),
                 io.Float.Input("start_seconds", default=0.0, min=0.0, max=86400.0),
                 io.Float.Input("end_seconds", default=0.0, min=0.0, max=86400.0),
                 io.Float.Input("fade_ms", default=20.0, min=0.0, max=5000.0),
@@ -181,7 +231,10 @@ class RemixAudioStem(io.ComfyNode):
         result[..., start:end] += delta
         updated = old.clone()
         updated[..., start:end] += delta
-        return io.NodeOutput({"waveform": result, "sample_rate": rate}, (result, rate, {**tracks, stem: updated}))
+        return io.NodeOutput(
+            {"waveform": result, "sample_rate": rate},
+            (result, rate, {**tracks, stem: updated}),
+        )
 
 
 class SaveAudioStems(io.ComfyNode):
@@ -212,7 +265,15 @@ class SaveAudioStems(io.ComfyNode):
 
 class StemFissionExtension(ComfyExtension):
     async def get_node_list(self):
-        return [StemFissionLoader, DeFormerLoader, StemFissionSeparate, SelectAudioStem, RemixAudioStem, SaveAudioStems]
+        return [
+            StemFissionLoader,
+            DeFormerLoader,
+            RoFormerSeparatorLoader,
+            StemFissionSeparate,
+            SelectAudioStem,
+            RemixAudioStem,
+            SaveAudioStems,
+        ]
 
 
 async def comfy_entrypoint():
