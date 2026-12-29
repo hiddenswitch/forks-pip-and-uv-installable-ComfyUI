@@ -302,6 +302,12 @@ def test_beat_tracking(tmp_path, monkeypatch, cpu):
     path = tmp_path / "beat_this_final1.safetensors"
     save_file(state, path, metadata={"beat_this": "final1"})
     tracker = beat_this.BeatTracker.load(str(path))
+    norm = tracker.patcher.model.frontend.stem.bn1d
+    assert norm.comfy_cast_weights
+    reference = torch.nn.BatchNorm1d(128).eval()
+    reference.load_state_dict(norm.state_dict())
+    x = torch.randn(2, 128, 30)
+    torch.testing.assert_close(norm(x.unsqueeze(2)).squeeze(2), reference(x))
     prediction = tracker.predict(torch.zeros(22050))
     assert prediction.shape == (2, 51) and torch.isfinite(prediction).all()
     audio = {"sample_rate": 44100, "waveform": torch.zeros(1, 2, 44100)}
