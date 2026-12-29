@@ -5,8 +5,8 @@ from pathlib import Path
 
 from safetensors.torch import load_file, save_file
 
-from comfy.model_detection import convert_diffusers_mmdit
-from tools.convert_stem_fission import verify
+from ...model_detection import convert_diffusers_mmdit
+from .convert_stem_fission import verify
 
 
 def vae_key(key):

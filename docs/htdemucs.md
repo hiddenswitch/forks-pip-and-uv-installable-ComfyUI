@@ -1,6 +1,6 @@
 # Hybrid Transformer Demucs
 
-Use [the example API graph](htdemucs.json) with `input/song.wav`. The loader accepts converted weights in `models/audio_encoders` and uses ComfyUI's model manager for each network. Connect the collection to **Save Audio Stems**, **Select Audio Stem** or **Remix Audio Stem**.
+Use [the example API graph](../comfy/studio/workflows/htdemucs.json) with `input/song.wav`. The loader accepts converted weights in `models/audio_encoders` and uses ComfyUI's model manager for each network. Connect the collection to **Save Audio Stems**, **Select Audio Stem** or **Remix Audio Stem**.
 
 Download the files for a variant from Meta's model directory using the exact filenames below. [Demucs](https://github.com/facebookresearch/demucs/tree/e976d93ecc3865e5757426930257e200846a520a) is MIT licensed.
 
@@ -13,7 +13,7 @@ Download the files for a variant from Meta's model directory using the exact fil
 Run once per variant with the files in the same directory. The converter checks SHA-256 before loading and needs no Demucs package.
 
 ```sh
-PYTHONPATH=. python tools/convert_stem_fission.py /path/to/files htdemucs_ft
+python -m comfy.studio.conversion.convert_stem_fission /path/to/files htdemucs_ft
 ```
 
 Selecting a single target in FT runs just that network. The other variants always compute their full output internally. Inference uses 7.8-second windows with 50% overlap at 44.1 kHz. Estimates are stereo at the input rate. Use the second output of **Select Audio Stem** for a backing track that sums with the isolated stem to the original.

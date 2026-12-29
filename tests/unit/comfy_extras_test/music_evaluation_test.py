@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from tools.music_evaluation import STYLES, arrangement, metrics
+from comfy.studio.music_evaluation import STYLES, arrangement, metrics
 
 
 def test_reference_tracks():
@@ -23,7 +23,7 @@ def test_metric_gain_and_error():
 
 
 def test_leakage_and_note_matching():
-    from tools.music_evaluation import note_metrics
+    from comfy.studio.music_evaluation import note_metrics
 
     x = np.array([1.0, -1.0, 1.0, -1.0])
     y = np.array([1.0, 1.0, -1.0, -1.0])

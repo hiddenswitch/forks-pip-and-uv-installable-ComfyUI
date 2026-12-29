@@ -192,11 +192,13 @@ def workflows_show(
     from ..component_model.workflow_convert import is_ui_workflow, convert_ui_to_api
 
     path = Path(file)
+    template_id = None
     try:
         workflow = load_workflow_json(file)
     except (FileNotFoundError, OSError):
         from .workflow_templates import resolve_template
         resolved = resolve_template(file)
+        template_id = file
         workflow = load_workflow_json(resolved)
         path = Path(resolved)
 
@@ -206,7 +208,7 @@ def workflows_show(
         api_workflow = workflow
 
     params = _detect_supported_params(workflow)
-    tmpl = TemplateInfo(name=path.stem, source="file", path=str(path), supported_params=params)
+    tmpl = TemplateInfo(name=path.stem, source="file", path=str(path), template_id=template_id, supported_params=params)
 
     if format == "table":
         console = Console()

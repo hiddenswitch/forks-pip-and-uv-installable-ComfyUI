@@ -17,12 +17,10 @@
 
 """Convert the pinned Google Magenta RealTime 3 A2A checkpoint and SpectroStream encoder."""
 
-import argparse
-from pathlib import Path
 
 from safetensors.torch import load_file, save_file
-from tools.convert_stem_fission import verify
-from comfy.ldm.magenta_rt.model import MRT3Config
+from .convert_stem_fission import verify
+from ...ldm.magenta_rt.model import MRT3Config
 
 
 def _attn_map(prefix, attn_name, mod_prefix):
@@ -106,8 +104,6 @@ def convert(source, destination):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
-    args = parser.parse_args()
-    convert(args.source, args.destination)
+    from . import run_conversion
+
+    run_conversion(convert, __doc__)

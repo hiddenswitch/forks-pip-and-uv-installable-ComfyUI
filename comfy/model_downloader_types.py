@@ -297,4 +297,19 @@ class CivitModelsGetResponse(TypedDict):
     modelVersions: List[CivitModelVersion]
 
 
-Downloadable = Union[CivitFile, HuggingFile, UrlFile, FsspecFile]
+@dataclasses.dataclass(frozen=True)
+class ConvertedFile:
+    """A local checkpoint built from a fixed set of verified source files."""
+
+    filename: str
+    converter: str
+    sources: tuple[HuggingFile | UrlFile, ...]
+    show_in_ui: bool = True
+    alternate_filenames: tuple[str, ...] = ()
+    save_with_filename: None = None
+
+    def __str__(self):
+        return self.filename
+
+
+Downloadable = Union[CivitFile, HuggingFile, UrlFile, FsspecFile, ConvertedFile]

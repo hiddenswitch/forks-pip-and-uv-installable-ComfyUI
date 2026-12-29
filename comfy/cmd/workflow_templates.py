@@ -82,6 +82,18 @@ def _templates_from_package() -> list[TemplateInfo]:
             media_type=meta.get("mediaType"),
             bundle=entry.bundle,
         ))
+    root = Path(__file__).resolve().parents[1] / "studio" / "workflows"
+    for path in sorted(root.glob("*.json")):
+        templates.append(TemplateInfo(
+            name=path.stem.replace("_", " "), source="builtin", path=str(path),
+            template_id="music-" + path.stem.removeprefix("music_").replace("_", "-"), tags=["Music"], media_type="audio",
+        ))
+    for path in sorted((root / "studio").glob("[0-9][0-9] *.json")):
+        templates.append(TemplateInfo(
+            name="Studio " + path.stem, source="builtin", path=str(path),
+            template_id="studio-" + path.stem[:2], tags=["Music Studio"], media_type="audio",
+            description=path.stem[3:],
+        ))
     return templates
 
 
@@ -250,9 +262,15 @@ def _populate_supported_params(templates: list[TemplateInfo]) -> None:
         if not tmpl.path or not Path(tmpl.path).exists():
             continue
         try:
-            workflow = json.loads(Path(tmpl.path).read_text())
+            workflow = json.loads(Path(tmpl.path).read_text(encoding="utf-8"))
             tmpl.supported_params = _detect_supported_params(workflow)
+            if tmpl.source == "builtin" and "prompt" in tmpl.supported_params:
+                from ..component_model.prompt_utils import find_positive_text_encoder
+                if find_positive_text_encoder(workflow) is None:
+                    tmpl.supported_params.remove("prompt")
             tmpl.task = _detect_task(workflow, tmpl.supported_params)
+            if tmpl.task == "other" and tmpl.media_type == "audio":
+                tmpl.task = "audio"
         except (json.JSONDecodeError, OSError):
             logger.debug(f"Could not read template {tmpl.path}")
 
@@ -326,7 +344,7 @@ def list_templates(format: str = "table", extra_dirs: list[str] = None, convert:
     if convert:
         for tmpl in all_templates:
             if tmpl.path and Path(tmpl.path).exists():
-                workflow = json.loads(Path(tmpl.path).read_text())
+                workflow = json.loads(Path(tmpl.path).read_text(encoding="utf-8"))
                 if "nodes" in workflow:
                     convert_ui_to_api(workflow)
                     tmpl.description = (tmpl.description or "") + " [converted to API format]"

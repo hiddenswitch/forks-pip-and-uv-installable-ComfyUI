@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import torch
 from safetensors.torch import load_file, save_file
-from tools.convert_stem_fission import verify
+from .convert_stem_fission import verify
 
 
 def convert(source, whisper, destination, phones=None):

@@ -1,12 +1,12 @@
 # Vocal pitch and tuning
 
-Stage [rmvpe.pt](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/e6d0c1a17da07c33557852f9dfa2bd44cc75737d) locally. The [RVC implementation](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) uses MIT terms. See the checkpoint repository for weight terms. Convert from the fork root.
+Stage [rmvpe.pt](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/e6d0c1a17da07c33557852f9dfa2bd44cc75737d) locally. The [RVC implementation](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) uses MIT terms. See the checkpoint repository for weight terms. Convert from your ComfyUI base directory.
 
 ```bash
-PYTHONPATH=. python tools/convert_rmvpe.py rmvpe.pt
+python -m comfy.studio.conversion.convert_rmvpe rmvpe.pt
 ```
 
-Conversion verifies the digest, loads only tensors and writes a FP32 checkpoint with the 128-band HTK filter bank. Run the [API graph](vocal_pitch.json) with an isolated lead vocal in `input/vocals.wav`. A full mix may cause the estimator to follow another instrument.
+Conversion verifies the digest, loads only tensors and writes a FP32 checkpoint with the 128-band HTK filter bank. Run the [API graph](../comfy/studio/workflows/vocal_pitch.json) with an isolated lead vocal in `input/vocals.wav`. A full mix may cause the estimator to follow another instrument.
 
 The PITCH_TRACK contains Hz, voicing flags, raw peak salience and positions in source samples at 10 ms intervals. The centered analysis can include a frame exactly at the endpoint. Unvoiced frames have zero pitch. Start at 0.03 and raise the threshold if instrumental bleed produces false detections. Long recordings use 4,096-frame blocks with up to 512 context frames on each side.
 

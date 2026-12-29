@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import torch
 from safetensors.torch import load_file, save_file
-from tools.convert_stem_fission import verify
+from .convert_stem_fission import verify
 
 SHARDS = {
     "model-00001-of-00002.safetensors": "50d2c022468a0e127992d99e02117d2efbad2b10fddc8ceaf09550f154e185d4",

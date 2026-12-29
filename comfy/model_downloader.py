@@ -29,7 +29,8 @@ from .cmd.folder_paths import add_model_folder_path, supported_pt_extensions
 from .component_model.deprecation import _deprecate_method
 from .component_model.files import canonicalize_path
 from .interruption import InterruptProcessingException
-from .model_downloader_types import CivitFile, HuggingFile, CivitModelsGetResponse, CivitFile_, Downloadable, UrlFile, FsspecFile, DownloadableFileList
+from .studio.conversion.catalog import AUDIO_MODELS
+from .model_downloader_types import ConvertedFile, CivitFile, HuggingFile, CivitModelsGetResponse, CivitFile_, Downloadable, UrlFile, FsspecFile, DownloadableFileList
 from .utils import ProgressBar, comfy_tqdm
 
 _session = Session()
@@ -184,6 +185,18 @@ def _complete_checkpoint_index(path: Path, known_files, *, offline: bool) -> str
     raise FileNotFoundError(f"{path} is missing checkpoint shards: {', '.join(missing)}")
 
 
+def _fetch_conversion_input(item: HuggingFile | UrlFile, directory: Path):
+    if isinstance(item, HuggingFile):
+        hf_hub_download(repo_id=item.repo_id, filename=item.filename, revision=item.revision,
+                        local_dir=directory, token=_get_hf_token())
+    else:
+        with _session.get(item.url, stream=True, timeout=120) as response:
+            response.raise_for_status()
+            with (directory / item.filename).open("wb") as output:
+                for chunk in response.iter_content(chunk_size=512 * 1024):
+                    output.write(chunk)
+
+
 def get_or_download(
     folder_name: str,
     filename: str,
@@ -222,7 +235,7 @@ def get_or_download(
         try:
             # todo: should this be the first or last path?
             this_model_directory = folder_paths.get_folder_paths(folder_name)[0]
-            known_file: Optional[HuggingFile | CivitFile] = None
+            known_file: Optional[Downloadable] = None
             for candidate in known_files:
                 candidate_str_match = canonicalize_path(str(candidate)) == filename
                 candidate_filename_match = canonicalize_path(candidate.filename) == filename
@@ -254,6 +267,11 @@ def get_or_download(
                 logger.debug(f"get_or_download could not find {filename} in {folder_name}, known_files={known_files}")
                 return path
             with comfy_tqdm() as watcher:
+                if isinstance(known_file, ConvertedFile):
+                    if offline:
+                        return None
+                    from .studio.conversion.prepare import prepare
+                    return prepare(known_file, Path(this_model_directory), _fetch_conversion_input)
                 if isinstance(known_file, HuggingFile):
                     if known_file.save_with_filename is not None:
                         linked_filename = known_file.save_with_filename
@@ -503,6 +521,7 @@ class KnownDownloadables(collections.UserList[Downloadable]):
 _SA3_REVISION = "75aad8836271cb5a5123fb58304fae5d3bb4b0f9"
 
 KNOWN_CHECKPOINTS: Final[KnownDownloadables] = KnownDownloadables([
+    HuggingFile("Comfy-Org/ACE-Music-V1-Flash", "checkpoints/ace_music_v1_flash_int8_convrot.safetensors", save_with_filename="ace_music_v1_flash_int8_convrot.safetensors", revision="1979a25ee34ef091fe5db38db08f4d6ad0649d0f", size=6916029163),
     HuggingFile("Comfy-Org/YuE2", "checkpoints/yue2_3b_bf16.safetensors"),
     HuggingFile("Comfy-Org/YuE2", "checkpoints/yue2_3b_int8_convrot.safetensors"),
     HuggingFile("stabilityai/stable-diffusion-xl-base-1.0", "sd_xl_base_1.0.safetensors", alternate_filenames=("SDXL/sd_xl_base_1.0.safetensors", "SDXL/sd_xl_base_1.0_0.9vae.safetensors", "sdxl/sd_xl_base_1.0.safetensors", "xl/Colv49-Protov66-JugX-32-32-35.safetensors")),
@@ -1495,6 +1514,7 @@ KNOWN_MMAUDIO_MODELS: Final[KnownDownloadables] = KnownDownloadables([
 
 # WanVideoWrapper (Kijai) -- Audio encoder models (HuMo whisper)
 KNOWN_AUDIO_ENCODER_MODELS: Final[KnownDownloadables] = KnownDownloadables([
+    *AUDIO_MODELS,
     HuggingFile("Comfy-Org/YuE2", "audio_encoders/sheetsage2_bf16.safetensors"),
     HuggingFile("Kijai/WanVideo_comfy", "HuMo/whisper_large_v3_encoder_fp16.safetensors", save_with_filename="whisper_large_v3_encoder_fp16.safetensors"),
     HuggingFile("Comfy-Org/HuMo_ComfyUI", "split_files/audio_encoders/whisper_large_v3_fp16.safetensors"),
@@ -2130,7 +2150,15 @@ KNOWN_CIVITAI_AUTHOR_RENAMES: Final[KnownDownloadables] = KnownDownloadables([
     ),
 ], folder_name="checkpoints")
 
+KNOWN_SOUNDFONTS = KnownDownloadables([
+    ConvertedFile("TimGM6mb.sf2", "soundfont", (
+        UrlFile("https://deb.debian.org/debian/pool/main/t/timgm6mb-soundfont/timgm6mb-soundfont_1.3.orig.tar.gz"),
+    )),
+], folder_name="soundfonts")
+
+
 _known_models_db: list[KnownDownloadables] = [
+    KNOWN_SOUNDFONTS,
     KNOWN_CHECKPOINTS,
     KNOWN_VAES,
     KNOWN_LORAS,

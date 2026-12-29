@@ -1,6 +1,6 @@
 # MuScriptor Large
 
-For a full mix, use the [offline graph](muscriptor.json) to generate a multitrack Standard MIDI File. For an isolated melodic part where velocity and pitch bends matter, try [Basic Pitch](basic_pitch.md).
+For a full mix, use the [offline graph](../comfy/studio/workflows/muscriptor.json) to generate a multitrack Standard MIDI File. For an isolated melodic part where velocity and pitch bends matter, try [Basic Pitch](basic_pitch.md).
 
 Stage the [Large checkpoint](https://huggingface.co/MuScriptor/muscriptor-large/tree/8809fdfbed2affa7ade94a7059e746e3880720e7) as `models/audio_encoders/muscriptor_large.safetensors`. The model is CC BY-NC 4.0. Verify the 5,465,642,136-byte file before loading it. The [reference code](https://github.com/muscriptor/muscriptor/tree/2d8f3289cd65b743fb2aee9ce78131214a744ca4) is MIT licensed. No tokenizer files or Python model packages are needed at inference.
 

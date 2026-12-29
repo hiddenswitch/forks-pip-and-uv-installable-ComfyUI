@@ -8,7 +8,7 @@ The mix and finished tracks live in host memory.
 
 ## Prepare weights once
 
-From the checkout root with the fork installed, download the
+With the fork installed, download the
 [original weights](https://huggingface.co/facebook/stem-fission/tree/ae009a93ae9a4eeecc05568b55ce9f13056ca335)
 and convert the variants you need. The converter checks the SHA-256 of each
 source file before loading its tensors. Copy the resulting safetensors files
@@ -17,9 +17,9 @@ No download runs during graph execution.
 
 ```sh
 hf download facebook/stem-fission --revision ae009a93ae9a4eeecc05568b55ce9f13056ca335 --include '*.pt' --local-dir weights
-python tools/convert_stem_fission.py weights v1-Large
-python tools/convert_stem_fission.py weights v1-Small
-python tools/convert_stem_fission.py weights dereverb-v1-Large
+python -m comfy.studio.conversion.convert_stem_fission weights v1-Large
+python -m comfy.studio.conversion.convert_stem_fission weights v1-Small
+python -m comfy.studio.conversion.convert_stem_fission weights dereverb-v1-Large
 ```
 
 | Variant | Outputs | Default quality |

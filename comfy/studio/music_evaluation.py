@@ -10,10 +10,10 @@ import numpy as np
 import torch
 from scipy.io import wavfile
 
-from comfy import model_management as mm
-from comfy.ldm.htdemucs.pipeline import DemucsSeparator
-from comfy.ldm.stem_fission.pipeline import StemSeparator
-from comfy.score_render import render
+from .. import model_management as mm
+from ..ldm.htdemucs.pipeline import DemucsSeparator
+from ..ldm.stem_fission.pipeline import StemSeparator
+from ..score_render import render
 
 RATE = 44100
 # Tempo, bass and harmony programs, snare positions and offbeat delay (beats).

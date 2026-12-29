@@ -1,6 +1,6 @@
 # Multitrack production
 
-Queue [studio_mix.json](studio_mix.json) with a song named `heartmula.wav` and a synchronized vocal take named `harmony.wav`. Stage Stem Fission Large for the separation pass. The graph exports a band, lead and automated harmony plus the unmastered sum and a listening master. Keep the WAVs for floating-point editing. A stereo 48 kHz minute occupies about 23 MB per track before workspace and caching.
+Queue [studio_mix.json](../comfy/studio/workflows/studio_mix.json) with a song named `heartmula.wav` and a synchronized vocal take named `harmony.wav`. Stage Stem Fission Large for the separation pass. The graph exports a band, lead and automated harmony plus the unmastered sum and a listening master. Keep the WAVs for floating-point editing. A stereo 48 kHz minute occupies about 23 MB per track before workspace and caching.
 
 Start a timeline at the delivery rate. Each Place Audio Clip creates a new timeline so you can branch for alternate mixes. Reuse a track name for overdubs. Start is the destination position and offset skips source audio. Zero duration takes the remainder. Times start at zero and round to the nearest sample. The beat and bar options use the project’s constant tempo. Render duration zero ends at the last clip. An explicit duration trims or pads the program.
 

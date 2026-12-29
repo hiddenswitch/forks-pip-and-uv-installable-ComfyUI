@@ -55,7 +55,7 @@ class MagentaAccompany(io.ComfyNode):
                 io.String.Input(
                     "style_tokens",
                     default="",
-                    tooltip="Optional comma-separated MusicCoCa levels from tools/magenta_style.py.",
+                    tooltip="Optional comma-separated MusicCoCa levels from comfy.studio.magenta_style.",
                 ),
                 io.Float.Input("temperature", default=1.0, min=0, max=3, step=0.05),
                 io.Int.Input("top_k", default=30, min=1, max=1024),

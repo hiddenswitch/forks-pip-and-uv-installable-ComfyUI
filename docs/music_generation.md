@@ -4,11 +4,11 @@ Run these API prompts with the built-in nodes. Place the model files under the i
 
 | Workflow | Weights | Observed result |
 | --- | --- | --- |
-| [ACE Music V1 Flash](ace_music_flash.json) | [INT8 ConvRot checkpoint](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash/tree/1979a25ee34ef091fe5db38db08f4d6ad0649d0f/checkpoints) | 44.40 s stereo at 48 kHz for a 45 s request using seed 42 |
-| [Two Flash takes](ace_music_takes.json) | Same checkpoint, shared loader | Seed 42 reproduced the single-take WAV byte for byte. Seed 187 returned 44.76 s |
-| [MiniMax Music 3](minimax_music3.json) | [FP16 DiT, pruned BF16 text encoder and DAV](https://huggingface.co/Comfy-Org/MiniMax-Music-3/tree/9e364ccd290a401561091fb441ed19cd7de92550) | 36.12 s stereo at 44.1 kHz with a 60 s ceiling |
-| [YuE2 folk song](yue2_folk.json) and [score-guided cover](yue2_cover.json) | [YuE2](https://huggingface.co/Comfy-Org/YuE2) | 82.04 s generated folk song. The cover reached the 45 s limit |
-| [ACE-Step 1.5 XL Base edit](ace_step_xl_edit.json) | [XL Base BF16](https://huggingface.co/Comfy-Org/ACE-Step-1.5/tree/371bb1680f8c88d8c1083f6ffb6330d3d55bff76/split_files/diffusion_models) and the [ACE edit](ace_step_edit.md) encoder and VAE | Replaced seconds 6–9 of a 13 s stereo recording. Samples outside that interval matched exactly at 44.1 kHz |
+| [ACE Music V1 Flash](../comfy/studio/workflows/ace_music_flash.json) | [INT8 ConvRot checkpoint](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash/tree/1979a25ee34ef091fe5db38db08f4d6ad0649d0f/checkpoints) | 44.40 s stereo at 48 kHz for a 45 s request using seed 42 |
+| [Two Flash takes](../comfy/studio/workflows/ace_music_takes.json) | Same checkpoint, shared loader | Seed 42 reproduced the single-take WAV byte for byte. Seed 187 returned 44.76 s |
+| [MiniMax Music 3](../comfy/studio/workflows/minimax_music3.json) | [FP16 DiT, pruned BF16 text encoder and DAV](https://huggingface.co/Comfy-Org/MiniMax-Music-3/tree/9e364ccd290a401561091fb441ed19cd7de92550) | 36.12 s stereo at 44.1 kHz with a 60 s ceiling |
+| [YuE2 folk song](../comfy/studio/workflows/yue2_folk.json) and [score-guided cover](../comfy/studio/workflows/yue2_cover.json) | [YuE2](https://huggingface.co/Comfy-Org/YuE2) | 82.04 s generated folk song. The cover reached the 45 s limit |
+| [ACE-Step 1.5 XL Base edit](../comfy/studio/workflows/ace_step_xl_edit.json) | [XL Base BF16](https://huggingface.co/Comfy-Org/ACE-Step-1.5/tree/371bb1680f8c88d8c1083f6ffb6330d3d55bff76/split_files/diffusion_models) and the [ACE edit](ace_step_edit.md) encoder and VAE | Replaced seconds 6–9 of a 13 s stereo recording. Samples outside that interval matched exactly at 44.1 kHz |
 
 ## Choosing a take
 

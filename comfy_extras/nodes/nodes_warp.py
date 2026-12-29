@@ -40,7 +40,7 @@ class MusicWarp(io.ComfyNode):
             node_id="MusicWarp",
             display_name="Stretch, Pitch and Formants",
             category=CATEGORY,
-            description="Requires Rubber Band 3. Duration scale above one slows playback. The formant shift is relative to the selected preservation mode.",
+            description="Duration scale above one slows playback. The formant shift is relative to the selected preservation mode.",
             inputs=[
                 io.Audio.Input("audio"),
                 number("duration_scale", 1, 0.125, 8, 0.001),

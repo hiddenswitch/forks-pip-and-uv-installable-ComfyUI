@@ -1,10 +1,8 @@
 """Package a pinned HeartMuLa/HeartTranscriptor-oss snapshot for offline recognition."""
 
-import argparse
-from pathlib import Path
 
 from safetensors.torch import load_file, save_file
-from tools.convert_stem_fission import verify
+from .convert_stem_fission import verify
 
 
 def convert(source, destination):
@@ -27,8 +25,6 @@ def convert(source, destination):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
-    args = parser.parse_args()
-    convert(args.source, args.destination)
+    from . import run_conversion
+
+    run_conversion(convert, __doc__)

@@ -1,8 +1,4 @@
-import ctypes
-from ctypes.util import find_library
-
 import numpy as np
-import pytest
 import torch
 
 from comfy.studio import harmony, warp
@@ -45,10 +41,7 @@ def test_alignment(monkeypatch):
     assert shift == -5 and audio["waveform"].sum() == 6000 and audio["waveform"][..., 3000] == 1
 
 
-@pytest.mark.skipif(not find_library("rubberband"), reason="Optional Rubber Band runtime")
 def test_stretch():
-    if not hasattr(ctypes.CDLL(find_library("rubberband")), "rubberband_set_formant_scale"):
-        pytest.skip("R3 required")
     rate = 24000
     tone = torch.sin(2 * torch.pi * 440 * torch.arange(rate) / rate)
     out = warp.stretch(dict(sample_rate=rate, waveform=tone[None, None]), 1.25, 12, False, 0)

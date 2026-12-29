@@ -1,6 +1,6 @@
 # Stable Audio 3 offline qualification
 
-Stage [the pinned repack](https://huggingface.co/Comfy-Org/stable-audio-3/tree/75aad8836271cb5a5123fb58304fae5d3bb4b0f9) (Stable Audio Community license) under `models`, preserving `checkpoints` and `text_encoders`. [The API graph](stable_audio_3.json) accepts a direct prompt and needs only Medium and T5Gemma. The existing Medium and Medium Base editor blueprints can also expand prompts with a separate language model.
+Stage [the pinned repack](https://huggingface.co/Comfy-Org/stable-audio-3/tree/75aad8836271cb5a5123fb58304fae5d3bb4b0f9) (Stable Audio Community license) under `models`, preserving `checkpoints` and `text_encoders`. [The API graph](../comfy/studio/workflows/stable_audio_3.json) accepts a direct prompt and needs only Medium and T5Gemma. The existing Medium and Medium Base editor blueprints can also expand prompts with a separate language model.
 
 All six checkpoints completed embedded inference with custom nodes disabled on an RTX A5000. The default now uses FP32 for this transformer because the FP32 conditioning projection failed with half precision inputs. The audio latent grid rounds the requested 24 and 5 seconds to 23.963 and 5.016 seconds, respectively.
 

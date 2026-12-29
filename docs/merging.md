@@ -65,3 +65,9 @@ both its outputs and the delivered progress event. This catches misrouted or
 missing embedded progress that importing `PromptServer` would conceal. See
 `tests/unit/test_get_latent_size.py` and `GetImageSize` in
 `comfy_extras/nodes/nodes_images.py`.
+
+### Music model and template checks
+
+When merging upstream audio changes, compare checkpoint detection, loader folders, text and audio encoders, latent formats, conditioning, sampler defaults and VAE support. Register each required filename in the corresponding known model list in `comfy/model_downloader.py`. Keep locally converted sources pinned in `comfy/studio/conversion/catalog.py`. Check for renamed upstream files and duplicate aliases.
+
+Keep the [Studio inventory](studio/README.md), packaged API prompts and editor blueprints synchronized. Run `tests/unit/comfy_extras_test/music_workflows_test.py`. Build the wheel from the source distribution and install it outside the checkout. Check `comfyui models ls --source known`, `comfyui workflows list` and `comfyui models from-workflow studio-01 --dry-run`. Stage the changed models and render their prompts offline.

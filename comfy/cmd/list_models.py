@@ -23,18 +23,21 @@ class ModelInfo:
 
 def _models_from_known() -> list[ModelInfo]:
     from ..model_downloader import _known_models_db
-    from ..model_downloader_types import HuggingFile, CivitFile, UrlFile
+    from ..model_downloader_types import HuggingFile, CivitFile, UrlFile, ConvertedFile
 
     models = []
     for db in _known_models_db:
         folders = db.folder_names if hasattr(db, "folder_names") else [db.folder_name]
         folder = folders[0]
         for item in db.data:
-            if isinstance(item, HuggingFile):
+            if isinstance(item, ConvertedFile):
+                models.append(ModelInfo(folder, item.filename, f"known://{folder}/{item.filename}",
+                                        description="Convert verified source weights locally"))
+            elif isinstance(item, HuggingFile):
                 models.append(ModelInfo(
                     folder=folder,
-                    filename=item.save_with_filename or item.filename,
-                    uri=f"hf://{item.repo_id}/{item.filename}",
+                    filename=str(item),
+                    uri=f"known://{folder}/{item}" if item.revision and item.save_with_filename else f"hf://{item.repo_id}/{item.filename}",
                 ))
             elif isinstance(item, CivitFile):
                 models.append(ModelInfo(
@@ -151,3 +154,33 @@ def _print_table(models: list[ModelInfo], show_exists: bool = False):
             row.append("yes" if m.exists else "")
         table.add_row(*row)
     console.print(table, soft_wrap=True)
+
+
+def workflow_model_references(workflows):
+    """Yield the first registered match for each distinct model input, in graph order."""
+    from ..model_downloader import _known_models_db, canonicalize_path
+
+    filename_index: dict[str, tuple[str, object]] = {}
+    for db in _known_models_db:
+        for folder_name in db.folder_names:
+            for item in db:
+                for name in [str(item), item.filename, item.save_with_filename] + list(item.alternate_filenames):
+                    key = canonicalize_path(name)
+                    if key:
+                        filename_index.setdefault(key, (folder_name, item))
+
+    seen: set[str] = set()
+    for workflow in workflows:
+        for node_data in workflow.values():
+            if not isinstance(node_data, dict):
+                continue
+            for value in (node_data.get("inputs") or {}).values():
+                if not isinstance(value, str) or not value:
+                    continue
+                key = canonicalize_path(value)
+                if key in seen:
+                    continue
+                seen.add(key)
+                if key in filename_index:
+                    folder, model = filename_index[key]
+                    yield folder, value, model
