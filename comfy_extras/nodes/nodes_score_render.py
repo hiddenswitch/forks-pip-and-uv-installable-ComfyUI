@@ -51,7 +51,7 @@ class RenderMusicMidi(io.ComfyNode):
             node_id="RenderMusicMidi",
             display_name="Render MIDI with SoundFont",
             category="audio/MIDI",
-            description="Install FluidSynth 2 and mido. Stage trusted SF2 or SF3 instruments in models/soundfonts. Imported files retain original performance controls.",
+            description="Stage trusted SF2 or SF3 instruments in models/soundfonts. Imported files retain original performance controls.",
             inputs=[
                 Midi.Input("midi"),
                 io.Combo.Input("soundfont", options=folder_paths.get_filename_list("soundfonts")),

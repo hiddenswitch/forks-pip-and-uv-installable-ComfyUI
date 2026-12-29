@@ -1,22 +1,10 @@
 """Check staged Music Studio assets without importing ComfyUI or opening network connections."""
 
 import argparse
-import ctypes
-import ctypes.util
 import hashlib
 import json
 from pathlib import Path
 import sys
-
-
-def check_library():
-    name = ctypes.util.find_library("rubberband")
-    if name:
-        try:
-            return hasattr(ctypes.CDLL(name), "rubberband_set_formant_scale")
-        except OSError:
-            return False
-    return False
 
 
 def check(catalog, root, inputs, selection, verify):
@@ -43,8 +31,6 @@ def check(catalog, root, inputs, selection, verify):
         for name in sorted({item for entry in entries for item in entry["inputs"]}):
             if not (inputs / name).is_file():
                 issues.append(f"Missing input {inputs / name}")
-    if any("Rubber Band >=3" in entry["runtime"] for entry in entries) and not check_library():
-        issues.append("Rubber Band shared library version 3 or newer required")
     return issues
 
 
@@ -55,8 +41,8 @@ if __name__ == "__main__":
     parser.add_argument("--inputs", type=Path, help="Check the example input filenames as well")
     parser.add_argument("--size-only", action="store_true", help="Skip SHA-256 verification")
     args = parser.parse_args()
-    manifest = Path(__file__).resolve().parents[1] / "docs/studio/manifest.json"
-    problems = check(json.loads(manifest.read_text()), args.models, args.inputs, args.numbers, not args.size_only)
+    manifest = Path(__file__).resolve().parent / "workflows/studio/manifest.json"
+    problems = check(json.loads(manifest.read_text(encoding="utf-8")), args.models, args.inputs, args.numbers, not args.size_only)
     if problems:
         sys.exit("\n".join(problems))
     sys.stdout.write("Selected Music Studio assets verified.\n")

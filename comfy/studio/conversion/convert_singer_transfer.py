@@ -6,7 +6,7 @@ from pathlib import Path
 import torch
 from safetensors.torch import load_file, save_file
 
-from tools.convert_stem_fission import verify
+from .convert_stem_fission import verify
 
 MODELS = {
     "seed_vc": "42aef93ffe65857c840d270252fa040f7ba04514945ec460f3ac1ac2a96de684",

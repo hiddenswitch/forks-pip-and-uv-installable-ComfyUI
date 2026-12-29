@@ -9,6 +9,16 @@ logger = logging.getLogger(__name__)
 
 _TEXT_ENCODE_FIELDS: dict[str, list[str]] = {
     "CLIPTextEncode": ["text"],
+    "TextEncodeAceMusicFlash": ["caption"],
+    "MiniMaxMusic3TextEncode": ["caption"],
+    "AceStep15Edit": ["caption"],
+    "HeartMuLaGenerate": ["tags"],
+    "MuLaCoverGenerate": ["tags"],
+    "YuE2GenerateMusic": ["style"],
+    "MossMusic": ["instruction"],
+    "MossSoundEffect": ["prompt"],
+    "SonicMasterAudio": ["instruction"],
+    "SongwritingAssistant": ["brief"],
     "CLIPTextEncodeSD3": ["clip_l", "clip_g", "t5xxl"],
     "TextEncodeQwenImageEdit": ["prompt"],
     "OneShotInstructTokenize": ["prompt"],
@@ -27,6 +37,12 @@ _STEPS_CLASS_TYPES = frozenset({
     "LTXVScheduler",
     "AlignYourStepsScheduler",
     "Ideogram4Scheduler",
+    "MossSoundEffect",
+    "SoulXConvert",
+    "SoulXSing",
+    "SingerTransfer",
+    "SAMAudioExtract",
+    "SonicMasterAudio",
 })
 
 # class_type -> seed field name
@@ -36,6 +52,20 @@ _SEED_FIELDS: dict[str, str] = {
     "RandomNoise": "noise_seed",
     "SamplerCustom": "noise_seed",
     "TransformersGenerate": "seed",
+    "MossSoundEffect": "seed",
+    "SoulXConvert": "seed",
+    "SoulXSing": "seed",
+    "SingerTransfer": "seed",
+    "SAMAudioExtract": "seed",
+    "MagentaAccompany": "seed",
+    "TextEncodeAceMusicFlash": "seed",
+    "MiniMaxMusic3TextEncode": "seed",
+    "MuLaCoverGenerate": "seed",
+    "YuE2GenerateMusic": "seed",
+    "MossMusic": "seed",
+    "SongwritingAssistant": "seed",
+    "HeartMuLaGenerate": "seed",
+    "HeartCodecDecode": "seed",
 }
 
 _CFG_CLASS_TYPES = frozenset({

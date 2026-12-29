@@ -289,7 +289,7 @@ def _print_discovery(discovery) -> None:
 
 @models_app.command(name="download", context_settings=_COMFYUI_ENV)
 def models_download(
-    uri: str = typer.Argument(..., help="Model URI to download (hf://, https://, etc)."),
+    uri: str = typer.Argument(..., help="Model URI to download (known://folder/filename, hf://, https://, etc)."),
     folder: Optional[str] = typer.Option(None, "--folder", help="Target model folder."),
     cwd: Optional[str] = typer.Option(None, "-w", "--cwd", help="Working directory."),
     base_directory: Optional[str] = typer.Option(None, "--base-directory", help="Base directory."),
@@ -303,7 +303,18 @@ def models_download(
     from ..model_downloader import get_or_download
 
     console = Console()
-    path = get_or_download(uri, folder)
+    if uri.startswith("known://"):
+        category, _, uri = uri.removeprefix("known://").partition("/")
+        if not uri or (folder and folder != category):
+            raise typer.BadParameter("Expected known://folder/filename and a matching folder")
+        from ..model_downloader import _get_known_models_for_folder_name
+
+        if not any(str(item) == uri for item in _get_known_models_for_folder_name(category)):
+            raise typer.BadParameter("Unknown catalog model")
+        folder = category
+    if not folder:
+        raise typer.BadParameter("Specify --folder for a raw model URI")
+    path = get_or_download(folder, uri)
     if path:
         console.print(f"Model available at: {path}")
     else:
@@ -345,53 +356,25 @@ def models_from_workflow(
     from ..component_model.asyncio_files import load_workflow_json
     from ..component_model.workflow_convert import is_ui_workflow, convert_ui_to_api
     from ..entrypoints.workflow import _resolve_workflow
-    from ..model_downloader import (
-        _known_models_db, get_or_download, canonicalize_path,
-    )
-    from . import folder_paths
+    from ..model_downloader import get_or_download
+    from .list_models import workflow_model_references
 
     workflow = load_workflow_json(_resolve_workflow(workflow_file))
     if is_ui_workflow(workflow):
         workflow = convert_ui_to_api(workflow)
 
-    # Build filename -> (folder_name, downloadable) index from known models
-    filename_index: dict[str, list[tuple[str, object]]] = {}
-    for db in _known_models_db:
-        for folder_name in db.folder_names:
-            for item in db:
-                for name in [str(item), item.filename, item.save_with_filename] + list(item.alternate_filenames):
-                    key = canonicalize_path(name)
-                    if key:
-                        filename_index.setdefault(key, []).append((folder_name, item))
-
-    # Extract all string input values from the workflow
-    model_refs: list[tuple[str, str]] = []
-    seen: set[str] = set()
-    for node_data in workflow.values():
-        if not isinstance(node_data, dict):
-            continue
-        for value in (node_data.get("inputs") or {}).values():
-            if not isinstance(value, str) or not value:
-                continue
-            key = canonicalize_path(value)
-            if key in seen:
-                continue
-            seen.add(key)
-            matches = filename_index.get(key)
-            if matches:
-                folder_name = matches[0][0]
-                model_refs.append((folder_name, value))
-
+    model_refs = list(workflow_model_references([workflow]))
     if not model_refs:
         typer.echo("No model references found in workflow.", err=True)
         return
 
-    for folder_name, filename in sorted(model_refs):
-        if dry_run:
-            found = folder_paths.get_full_path(folder_name, filename)
-        else:
-            found = get_or_download(folder_name, filename)
+    missing = False
+    for folder_name, filename, model in sorted(model_refs):
+        found = get_or_download(folder_name, filename, known_files=[model], offline=dry_run)
         typer.echo(f"{folder_name}/{filename}", err=not found)
+        missing |= not found
+    if missing and not dry_run:
+        raise typer.Exit(1)
 
 
 @models_app.command(name="search", context_settings=_COMFYUI_ENV)

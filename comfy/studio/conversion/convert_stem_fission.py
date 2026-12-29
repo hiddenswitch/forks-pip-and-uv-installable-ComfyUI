@@ -10,8 +10,8 @@ import numpy as np
 import torch
 from safetensors.torch import load_file, save_file
 
-from comfy.ldm.deformer.model import VARIANTS
-from comfy.ldm.stem_fission.models import MODELS
+from ...ldm.deformer.model import VARIANTS
+from ...ldm.stem_fission.models import MODELS
 
 # facebook/stem-fission at ae009a93ae9a4eeecc05568b55ce9f13056ca335
 SHA256 = {

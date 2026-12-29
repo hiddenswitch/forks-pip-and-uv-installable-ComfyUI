@@ -1,6 +1,6 @@
 # HeartMuLa 3B and HeartCodec
 
-The [offline graph](heartmula.json) uses the Happy New Year 3B model to turn lyrics and style tags into eight audio codebooks at 12.5 frames per second. HeartCodec reconstructs stereo audio at 48 kHz. The generator, prompt embeddings, flow network and waveform decoder are managed by ComfyUI. The generator and codec each have a seed, so a cached song can be decoded again without regenerating its notes.
+The [offline graph](../comfy/studio/workflows/heartmula.json) uses the Happy New Year 3B model to turn lyrics and style tags into eight audio codebooks at 12.5 frames per second. HeartCodec reconstructs stereo audio at 48 kHz. The generator, prompt embeddings, flow network and waveform decoder are managed by ComfyUI. The generator and codec each have a seed, so a cached song can be decoded again without regenerating its notes.
 
 ## Preparation
 
@@ -9,8 +9,8 @@ Stage the [Happy New Year model](https://huggingface.co/HeartMuLa/HeartMuLa-oss-
 Run from the fork root. Replace the three input paths below with the staged directories. Conversion verifies SHA-256 digests, embeds the tokenizer and folds waveform decoder weight normalization. Allow approximately 22 GB of additional disk space for the two converted files in `models/audio_encoders`.
 
 ```bash
-PYTHONPATH=. python tools/convert_heartcodec.py HeartCodec-oss-20260123
-PYTHONPATH=. python tools/convert_heartcodec.py HeartMuLa-oss-3B-happy-new-year --tokenizer HeartMuLaGen/tokenizer.json
+python -m comfy.studio.conversion.convert_heartcodec HeartCodec-oss-20260123
+python -m comfy.studio.conversion.convert_heartcodec HeartMuLa-oss-3B-happy-new-year --tokenizer HeartMuLaGen/tokenizer.json
 ```
 
 ## Generation
@@ -21,10 +21,10 @@ The offline graph generated 36.4 seconds of stereo audio from four lyric lines o
 
 ## Score-guided covers
 
-[MuLaCover API graph](mulacover.json) sends an editable, eight-second score to the generator and saves the MIDI guide alongside the stereo result. Stage [MuLaCover](https://huggingface.co/HeartMuLa/MuLaCover/tree/0f36fb401ac0c7f40412d7b423fc4dc2684d6cf3), [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B/tree/97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3) and the HeartCodec decoder above. MuLaCover uses [separate source, checkpoint and output terms](https://github.com/HeartMuLa/MuLaCover/blob/adc31cf7434ae0e8e3f0a221fd30500fd6853ffe/LICENSING.md), including CC BY-NC 4.0 for the weights.
+[MuLaCover API graph](../comfy/studio/workflows/mulacover.json) sends an editable, eight-second score to the generator and saves the MIDI guide alongside the stereo result. Stage [MuLaCover](https://huggingface.co/HeartMuLa/MuLaCover/tree/0f36fb401ac0c7f40412d7b423fc4dc2684d6cf3), [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B/tree/97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3) and the HeartCodec decoder above. MuLaCover uses [separate source, checkpoint and output terms](https://github.com/HeartMuLa/MuLaCover/blob/adc31cf7434ae0e8e3f0a221fd30500fd6853ffe/LICENSING.md), including CC BY-NC 4.0 for the weights.
 
 ```bash
-PYTHONPATH=. python tools/convert_heartcodec.py MuLaCover --style Qwen3-Embedding-0.6B
+python -m comfy.studio.conversion.convert_heartcodec MuLaCover --style Qwen3-Embedding-0.6B
 ```
 
 Allow 40 GB free during conversion for the temporary mapped tensors and final FP32 checkpoint. The resulting file contains both tokenizers and the style encoder. The encoder, prompt embeddings, generator, flow and waveform decoder load independently.

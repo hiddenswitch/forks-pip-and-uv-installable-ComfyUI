@@ -1,6 +1,6 @@
 # Extract a sound by description
 
-[Example API graph](sam_audio.json) takes `input/sam-mixture.wav`, isolates a speaking person, and writes the estimate, the predicted background and the original minus the estimate. The graph uses four-second windows to exercise transitions. For production, start with the 20-second default.
+[Example API graph](../comfy/studio/workflows/sam_audio.json) takes `input/sam-mixture.wav`, isolates a speaking person, and writes the estimate, the predicted background and the original minus the estimate. The graph uses four-second windows to exercise transitions. For production, start with the 20-second default.
 
 ## Prepare weights
 
@@ -15,7 +15,7 @@ Download `checkpoint.pt` and its license from one of the pinned Meta repositorie
 Run from the fork checkout, substituting your variant name.
 
 ```sh
-PYTHONPATH=. python tools/convert_stem_fission.py /path/to/sam-audio-large sam-audio-large --t5 /path/to/t5-base
+python -m comfy.studio.conversion.convert_stem_fission /path/to/sam-audio-large sam-audio-large --t5 /path/to/t5-base
 ```
 
 Conversion checks all three SHA-256 digests and writes a self-contained safetensors file under `models/audio_encoders`. It retains the text encoder, DACVAE including its watermark path, and the conditional flow transformer. The three modules are managed independently. The text-only pipeline omits the vision model, automatic span prediction and candidate ranking. No source repository or Hugging Face access is needed at inference time.

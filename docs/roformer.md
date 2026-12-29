@@ -2,14 +2,14 @@
 
 Put local weights in `models/audio_encoders`. Use **Load BS / Mel-Band RoFormer** with **Separate Audio into Stems**. Connect **Select Audio Stem** to audition or edit an estimate, or **Save Audio Stems** to export everything. The loader uses the native ComfyUI model manager. It does no downloads and imports no training code.
 
-[API workflow](roformer.json) runs Duality v2 on `input/song.wav` and sends only the vocals to the karaoke model. This makes its backing estimate useful for isolating backing singers. On a full mix that estimate can also include instruments. For a dry vocal, route the same vocal track through the dereverb model and select `dry`.
+[API workflow](../comfy/studio/workflows/roformer.json) runs Duality v2 on `input/song.wav` and sends only the vocals to the karaoke model. This makes its backing estimate useful for isolating backing singers. On a full mix that estimate can also include instruments. For a dry vocal, route the same vocal track through the dereverb model and select `dry`.
 
 ## Checkpoints
 
 Save the original files under the listed names in one directory. From the ComfyUI checkout, convert each desired variant once with the following command, replacing the last argument with the variant from the table.
 
 ```sh
-PYTHONPATH=. python tools/convert_stem_fission.py /path/to/weights roformer_bs_317
+python -m comfy.studio.conversion.convert_stem_fission /path/to/weights roformer_bs_317
 ```
 
 | Variant | Source | Outputs |

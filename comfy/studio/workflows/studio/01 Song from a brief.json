@@ -65,6 +65,7 @@
   },
   "7": {
     "class_type": "MossMusic",
+    "_meta": {"title": "Song brief (prompt)"},
     "inputs": {
       "model": [
         "6",

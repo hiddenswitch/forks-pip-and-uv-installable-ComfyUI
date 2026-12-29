@@ -1,48 +1,59 @@
-"""Two-pass offline time and pitch processing with the Rubber Band 3 C API."""
+"""Stereo phase-locked time stretching and pitch shifting on a sample timeline."""
 
-import ctypes as c
-from ctypes.util import find_library
-from functools import lru_cache
+from fractions import Fraction
 
 import numpy as np
 import torch
+from scipy.ndimage import gaussian_filter1d
+from scipy.signal import resample_poly
 
 from .. import audio, model_management as mm, utils
 from .timeline import samples
 
 
-@lru_cache(maxsize=1)
-def library():
-    path = find_library("rubberband")
-    if not path:
-        raise RuntimeError("Install Rubber Band Library 3 or newer for offline pitch and tempo processing.")
-    lib = c.CDLL(path)
-    state, size, scale = c.c_void_p, c.c_uint, c.c_double
-    planes = c.POINTER(c.POINTER(c.c_float))
-    index = c.POINTER(size)
-    for name, result, args in [
-        ("new", state, [size, size, c.c_int, scale, scale]),
-        ("delete", None, [state]),
-        ("set_formant_scale", None, [state, scale]),
-        ("set_expected_input_duration", None, [state, size]),
-        ("set_max_process_size", None, [state, size]),
-        ("set_key_frame_map", None, [state, size, index, index]),
-        ("study", None, [state, planes, size, c.c_int]),
-        ("process", None, [state, planes, size, c.c_int]),
-        ("available", c.c_int, [state]),
-        ("retrieve", size, [state, planes, size]),
-    ]:
-        func = getattr(lib, "rubberband_" + name, None)
-        if func is None:
-            raise RuntimeError("Rubber Band 3 or newer is required")
-        func.argtypes = args
-        func.restype = result
-    return lib
+def _vocoder(source, rate, positions, size, hop, envelope_shift, progress):
+    window = np.hanning(size)
+    bins = np.arange(size // 2 + 1)
+    frequencies = bins * (2 * np.pi / size)
+    padded = np.pad(source, ((0, 0), (size // 2, size // 2)))
+    output = np.zeros((len(source), size + hop * (len(positions) - 1)), dtype=np.float32)
+    weights = np.zeros(output.shape[-1], dtype=np.float32)
+    phase = np.zeros_like(frequencies)
+    previous = last_energy = None
 
-
-def pointers(block):
-    ptr = c.POINTER(c.c_float)
-    return (ptr * len(block))(*(channel.ctypes.data_as(ptr) for channel in block))
+    for i, pos in enumerate(positions):
+        if not i % 64:
+            mm.throw_exception_if_processing_interrupted()
+            progress.update(min(64, len(positions) - i))
+        spectrum = np.fft.rfft(padded[:, pos : pos + size] * window)
+        energy = np.linalg.norm(spectrum, axis=0)
+        if previous is not None:
+            # Track the inter-frame phase shared by both channels. Preserve the
+            # phase within each peak's region and reset on sharp attacks.
+            delta = pos - positions[i - 1]
+            if delta:
+                cross = (spectrum * previous.conj()).sum(0)
+                residual = np.angle(cross * np.exp(-1j * frequencies * delta))
+                speed = frequencies + residual / delta
+            phase += speed * (hop - delta)
+            peaks = np.flatnonzero((energy[1:-1] > energy[:-2]) & (energy[1:-1] >= energy[2:])) + 1
+            if len(peaks):
+                boundaries = (peaks[:-1] + peaks[1:]) // 2
+                phase = phase[peaks[np.searchsorted(boundaries, bins)]]
+            if np.maximum(energy - last_energy, 0).sum() > 0.55 * energy.sum():
+                phase.fill(0)
+        else:
+            speed = frequencies
+        last_energy, previous = energy, spectrum
+        if envelope_shift != 1:
+            envelope = gaussian_filter1d(np.log(energy + 1e-7), 100 * size / rate)
+            correction = np.interp(bins / envelope_shift, bins, envelope) - envelope
+            spectrum = spectrum * np.exp(np.clip(correction, -3, 3))
+        frame = np.fft.irfft(spectrum * np.exp(1j * phase))
+        region = slice(i * hop, i * hop + size)
+        output[:, region] += frame * window
+        weights[region] += window**2
+    return output / weights.clip(min=1e-6)
 
 
 def stretch(recording, ratio, pitch, preserve, formants, anchors=()):
@@ -66,48 +77,33 @@ def stretch(recording, ratio, pitch, preserve, formants, anchors=()):
         if not previous[0] < a < length or not previous[1] < b < target:
             raise ValueError("Alignment markers must increase and fall inside both clips")
         previous = a, b
-    lib = library()
-    # R3, channels together, no worker threads, optional formant preservation.
-    options = 0x20000000 | 0x10000000 | 0x00010000 | (0x01000000 if preserve else 0)
-    chunk = 4096
-    if target * wave.size(0) * wave.size(1) * 4 > mm.get_free_memory(torch.device("cpu")):
+    factor = Fraction(2 ** (pitch / 12)).limit_denominator(2048)
+    scale = float(factor)
+    envelope = 2 ** (formants / 12) / (scale if preserve else 1)
+    size = 2 ** round(np.log2(rate * 0.046))
+    hop = size // 8
+    frames = round(target * scale)
+    # The vocoder holds padded input, overlap sums and weights for one batch item.
+    workspace = (length + 2 * frames + target) * wave.size(1) + frames
+    if 4 * (workspace + target * wave.size(0) * wave.size(1)) > mm.get_free_memory(torch.device("cpu")):
         raise ValueError("Insufficient memory for stretched audio")
-    result = torch.zeros(*wave.shape[:-1], target)
-    progress = utils.ProgressBar(2 * wave.size(0) * length)
+    if not frames:
+        raise ValueError("Clip too short for requested pitch")
+    points = np.array([(0, 0), *anchors, (length, target)])
+    times = np.arange(0, frames + hop, hop) / scale
+    positions = np.rint(np.interp(times, points[:, 1], points[:, 0])).astype(np.int64)
+    progress = utils.ProgressBar(len(positions) * len(wave))
+    result = torch.empty(*wave.shape[:-1], target)
     for source, dest in zip(wave.numpy(), result.numpy()):
-        state = lib.rubberband_new(rate, len(source), options, ratio, 2 ** (pitch / 12))
-        if not state:
-            raise RuntimeError("Cannot create Rubber Band stretcher")
-        try:
-            lib.rubberband_set_expected_input_duration(state, length)
-            lib.rubberband_set_max_process_size(state, chunk)
-            if formants:
-                lib.rubberband_set_formant_scale(state, 2 ** ((formants - (pitch if preserve else 0)) / 12))
-            if anchors:
-                indices = c.c_uint * len(anchors)
-                lib.rubberband_set_key_frame_map(state, len(anchors), *(indices(*axis) for axis in zip(*anchors)))
-            buffer = np.empty((len(source), chunk), np.float32)
-            offset = 0
-            for process in (lib.rubberband_study, lib.rubberband_process):
-                for start in range(0, length, chunk):
-                    mm.throw_exception_if_processing_interrupted()
-                    block = source[:, start : start + chunk]
-                    n = block.shape[-1]
-                    process(state, pointers(block), n, int(start + n == length))
-                    progress.update(n)
-                    if process is lib.rubberband_study:
-                        continue
-                    while (available := lib.rubberband_available(state)) > 0:
-                        count = lib.rubberband_retrieve(state, pointers(buffer), min(available, chunk))
-                        if not count:
-                            raise RuntimeError("Stretcher returned no samples")
-                        take = min(target - offset, count)
-                        dest[:, offset : offset + take] = buffer[:, :take]
-                        offset += take
-            if offset < target - 1:
-                raise RuntimeError(f"Stretcher returned only {offset} of {target} frames")
-        finally:
-            lib.rubberband_delete(state)
+        stretched = _vocoder(source, rate, positions, size, hop, envelope, progress)
+        samples_out = stretched[:, size // 2 : size // 2 + frames]
+        if factor != 1:
+            samples_out = resample_poly(
+                samples_out, factor.denominator, factor.numerator, axis=-1, window=("kaiser", 10)
+            )
+        count = min(target, samples_out.shape[-1])
+        dest[:, :count] = samples_out[:, :count]
+        dest[:, count:] = 0
     return {"waveform": result, "sample_rate": rate}
 
 

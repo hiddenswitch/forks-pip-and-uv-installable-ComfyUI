@@ -1,6 +1,6 @@
 # Edit a recording with ACE-Step 1.5
 
-The [example API graph](ace_step_edit.json) takes `input/song.wav`, repaints
+The [example API graph](../comfy/studio/workflows/ace_step_edit.json) takes `input/song.wav`, repaints
 seconds 2–5, blends 40 ms at each end of the edit and writes a float WAV.
 Use a recording longer than five seconds or change both regions in the graph.
 Run the graph with the [embedded client](embedded.md) or submit it to the prompt API.
@@ -51,10 +51,10 @@ Disable this option to retain the render's levels for manual mixing.
 
 ## Alternative full-song and melody workflows
 
-The [YuE2 song graph](yue2_folk.json) uses the BF16 checkpoint from
+The [YuE2 song graph](../comfy/studio/workflows/yue2_folk.json) uses the BF16 checkpoint from
 [Comfy-Org/YuE2](https://huggingface.co/Comfy-Org/YuE2/tree/8be617d5d24ce2fc5bcc6e8951363d89fe3566f4).
 Put `yue2_3b_bf16.safetensors` under `models/checkpoints`. For the
-[melody cover graph](yue2_cover.json) also install `sheetsage2_bf16.safetensors`
+[melody cover graph](../comfy/studio/workflows/yue2_cover.json) also install `sheetsage2_bf16.safetensors`
 under `models/audio_encoders` and supply `input/song.wav`. The graph transcribes
 the melody to ABC and uses that score to condition YuE2. Both graphs use the
 32-step DPM2 settings in the native blueprints. The duration control is an

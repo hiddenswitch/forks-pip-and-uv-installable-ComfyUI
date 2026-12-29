@@ -1,18 +1,19 @@
 """Convert locally staged ROSVOT, RWBD and RMVPE checkpoints."""
 
-import argparse
-from pathlib import Path
 
+import numpy as np
 import torch
 from safetensors.torch import save_file
-from tools.convert_stem_fission import verify
-from tools.convert_rmvpe import mel_filters
+from .convert_stem_fission import verify
+from .convert_rmvpe import mel_filters, triangular_filters
 
 
 def convert(source, destination):
-    from librosa.filters import mel
-
-    data = {"mel_filters": torch.from_numpy(mel(sr=24000, n_fft=512, n_mels=80, fmin=30, fmax=12000))}
+    # Slaney mel spacing is linear below 1 kHz and logarithmic above.
+    step = np.log(6.4) / 27
+    mel = np.linspace(30 / (200 / 3), 15 + np.log(12) / step, 82)
+    edges = np.where(mel < 15, mel * (200 / 3), 1000 * np.exp((mel - 15) * step))
+    data = {"mel_filters": triangular_filters(edges, 512, 24000)}
     for name, digest in {
         "rosvot": "7501fb5f913d971c2f51bcb3063b930027b03206581820a4d2bfdc394c9c3fcb",
         "rwbd": "0bc2d42a6d4b7a05436deb937e2deda1c12de49e5687cfda0bdf6a430120dcd2",
@@ -31,8 +32,6 @@ def convert(source, destination):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
-    args = parser.parse_args()
-    convert(args.source, args.destination)
+    from . import run_conversion
+
+    run_conversion(convert, __doc__)

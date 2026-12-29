@@ -1,6 +1,6 @@
 # Twelve-instrument separation with DeFormer
 
-Use [this API graph](deformer.json) with `song.wav` in the input directory.
+Use [this API graph](../comfy/studio/workflows/deformer.json) with `song.wav` in the input directory.
 It saves twelve time-aligned float WAV files and a mix without keys. The
 existing Select Audio Stem, Remix Audio Stem and Save Audio Stems nodes also
 work on these tracks. Choose one target on Load DeFormer to skip the other
@@ -22,7 +22,7 @@ Substitute any variant in the table below. Copy the verified conversion from
 
 ```sh
 hf download facebook/DeFormer deformer_m.pt --revision 5e8783ca563f997dc697bc10c0241a1e42d63ee7 --local-dir weights
-python tools/convert_stem_fission.py weights deformer_m
+python -m comfy.studio.conversion.convert_stem_fission weights deformer_m
 ```
 
 ## Local measurements

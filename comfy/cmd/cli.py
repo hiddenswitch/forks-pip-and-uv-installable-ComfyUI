@@ -1157,7 +1157,8 @@ def _download_workflow_models(workflow_sources: list[str], dry_run: bool = False
     from ..component_model.asyncio_files import load_workflow_json
     from ..component_model.workflow_convert import is_ui_workflow, convert_ui_to_api
     from ..component_model.workflow_note_models import extract_models_from_notes
-    from ..model_downloader import _known_models_db, add_known_models, get_or_download, canonicalize_path
+    from ..model_downloader import add_known_models, get_or_download
+    from .list_models import workflow_model_references
     from .. import civitai_model_cache
     from . import folder_paths
 
@@ -1192,17 +1193,8 @@ def _download_workflow_models(workflow_sources: list[str], dry_run: bool = False
             logger.debug("Note URL: %s/%s -> %s (%s)",
                          nm.folder, nm.filename, nm.url, type(primary).__name__)
 
-    filename_index: dict[str, list[tuple[str, object]]] = {}
-    for db in _known_models_db:
-        for folder_name in db.folder_names:
-            for item in db:
-                for name in [str(item), item.filename, item.save_with_filename] + list(item.alternate_filenames):
-                    key = canonicalize_path(name)
-                    if key:
-                        filename_index.setdefault(key, []).append((folder_name, item))
-
     planned: list[tuple[str, str]] = []
-    seen: set[str] = set()
+    workflows = []
     for source in workflow_sources:
         if source == "-":
             continue
@@ -1212,30 +1204,18 @@ def _download_workflow_models(workflow_sources: list[str], dry_run: bool = False
             continue
         if is_ui_workflow(workflow):
             workflow = convert_ui_to_api(workflow)
-        for node_data in workflow.values():
-            if not isinstance(node_data, dict):
-                continue
-            for value in (node_data.get("inputs") or {}).values():
-                if not isinstance(value, str) or not value:
-                    continue
-                key = canonicalize_path(value)
-                if key in seen:
-                    continue
-                seen.add(key)
-                matches = filename_index.get(key)
-                if matches:
-                    folder_name = matches[0][0]
-                    known_file = matches[0][1]
-                    found = (
-                        get_or_download(folder_name, value, known_files=[known_file], offline=True)
-                        if dry_run
-                        else folder_paths.get_full_path(folder_name, value)
-                    )
-                    if not found:
-                        planned.append((folder_name, value))
-                        if not dry_run:
-                            logger.info("Downloading %s/%s", folder_name, value)
-                            get_or_download(folder_name, value, known_files=[known_file])
+        workflows.append(workflow)
+    for folder_name, value, known_file in workflow_model_references(workflows):
+        found = (
+            get_or_download(folder_name, value, known_files=[known_file], offline=True)
+            if dry_run
+            else folder_paths.get_full_path(folder_name, value)
+        )
+        if not found:
+            planned.append((folder_name, value))
+            if not dry_run:
+                logger.info("Downloading %s/%s", folder_name, value)
+                get_or_download(folder_name, value, known_files=[known_file])
     return planned
 
 
@@ -1627,7 +1607,9 @@ def _run_workflow_cli(config, *, all: bool = False, dry_run: bool = False) -> No
     if all:
         # Package resolution can import modules that read args at import time.
         _set_config_context(config)
-        custom_node_packages = _install_workflow_requirements(config.workflows, dry_run=dry_run)
+        from ..entrypoints.workflow import _resolve_workflow
+        sources = [_resolve_workflow(source) for source in config.workflows]
+        custom_node_packages = _install_workflow_requirements(sources, dry_run=dry_run)
     else:
         custom_node_packages = []
 
@@ -1642,9 +1624,9 @@ def _run_workflow_cli(config, *, all: bool = False, dry_run: bool = False) -> No
             # After torch is available we know cu128 vs cu130, so do this here
             # rather than alongside _install_workflow_requirements.
             if not dry_run:
-                _install_workflow_stable_abi_extensions(config.workflows)
+                _install_workflow_stable_abi_extensions(sources)
             classifications, scan_summary = _auto_register_existing_models()
-            planned = _download_workflow_models(config.workflows, dry_run=dry_run)
+            planned = _download_workflow_models(sources, dry_run=dry_run)
             if dry_run:
                 _print_dry_run_plan(config.workflows, classifications, scan_summary, planned, custom_node_packages)
                 return

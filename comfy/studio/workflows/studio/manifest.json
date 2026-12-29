@@ -300,9 +300,7 @@
         "audio_encoders/beat_this_final0.safetensors",
         "audio_encoders/stem-fission-v1-Large.safetensors"
       ],
-      "runtime": [
-        "Rubber Band >=3"
-      ]
+      "runtime": []
     },
     {
       "prompt": "14 Analyze and transcribe.json",
@@ -349,9 +347,7 @@
         "text_encoders/t5gemma_b_b_ul2.safetensors",
         "audio_encoders/beat_this_final0.safetensors"
       ],
-      "runtime": [
-        "Rubber Band >=3"
-      ]
+      "runtime": []
     },
     {
       "prompt": "16 Sound effect.json",

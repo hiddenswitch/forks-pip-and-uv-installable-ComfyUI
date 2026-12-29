@@ -1,10 +1,8 @@
 """Convert OpenMOSS-Team/MOSS-SoundEffect-v2.0 for offline inference."""
 
-import argparse
-from pathlib import Path
 import torch
 from safetensors.torch import load_file, save_file
-from tools.convert_stem_fission import verify
+from .convert_stem_fission import verify
 
 FILES = {
     "text_encoder/model-00001-of-00002.safetensors": "169ad53ec313c3a34b06c0809216e4fc072cce444a5d4ff2b59690d064130ed5",
@@ -71,8 +69,6 @@ def convert(source, destination):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
-    args = parser.parse_args()
-    convert(args.source, args.destination)
+    from . import run_conversion
+
+    run_conversion(convert, __doc__)

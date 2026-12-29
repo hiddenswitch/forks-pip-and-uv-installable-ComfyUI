@@ -1,11 +1,9 @@
 """Pack verified MOSS Music 8B Instruct shards into one offline checkpoint."""
 
-import argparse
-from pathlib import Path
 
 from safetensors.torch import load_file, save_file
 
-from tools.convert_stem_fission import verify
+from .convert_stem_fission import verify
 
 HASHES = (
     "63edf20789c6fa3bac2fb635a097a927a64237d488ffa29c2e1a946c84490f3f",
@@ -26,8 +24,6 @@ def convert(source, destination):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
-    args = parser.parse_args()
-    convert(args.source, args.destination)
+    from . import run_conversion
+
+    run_conversion(convert, __doc__)

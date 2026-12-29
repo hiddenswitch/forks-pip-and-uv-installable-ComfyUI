@@ -2,7 +2,7 @@ import pytest
 import torch
 
 from comfy.ldm.audio.sonicmaster import SonicMaster, stitch
-from tools.convert_sonicmaster import vae_key
+from comfy.studio.conversion.convert_sonicmaster import vae_key
 
 
 def test_overlap_preserves_source_coordinates():

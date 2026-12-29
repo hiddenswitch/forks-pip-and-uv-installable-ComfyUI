@@ -1,18 +1,20 @@
 """Package the verified RMVPE vocal pitch checkpoint with its HTK filter bank."""
 
-import argparse
-from pathlib import Path
 
 import numpy as np
 import torch
 from safetensors.torch import save_file
-from tools.convert_stem_fission import verify
+from .convert_stem_fission import verify
 
 
 def mel_filters():
     bounds = 2595 * np.log10(1 + np.array([30, 8000]) / 700)
     edges = 700 * (10 ** (np.linspace(*bounds, 130) / 2595) - 1)
-    bins = np.fft.rfftfreq(1024, 1 / 16000)
+    return triangular_filters(edges, 1024, 16000)
+
+
+def triangular_filters(edges, fft, rate):
+    bins = np.fft.rfftfreq(fft, 1 / rate)
     ramps = edges[:, None] - bins
     widths = np.diff(edges)[:, None]
     filters = np.maximum(0, np.minimum(-ramps[:-2] / widths[:-1], ramps[2:] / widths[1:])).astype(np.float32)
@@ -30,8 +32,6 @@ def convert(source, destination):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
-    args = parser.parse_args()
-    convert(args.source, args.destination)
+    from . import run_conversion
+
+    run_conversion(convert, __doc__)

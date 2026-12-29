@@ -1,6 +1,6 @@
 # Beat This! beat tracking
 
-Use the [offline API graph](beat_this.json) with a song named `folk.wav` in the input folder. It saves a mono click track aligned to the entire recording and the first four complete bars at the original sample rate. The song needs at least five detected downbeats. To extract the same bars from synchronized stems, reuse the grid and connect each stem to **Slice Audio by Beat or Bar**.
+Use the [offline API graph](../comfy/studio/workflows/beat_this.json) with a song named `folk.wav` in the input folder. It saves a mono click track aligned to the entire recording and the first four complete bars at the original sample rate. The song needs at least five detected downbeats. To extract the same bars from synchronized stems, reuse the grid and connect each stem to **Slice Audio by Beat or Bar**.
 
 ## Setup
 
@@ -9,7 +9,7 @@ The [Beat This! project](https://github.com/CPJKU/beat_this/tree/b95c8ab0c58c2d9
 ```bash
 variant=final0  # final0, final1 or final2
 curl -fL "https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/$variant.ckpt" -o "$variant.ckpt"
-python tools/convert_stem_fission.py . "beat_this_$variant" --destination models/audio_encoders
+python -m comfy.studio.conversion.convert_stem_fission . "beat_this_$variant" --destination models/audio_encoders
 ```
 
 **Find Beats and Downbeats** analyzes one recording at a time. It averages channels and resamples to 22.05 kHz. It evaluates frame probabilities at 50 Hz in overlapping windows. The JSON output uses zero-based sample positions in the original recording. BPM uses the median beat interval. Beats per bar uses the most frequent number of beats between downbeats. Neither summary describes tempo or meter changes. A zero value means the grid lacks enough events for that estimate. Inspect the accented clicks before cutting live or syncopated recordings. Slices start at the selected beat or downbeat (numbered from one) and stop just before the next requested boundary.
