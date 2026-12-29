@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 import torch
-from safetensors.torch import save_file
+from safetensors.torch import load_file, save_file
 
 from comfy.ldm.deformer.model import VARIANTS
 from comfy.ldm.stem_fission.models import MODELS
@@ -82,13 +82,24 @@ class TrainingMetadata:
         pass
 
 
-def verified_weights(path):
+SAM_AUDIO = {
+    "sam-audio-small": "8c44fda9821fd9f2ec8977304e3c0f55290d9eacb6bbf25b4b8fb1f69c2a8c06",
+    "sam-audio-base": "b5f3e29ea7a9e80e90a00da495a8aafe890571f371c4bfb88c052c65a5636839",
+    "sam-audio-large": "ca55418b1d23e8c8a4dcc55f259d9801c8f79da0131a66e525d862c1289e3c4f",
+}
+
+
+def verify(path, checksum):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         while block := stream.read(1024 * 1024):
             digest.update(block)
-    if digest.hexdigest() != SHA256[path.name]:
+    if digest.hexdigest() != checksum:
         raise ValueError(f"Invalid checkpoint checksum: {path.name}")
+
+
+def verified_weights(path):
+    verify(path, SHA256[path.name])
     if path.name == "pytorch_model.bin":
         names = torch.serialization.get_unsafe_globals_in_checkpoint(path)
         with torch.serialization.safe_globals([(TrainingMetadata, name) for name in names]):
@@ -122,8 +133,33 @@ def demucs_state(path):
             yield name.replace("in_proj_", "in_proj."), tensor
 
 
-def convert(source, variant, destination):
+def convert_sam_audio(source, variant, destination, t5):
+    if t5 is None:
+        raise ValueError("SAM Audio requires --t5 pointing to the local t5-base folder")
+    checkpoint = source / "checkpoint.pt"
+    verify(checkpoint, SAM_AUDIO[variant])
+    verify(t5 / "model.safetensors", "a90903540cc02cbeb7ff9f823f1a80eb778c7e22426a0e620b01c77a5ec8f5b4")
+    verify(t5 / "tokenizer.json", "d2acde0d8d71dd30a711834b07781b9c89feaac33fd332f60507699282740066")
+    data = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)
+    state = {}
+    for name, value in data.items():
+        if name.startswith("vision_encoder.") or name.endswith(".weight_g"):
+            continue
+        if name.endswith(".weight_v"):
+            # Fold DACVAE weight normalization once on CPU.
+            value = torch._weight_norm(value, data[name[:-1] + "g"], 0)
+            name = name[:-2]
+        state[name] = value.contiguous()
+    text = load_file(t5 / "model.safetensors")
+    state.update({"text." + k: v for k, v in text.items() if k.startswith(("shared.", "encoder."))})
+    metadata = {"sam_audio": variant, "tokenizer": (t5 / "tokenizer.json").read_text(encoding="utf8")}
+    save_file(state, destination / f"{variant}.safetensors", metadata=metadata)
+
+
+def convert(source, variant, destination, t5=None):
     destination.mkdir(parents=True, exist_ok=True)
+    if variant in SAM_AUDIO:
+        return convert_sam_audio(source, variant, destination, t5)
     if variant == "apollo":
         data = verified_weights(source / "pytorch_model.bin")
         save_file(data, destination / "apollo.safetensors", metadata={"apollo": "v1"})
@@ -175,7 +211,8 @@ def convert(source, variant, destination):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("variant", choices=[*MODELS, *VARIANTS, *ROFORMER_FILES, *DEMUCS_FILES, "apollo"])
+    parser.add_argument("variant", choices=[*MODELS, *VARIANTS, *ROFORMER_FILES, *DEMUCS_FILES, "apollo", *SAM_AUDIO])
     parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
+    parser.add_argument("--t5", type=Path)
     args = parser.parse_args()
-    convert(args.source, args.variant, args.destination)
+    convert(args.source, args.variant, args.destination, args.t5)

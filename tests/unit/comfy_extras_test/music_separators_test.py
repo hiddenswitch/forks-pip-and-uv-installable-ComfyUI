@@ -202,3 +202,65 @@ def test_apollo_restore(tmp_path, monkeypatch, cpu):
     torch.testing.assert_close(half["waveform"], (wave + full["waveform"]) / 2)
     with pytest.raises(ValueError, match="Invalid Apollo"):
         restore(model, song, 1.1, 2)
+
+
+@torch.inference_mode()
+def test_sam_audio_windows_and_prompt(tmp_path, monkeypatch, cpu):
+    from tokenizers import Tokenizer, models
+    from comfy.ldm.sam_audio import pipeline as sam
+    from comfy_extras.nodes.nodes_sam_audio import SAMAudioExtract, SAMAudioLoader
+
+    class Codec(torch.nn.Module):
+        def encode(self, x):
+            return x[..., :: sam.HOP].expand(-1, 128, -1)
+
+        def decode(self, x, message):
+            return x[:, :1].repeat_interleave(sam.HOP, -1)
+
+    class Text(torch.nn.Module):
+        def __init__(self, *args):
+            super().__init__()
+
+        def forward(self, ids, mask):
+            return (ids.float().unsqueeze(-1).expand(-1, -1, 768), None)
+
+    monkeypatch.setattr(sam, "T5", Text)
+    monkeypatch.setattr(sam, "Codec", Codec)
+    monkeypatch.setitem(sam.VARIANTS, "tiny", (128, 1))
+    tokenizer = Tokenizer(models.WordLevel({"vocals": 0, "piano": 1}))
+    data = weights(sam.Separator(128, 1))
+    path = tmp_path / "sam-audio-test.safetensors"
+    save_file(data, path, metadata={"sam_audio": "tiny", "tokenizer": tokenizer.to_str()})
+    folders = FolderNames()
+    folders["audio_encoders"] = ([str(tmp_path)], {".safetensors"})
+    with context_folder_names_and_paths(folders):
+        assert SAMAudioLoader.define_schema().node_id == "SAMAudioLoader"
+        model = SAMAudioLoader.execute(path.name)[0]
+    mix = {"waveform": torch.linspace(-0.3, 0.3, 22103).reshape(1, 1, -1), "sample_rate": 8000}
+
+    def run(prompt):
+        return SAMAudioExtract.execute(model, mix, prompt, "+ 0 1\n- 1 2", 74, 2, 2).result
+
+    target, residual, backing = run("vocals")
+    assert target["sample_rate"] == residual["sample_rate"] == 8000
+    assert torch.isfinite(residual["waveform"]).all()
+    torch.testing.assert_close(target["waveform"] + backing["waveform"], mix["waveform"])
+    torch.testing.assert_close(target["waveform"], run("vocals")[0]["waveform"])
+    assert not torch.equal(target["waveform"], run("piano")[0]["waveform"])
+    for bad in ("+ 1 1", "- 1 0", "yes 2 3", "+ 4 5", "+ 0 inf"):
+        with pytest.raises(ValueError):
+            sam.parse_anchors(bad, 70)
+
+
+@torch.inference_mode()
+def test_sam_codec_blocks():
+    from comfy.ldm.sam_audio.codec import Down, Up
+
+    up = Up(96, 2, 2)
+    down = Down(96, 2)
+    for model in (up, down):
+        model.load_state_dict(weights(model))
+    x = torch.randn(1, 96, 128)
+    assert up(down(x)).shape == x.shape
+    mark = torch.randn(1, 32, 128)
+    assert up.synthesize_mark(up.analyze_mark(mark)).shape == mark.shape

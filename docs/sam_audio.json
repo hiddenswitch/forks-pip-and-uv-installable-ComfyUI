@@ -1,0 +1,8 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "sam-mixture.wav"}},
+  "2": {"class_type": "SAMAudioLoader", "inputs": {"model_name": "sam-audio-large.safetensors"}},
+  "3": {"class_type": "SAMAudioExtract", "inputs": {"model": ["2", 0], "audio": ["1", 0], "description": "a person speaking", "time_hints": "+ 1 2", "seed": 42, "steps": 16, "window_seconds": 4}},
+  "4": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["3", 0], "filename_prefix": "audio/sam_target", "format": "wav"}},
+  "5": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["3", 1], "filename_prefix": "audio/sam_residual", "format": "wav"}},
+  "6": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["3", 2], "filename_prefix": "audio/sam_without", "format": "wav"}}
+}
