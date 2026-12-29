@@ -49,6 +49,7 @@ and supported parallel sizes. Use its findings when selecting devices.
 
 | Model family | TP | PP | Ulysses/Ring |
 |---|:---:|:---:|:---:|
+| [Stem Fission](stem_fission.md) | — | — | — |
 | Flux2 Dev | Yes | Yes | Yes |
 | Ideogram 4 | Yes | — | — |
 | Krea 2 | Yes | — | — |

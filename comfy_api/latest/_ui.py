@@ -58,7 +58,7 @@ class SavedImages(_UIOutput):
 
 
 class SavedAudios(_UIOutput):
-    """UI wrapper around one or more audio files on disk (FLAC / MP3 / Opus)."""
+    """UI wrapper around one or more audio files on disk (FLAC / WAV / MP3 / Opus)."""
 
     def __init__(self, results: list[SavedResult]):
         super().__init__()
@@ -269,7 +269,7 @@ class ImageSaveHelper:
 class AudioSaveHelper:
     """A helper class with static methods to handle audio saving and metadata."""
     _OPUS_RATES = [8000, 12000, 16000, 24000, 48000]
-    _FORMATS = {"flac", "mp3", "opus"}
+    _FORMATS = {"flac", "mp3", "opus", "wav"}
 
     @staticmethod
     def save_audio(
@@ -352,6 +352,8 @@ class AudioSaveHelper:
                     out_stream.bit_rate = 128000
                 elif quality == "320k":
                     out_stream.bit_rate = 320000
+            elif format == "wav":
+                out_stream = output_container.add_stream("pcm_f32le", rate=sample_rate, layout=layout)
             else:  # format == "flac":
                 out_stream = output_container.add_stream("flac", rate=sample_rate, layout=layout)
 

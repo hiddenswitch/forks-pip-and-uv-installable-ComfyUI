@@ -304,7 +304,7 @@ class SaveAudioAdvanced(IO.ComfyNode):
     def define_schema(cls):
         return IO.Schema(
             node_id="SaveAudioAdvanced",
-            search_aliases=["save audio", "export audio", "output audio", "write audio", "flac", "mp3", "opus"],
+            search_aliases=["save audio", "export audio", "output audio", "write audio", "flac", "wav", "mp3", "opus"],
             display_name="Save Audio (Advanced)",
             description="Saves the input audio to your ComfyUI output directory.",
             category="audio",
@@ -319,6 +319,7 @@ class SaveAudioAdvanced(IO.ComfyNode):
                     "format",
                     options=[
                         IO.DynamicCombo.Option("flac", []),
+                        IO.DynamicCombo.Option("wav", []),
                         IO.DynamicCombo.Option("mp3", [
                             IO.Combo.Input("quality", options=["V0", "128k", "320k"], default="V0"),
                         ]),
