@@ -404,6 +404,7 @@
         "MossSoundEffectLoader",
         "MusicClip",
         "MusicMaster",
+        "MusicOneShot",
         "MusicTimeline",
         "MusicVideoCue",
         "RenderMusicTimeline",

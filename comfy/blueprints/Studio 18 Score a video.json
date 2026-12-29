@@ -1,10 +1,10 @@
 {
   "revision": 0,
-  "last_node_id": 25,
-  "last_link_id": 31,
+  "last_node_id": 26,
+  "last_link_id": 33,
   "nodes": [
     {
-      "id": 25,
+      "id": 26,
       "type": "edcc6b2a-48e2-5ca3-8286-3c1fcb218ff3",
       "pos": [
         80,
@@ -71,8 +71,8 @@
         "version": 1,
         "state": {
           "lastGroupId": 0,
-          "lastNodeId": 25,
-          "lastLinkId": 31,
+          "lastNodeId": 26,
+          "lastLinkId": 33,
           "lastRerouteId": 0
         },
         "revision": 0,
@@ -340,7 +340,7 @@
                   3,
                   11,
                   14,
-                  27
+                  29
                 ]
               }
             ],
@@ -440,7 +440,7 @@
                 "type": "FLOAT",
                 "slot_index": 3,
                 "links": [
-                  23
+                  25
                 ]
               }
             ],
@@ -1242,6 +1242,93 @@
             ]
           },
           {
+            "id": 25,
+            "type": "MusicOneShot",
+            "pos": [
+              1080,
+              292
+            ],
+            "size": [
+              454,
+              350
+            ],
+            "flags": {},
+            "order": 16,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "audio",
+                "type": "AUDIO",
+                "link": 20
+              },
+              {
+                "name": "sample_rate",
+                "type": "INT",
+                "link": null,
+                "widget": {
+                  "name": "sample_rate"
+                }
+              },
+              {
+                "name": "cue_sample",
+                "type": "FLOAT",
+                "link": 21,
+                "widget": {
+                  "name": "cue_sample"
+                }
+              },
+              {
+                "name": "threshold_db",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "threshold_db"
+                }
+              },
+              {
+                "name": "preroll_ms",
+                "type": "FLOAT",
+                "link": null,
+                "widget": {
+                  "name": "preroll_ms"
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "name": "AUDIO",
+                "type": "AUDIO",
+                "slot_index": 0,
+                "links": [
+                  22
+                ]
+              },
+              {
+                "name": "start_sample",
+                "type": "FLOAT",
+                "slot_index": 1,
+                "links": [
+                  23
+                ]
+              },
+              {
+                "name": "detected_seconds",
+                "type": "FLOAT",
+                "slot_index": 2,
+                "links": []
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "MusicOneShot"
+            },
+            "widgets_values": [
+              48000,
+              0.0,
+              -24,
+              80
+            ]
+          },
+          {
             "id": 15,
             "type": "MusicClip",
             "pos": [
@@ -1253,7 +1340,7 @@
               620
             ],
             "flags": {},
-            "order": 16,
+            "order": 17,
             "mode": 0,
             "inputs": [
               {
@@ -1264,7 +1351,7 @@
               {
                 "name": "audio",
                 "type": "AUDIO",
-                "link": 20
+                "link": 22
               },
               {
                 "name": "track",
@@ -1285,7 +1372,7 @@
               {
                 "name": "start",
                 "type": "FLOAT",
-                "link": 21,
+                "link": 23,
                 "widget": {
                   "name": "start"
                 }
@@ -1353,7 +1440,7 @@
                 "type": "AUDIO_TIMELINE",
                 "slot_index": 0,
                 "links": [
-                  22
+                  24
                 ]
               }
             ],
@@ -1385,13 +1472,13 @@
               260
             ],
             "flags": {},
-            "order": 17,
+            "order": 18,
             "mode": 0,
             "inputs": [
               {
                 "name": "arrangement",
                 "type": "AUDIO_TIMELINE",
-                "link": 22
+                "link": 24
               },
               {
                 "name": "unit",
@@ -1404,7 +1491,7 @@
               {
                 "name": "duration",
                 "type": "FLOAT",
-                "link": 23,
+                "link": 25,
                 "widget": {
                   "name": "duration"
                 }
@@ -1416,7 +1503,7 @@
                 "type": "AUDIO",
                 "slot_index": 0,
                 "links": [
-                  24
+                  26
                 ]
               },
               {
@@ -1424,7 +1511,7 @@
                 "type": "AUDIO_STEMS",
                 "slot_index": 1,
                 "links": [
-                  26
+                  28
                 ]
               }
             ],
@@ -1448,13 +1535,13 @@
               320
             ],
             "flags": {},
-            "order": 18,
+            "order": 19,
             "mode": 0,
             "inputs": [
               {
                 "name": "audio",
                 "type": "AUDIO",
-                "link": 24
+                "link": 26
               },
               {
                 "name": "mode",
@@ -1495,8 +1582,8 @@
                 "type": "AUDIO",
                 "slot_index": 0,
                 "links": [
-                  25,
-                  30
+                  27,
+                  32
                 ]
               },
               {
@@ -1528,13 +1615,13 @@
               350
             ],
             "flags": {},
-            "order": 19,
+            "order": 20,
             "mode": 0,
             "inputs": [
               {
                 "name": "audio",
                 "type": "AUDIO",
-                "link": 25
+                "link": 27
               },
               {
                 "name": "filename_prefix",
@@ -1581,13 +1668,13 @@
               320
             ],
             "flags": {},
-            "order": 20,
+            "order": 21,
             "mode": 0,
             "inputs": [
               {
                 "name": "stems",
                 "type": "AUDIO_STEMS",
-                "link": 26
+                "link": 28
               },
               {
                 "name": "filename_prefix",
@@ -1627,13 +1714,13 @@
               290
             ],
             "flags": {},
-            "order": 21,
+            "order": 22,
             "mode": 0,
             "inputs": [
               {
                 "name": "video",
                 "type": "VIDEO",
-                "link": 27
+                "link": 29
               }
             ],
             "outputs": [
@@ -1642,7 +1729,7 @@
                 "type": "IMAGE",
                 "slot_index": 0,
                 "links": [
-                  28
+                  30
                 ]
               },
               {
@@ -1656,7 +1743,7 @@
                 "type": "FLOAT",
                 "slot_index": 2,
                 "links": [
-                  29
+                  31
                 ]
               },
               {
@@ -1689,18 +1776,18 @@
               350
             ],
             "flags": {},
-            "order": 22,
+            "order": 23,
             "mode": 0,
             "inputs": [
               {
                 "name": "images",
                 "type": "IMAGE",
-                "link": 28
+                "link": 30
               },
               {
                 "name": "fps",
                 "type": "FLOAT",
-                "link": 29,
+                "link": 31,
                 "widget": {
                   "name": "fps"
                 }
@@ -1708,7 +1795,7 @@
               {
                 "name": "audio",
                 "type": "AUDIO",
-                "link": 30
+                "link": 32
               },
               {
                 "name": "bit_depth",
@@ -1749,7 +1836,7 @@
                 "type": "VIDEO",
                 "slot_index": 0,
                 "links": [
-                  31
+                  33
                 ]
               }
             ],
@@ -1776,13 +1863,13 @@
               440
             ],
             "flags": {},
-            "order": 23,
+            "order": 24,
             "mode": 0,
             "inputs": [
               {
                 "name": "video",
                 "type": "VIDEO",
-                "link": 31
+                "link": 33
               },
               {
                 "name": "filename_prefix",
@@ -2003,20 +2090,36 @@
             "id": 20,
             "origin_id": 14,
             "origin_slot": 0,
-            "target_id": 15,
-            "target_slot": 1,
+            "target_id": 25,
+            "target_slot": 0,
             "type": "AUDIO"
           },
           {
             "id": 21,
             "origin_id": 10,
             "origin_slot": 1,
+            "target_id": 25,
+            "target_slot": 2,
+            "type": "FLOAT"
+          },
+          {
+            "id": 22,
+            "origin_id": 25,
+            "origin_slot": 0,
+            "target_id": 15,
+            "target_slot": 1,
+            "type": "AUDIO"
+          },
+          {
+            "id": 23,
+            "origin_id": 25,
+            "origin_slot": 1,
             "target_id": 15,
             "target_slot": 4,
             "type": "FLOAT"
           },
           {
-            "id": 22,
+            "id": 24,
             "origin_id": 15,
             "origin_slot": 0,
             "target_id": 16,
@@ -2024,7 +2127,7 @@
             "type": "AUDIO_TIMELINE"
           },
           {
-            "id": 23,
+            "id": 25,
             "origin_id": 9,
             "origin_slot": 3,
             "target_id": 16,
@@ -2032,7 +2135,7 @@
             "type": "FLOAT"
           },
           {
-            "id": 24,
+            "id": 26,
             "origin_id": 16,
             "origin_slot": 0,
             "target_id": 17,
@@ -2040,7 +2143,7 @@
             "type": "AUDIO"
           },
           {
-            "id": 25,
+            "id": 27,
             "origin_id": 17,
             "origin_slot": 0,
             "target_id": 18,
@@ -2048,7 +2151,7 @@
             "type": "AUDIO"
           },
           {
-            "id": 26,
+            "id": 28,
             "origin_id": 16,
             "origin_slot": 1,
             "target_id": 19,
@@ -2056,7 +2159,7 @@
             "type": "AUDIO_STEMS"
           },
           {
-            "id": 27,
+            "id": 29,
             "origin_id": 8,
             "origin_slot": 0,
             "target_id": 20,
@@ -2064,7 +2167,7 @@
             "type": "VIDEO"
           },
           {
-            "id": 28,
+            "id": 30,
             "origin_id": 20,
             "origin_slot": 0,
             "target_id": 21,
@@ -2072,7 +2175,7 @@
             "type": "IMAGE"
           },
           {
-            "id": 29,
+            "id": 31,
             "origin_id": 20,
             "origin_slot": 2,
             "target_id": 21,
@@ -2080,7 +2183,7 @@
             "type": "FLOAT"
           },
           {
-            "id": 30,
+            "id": 32,
             "origin_id": 17,
             "origin_slot": 0,
             "target_id": 21,
@@ -2088,7 +2191,7 @@
             "type": "AUDIO"
           },
           {
-            "id": 31,
+            "id": 33,
             "origin_id": 21,
             "origin_slot": 0,
             "target_id": 22,

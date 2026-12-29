@@ -181,13 +181,13 @@
         0
       ],
       "audio": [
-        "14",
+        "25",
         0
       ],
       "track": "foley",
       "unit": "samples",
       "start": [
-        "10",
+        "25",
         1
       ],
       "offset": 0,
@@ -312,6 +312,22 @@
       "end": 0,
       "sample_rate": 48000,
       "handle_seconds": 0
+    }
+  },
+  "25": {
+    "class_type": "MusicOneShot",
+    "inputs": {
+      "audio": [
+        "14",
+        0
+      ],
+      "sample_rate": 48000,
+      "cue_sample": [
+        "10",
+        1
+      ],
+      "threshold_db": -24,
+      "preroll_ms": 80
     }
   }
 }
