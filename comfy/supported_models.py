@@ -663,6 +663,9 @@ class StableAudio(supported_models_base.BASE):
 
 
 class StableAudio3(StableAudio):
+    # The released single-file checkpoints store the conditioning projections in FP32.
+    supported_inference_dtypes = [torch.float32]
+
     unet_config = {
         "audio_model": "dit1.0",
         "global_cond_shared_embed": True,

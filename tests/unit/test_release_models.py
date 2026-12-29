@@ -238,3 +238,16 @@ def test_seedvr2_decoder_chunked_normalization_matches_full_video(monkeypatch):
 
     assert actual.shape == (1, 3, 3, 8, 8)
     torch.testing.assert_close(actual, reference, rtol=1e-4, atol=1e-5)
+
+
+def test_stable_audio_three_checkpoints():
+    from comfy.supported_models import StableAudio3
+
+    checkpoints = [item for item in model_downloader.KNOWN_CHECKPOINTS.data
+                   if getattr(item, "repo_id", None) == "Comfy-Org/stable-audio-3"]
+    assert {str(item) for item in checkpoints} == {
+        f"stable_audio_3_{variant}{suffix}.safetensors"
+        for variant in ("medium", "small_music", "small_sfx") for suffix in ("", "_base")
+    }
+    assert all(item.revision == "75aad8836271cb5a5123fb58304fae5d3bb4b0f9" for item in checkpoints)
+    assert StableAudio3.supported_inference_dtypes == [torch.float32]

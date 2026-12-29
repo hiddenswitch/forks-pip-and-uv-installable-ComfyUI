@@ -500,6 +500,8 @@ class KnownDownloadables(collections.UserList[Downloadable]):
             return item in self.data
 
 
+_SA3_REVISION = "75aad8836271cb5a5123fb58304fae5d3bb4b0f9"
+
 KNOWN_CHECKPOINTS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/YuE2", "checkpoints/yue2_3b_bf16.safetensors"),
     HuggingFile("Comfy-Org/YuE2", "checkpoints/yue2_3b_int8_convrot.safetensors"),
@@ -538,6 +540,8 @@ KNOWN_CHECKPOINTS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("stabilityai/stable-diffusion-3-medium", "sd3_medium_incl_clips_t5xxlfp8.safetensors"),
     HuggingFile("fal/AuraFlow", "aura_flow_0.1.safetensors"),
     # stable audio, # uses names from https://comfyanonymous.github.io/ComfyUI_examples/audio/
+    *(HuggingFile("Comfy-Org/stable-audio-3", f"checkpoints/stable_audio_3_{variant}{suffix}.safetensors", revision=_SA3_REVISION)
+      for variant in ("medium", "small_music", "small_sfx") for suffix in ("", "_base")),
     HuggingFile("Comfy-Org/stable-audio-open-1.0_repackaged", "stable-audio-open-1.0.safetensors", alternate_filenames=("stable_audio_open_1.0.safetensors",)),
     # hunyuandit
     HuggingFile("comfyanonymous/hunyuan_dit_comfyui", "hunyuan_dit_1.0.safetensors"),
@@ -1472,7 +1476,7 @@ KNOWN_CLIP_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/MOSS-Image", "text_encoders/qwen3.5_9b_int8_convrot.safetensors", revision="9df12d99a97c9818afc555125829f9ed40b87b24", size=9748121532),
     HuggingFile("Comfy-Org/MOSS-Image", "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors", revision="9df12d99a97c9818afc555125829f9ed40b87b24", size=7343591088),
     # Stable Audio 3
-    HuggingFile("Comfy-Org/stable-audio-3", "text_encoders/t5gemma_b_b_ul2.safetensors"),
+    HuggingFile("Comfy-Org/stable-audio-3", "text_encoders/t5gemma_b_b_ul2.safetensors", revision=_SA3_REVISION),
     # t5-base audio text encoder (ComfyUI-Wiki repack)
     HuggingFile("ComfyUI-Wiki/t5-base", "t5-base.safetensors"),
 ], folder_names=["clip", "text_encoders"])

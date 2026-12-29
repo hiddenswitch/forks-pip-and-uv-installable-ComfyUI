@@ -1,0 +1,10 @@
+{
+  "1": {"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":"stable_audio_3_medium.safetensors"}},
+  "2": {"class_type":"CLIPLoader","inputs":{"clip_name":"t5gemma_b_b_ul2.safetensors","type":"stable_audio","device":"default"}},
+  "3": {"class_type":"CLIPTextEncode","inputs":{"clip":["2",0],"text":"Instrumental jazz trio playing a brisk swing groove in a warm, intimate recording studio. Upright bass walks steadily beneath brushed snare, delicate ride cymbal and syncopated acoustic piano chords. Clear natural stereo recording."}},
+  "4": {"class_type":"CLIPTextEncode","inputs":{"clip":["2",0],"text":""}},
+  "5": {"class_type":"EmptyLatentAudio","inputs":{"seconds":24,"batch_size":1}},
+  "6": {"class_type":"KSampler","inputs":{"model":["1",0],"positive":["3",0],"negative":["4",0],"latent_image":["5",0],"seed":42,"steps":8,"cfg":1,"sampler_name":"lcm","scheduler":"simple","denoise":1}},
+  "7": {"class_type":"VAEDecodeAudio","inputs":{"samples":["6",0],"vae":["1",2]}},
+  "8": {"class_type":"SaveAudioAdvanced","inputs":{"audio":["7",0],"filename_prefix":"audio/sa3_medium","format":"wav"}}
+}
