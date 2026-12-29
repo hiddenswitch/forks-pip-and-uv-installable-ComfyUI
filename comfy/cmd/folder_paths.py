@@ -181,6 +181,7 @@ def init_default_paths(folder_names_and_paths: FolderNames, configuration: Optio
         ModelPaths(["huggingface"], supported_extensions=set()),
         ModelPaths(["model_patches"], supported_extensions=set(supported_pt_extensions)),
         ModelPaths(["audio_encoders"], supported_extensions=set(supported_pt_extensions)),
+        ModelPaths(["soundfonts"], supported_extensions={".sf2", ".sf3"}),
         ModelPaths(["latent_upscale_models"], supported_extensions=set(supported_pt_extensions)),
         ModelPaths(["background_removal"], supported_extensions=set(supported_pt_extensions)),
         ModelPaths(["frame_interpolation"], supported_extensions=set(supported_pt_extensions)),
