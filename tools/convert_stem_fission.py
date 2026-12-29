@@ -72,6 +72,13 @@ SHA256.update(
 )
 
 
+BEAT_FILES = {
+    "final0.ckpt": "8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331",
+    "final1.ckpt": "365b553f43750717c907f32fbc42910f3b264d616654583df6e44472c93ead80",
+    "final2.ckpt": "8f810c0a44d3a979b0372b00fa61b4e3f83a8f2a6d963c7791b9d4852cdd1abc",
+}
+SHA256.update(BEAT_FILES)
+BEAT_VARIANTS = {"beat_this_" + k[:-5]: k for k in BEAT_FILES}
 SHA256["pytorch_model.bin"] = "99d9af7f1ff20e63c393035513a655392818d66b4d7fc23d658175c1f15e8d76"
 
 
@@ -170,14 +177,20 @@ def convert(source, variant, destination, t5=None):
             state.update({f"{i}.{k}": tensor for k, tensor in demucs_state(source / filename)})
         save_file(state, destination / f"{variant}.safetensors", metadata={"htdemucs": variant})
         return
-    if variant in ROFORMER_FILES:
-        data = verified_weights(source / ROFORMER_FILES[variant])
+    if variant in ROFORMER_FILES or variant in BEAT_VARIANTS:
+        if variant in BEAT_VARIANTS:
+            raw = verified_weights(source / BEAT_VARIANTS[variant])["state_dict"]
+            data = {key.removeprefix("model."): tensor for key, tensor in raw.items()}
+            metadata = {"beat_this": variant.removeprefix("beat_this_")}
+        else:
+            data = verified_weights(source / ROFORMER_FILES[variant])
+            metadata = {"roformer": variant}
         # Training aliases rotary frequencies across blocks. Safetensors requires independent storage.
         state = {k: v.clone() if k.endswith(".freqs") else v.contiguous() for k, v in data.items()}
         save_file(
             state,
             destination / f"{variant}.safetensors",
-            metadata={"roformer": variant},
+            metadata=metadata,
         )
         return
     if variant in VARIANTS:
@@ -211,7 +224,9 @@ def convert(source, variant, destination, t5=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("variant", choices=[*MODELS, *VARIANTS, *ROFORMER_FILES, *DEMUCS_FILES, "apollo", *SAM_AUDIO])
+    parser.add_argument(
+        "variant", choices=[*MODELS, *VARIANTS, *ROFORMER_FILES, *DEMUCS_FILES, "apollo", *SAM_AUDIO, *BEAT_VARIANTS]
+    )
     parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
     parser.add_argument("--t5", type=Path)
     args = parser.parse_args()

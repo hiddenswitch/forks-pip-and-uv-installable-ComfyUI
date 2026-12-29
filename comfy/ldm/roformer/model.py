@@ -23,9 +23,9 @@ class Norm(nn.Module):
 
 
 class Rotary(nn.Module):
-    def __init__(self):
+    def __init__(self, head_size):
         super().__init__()
-        self.freqs = nn.Parameter(torch.empty(32), requires_grad=False)
+        self.freqs = nn.Parameter(torch.empty(head_size // 2), requires_grad=False)
 
     def forward(self, q, k):
         phase = torch.outer(torch.arange(q.size(-2), device=q.device, dtype=q.dtype), self.freqs.to(q))
@@ -40,17 +40,18 @@ class Rotary(nn.Module):
 
 
 class Attention(nn.Module):
-    def __init__(self, width, heads):
+    def __init__(self, width, heads, head_size=64):
         super().__init__()
         self.norm = Norm(width)
-        self.rotary_embed = Rotary()
-        self.to_qkv = ops.Linear(width, 3 * heads * 64, bias=False)
+        self.head_size = head_size
+        self.rotary_embed = Rotary(head_size)
+        self.to_qkv = ops.Linear(width, 3 * heads * head_size, bias=False)
         self.to_gates = ops.Linear(width, heads)
-        self.to_out = nn.Sequential(ops.Linear(heads * 64, width, bias=False))
+        self.to_out = nn.Sequential(ops.Linear(heads * head_size, width, bias=False))
 
     def forward(self, x):
         x = self.norm(x)
-        q, k, v = self.to_qkv(x).unflatten(-1, (3, -1, 64)).permute(2, 0, 3, 1, 4)
+        q, k, v = self.to_qkv(x).unflatten(-1, (3, -1, self.head_size)).permute(2, 0, 3, 1, 4)
         q, k = self.rotary_embed(q, k)
         result = F.scaled_dot_product_attention(q, k, v)
         gates = self.to_gates(x).sigmoid().unsqueeze(-1)

@@ -6,6 +6,7 @@ from safetensors.torch import save_file
 
 from comfy.component_model.folder_path_types import FolderNames
 from comfy.execution_context import context_folder_names_and_paths
+from comfy.ldm.audio import beat_this
 from comfy.ldm.audio.apollo import Apollo
 from comfy.ldm.deformer import model as df
 from comfy.ldm.deformer import pipeline as dp
@@ -16,7 +17,7 @@ from comfy.ldm.roformer.model import RoFormer
 from comfy.ldm.stem_fission import pipeline as sf
 from comfy.ldm.stem_fission.encoder import AudioEncoder, EncoderConfig
 from comfy.ldm.stem_fission.separator import Separator, SeparatorConfig
-from comfy_extras.nodes import nodes_apollo
+from comfy_extras.nodes import nodes_apollo, nodes_beats
 from comfy_extras.nodes.nodes_stem_fission import (
     DeFormerLoader,
     HTDemucsLoader,
@@ -264,3 +265,45 @@ def test_sam_codec_blocks():
     assert up(down(x)).shape == x.shape
     mark = torch.randn(1, 32, 128)
     assert up.synthesize_mark(up.analyze_mark(mark)).shape == mark.shape
+
+
+def test_beat_grid():
+    scores = torch.full((2, 251), -2.0)
+    assert beat_this.grid(scores, 48000, 240000)["beats"] == []
+    scores[0, ::25] = 1
+    scores[1, 1::100] = 2
+    analysis = beat_this.grid(scores, 48000, 240000)
+    assert analysis["bpm"] == 120 and analysis["beats_per_bar"] == 4
+    assert analysis["downbeats"] == [0, 96000, 192000]
+    clicks = nodes_beats.MusicClickTrack.execute(analysis)[0]
+    assert clicks["waveform"].shape == (1, 1, 240000)
+    assert clicks["waveform"][..., 1].item() > clicks["waveform"][..., 24001].item() > 0
+    cut = nodes_beats.MusicBeatSlice.execute(clicks, analysis, "bar", 2, 1)[0]
+    assert torch.equal(cut["waveform"], clicks["waveform"][..., 96000:192000])
+    with pytest.raises(ValueError, match="boundary"):
+        nodes_beats.MusicBeatSlice.execute(clicks, analysis, "bar", 3, 1)
+    with pytest.raises(ValueError, match="aligned"):
+        nodes_beats.MusicBeatSlice.execute(cut, analysis, "beat", 1, 1)
+
+
+@torch.inference_mode()
+def test_beat_tracking(tmp_path, monkeypatch, cpu):
+    factory = beat_this.BeatThis
+    monkeypatch.setattr(beat_this, "BeatThis", lambda: factory(64, 1))
+    monkeypatch.setattr(beat_this, "CONTEXT", 30)
+    state = weights(beat_this.BeatThis())
+    for key, value in state.items():
+        if key.endswith("running_var"):
+            value.fill_(1)
+        if key.endswith("num_batches_tracked"):
+            state[key] = value.long()
+    path = tmp_path / "beat_this_final1.safetensors"
+    save_file(state, path, metadata={"beat_this": "final1"})
+    tracker = beat_this.BeatTracker.load(str(path))
+    prediction = tracker.predict(torch.zeros(22050))
+    assert prediction.shape == (2, 51) and torch.isfinite(prediction).all()
+    audio = {"sample_rate": 44100, "waveform": torch.zeros(1, 2, 44100)}
+    result = nodes_beats.DetectMusicBeats.execute(tracker, audio)
+    assert result[0]["samples"] == 44100
+    with pytest.raises(ValueError, match="one recording"):
+        nodes_beats.DetectMusicBeats.execute(tracker, dict(audio, waveform=torch.zeros(2, 1, 44100)))
