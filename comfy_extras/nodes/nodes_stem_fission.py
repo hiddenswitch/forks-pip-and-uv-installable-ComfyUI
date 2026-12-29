@@ -2,12 +2,14 @@ import torch
 
 from comfy.audio import fade_audio_delta
 from comfy.cmd import folder_paths
+from comfy.ldm.deformer.pipeline import SOURCES, DeFormerSeparator
 from comfy.ldm.stem_fission.pipeline import MODELS, QUALITY, StemSeparator
 from comfy_api.latest import ComfyExtension, io, ui
 
 SeparatorModel = io.Custom("STEM_FISSION")
 AudioStems = io.Custom("AUDIO_STEMS")
-STEMS = list(dict.fromkeys(name for model in MODELS.values() for name in model.stems))
+FISSION_STEMS = list(dict.fromkeys(name for model in MODELS.values() for name in model.stems))
+STEMS = list(dict.fromkeys([*FISSION_STEMS, *SOURCES]))
 
 
 class StemFissionLoader(io.ComfyNode):
@@ -24,7 +26,7 @@ class StemFissionLoader(io.ComfyNode):
                 ),
                 io.Combo.Input(
                     "target",
-                    options=["all", *STEMS],
+                    options=["all", *FISSION_STEMS],
                     tooltip="Large can skip unused separation heads. Dereverb supports vocals and reverb.",
                 ),
                 io.Combo.Input(
@@ -42,12 +44,48 @@ class StemFissionLoader(io.ComfyNode):
         return io.NodeOutput(StemSeparator.load(path, target, quality))
 
 
+class DeFormerLoader(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="DeFormerLoader",
+            display_name="Load DeFormer",
+            category="audio/stems",
+            inputs=[
+                io.Combo.Input(
+                    "model_name",
+                    options=[
+                        p
+                        for p in folder_paths.get_filename_list("audio_encoders")
+                        if p.endswith(".safetensors") and "deformer" in p.lower()
+                    ],
+                ),
+                io.Combo.Input(
+                    "target",
+                    options=["all", *SOURCES],
+                    tooltip="Choose one instrument to skip the other eleven decoder passes.",
+                ),
+                io.Combo.Input(
+                    "precision",
+                    options=["default", "low_memory", "float32"],
+                    tooltip="Default matches reference BF16 on supported CUDA devices. Low memory splits independent attention batches and can change rounding.",
+                ),
+            ],
+            outputs=[SeparatorModel.Output()],
+        )
+
+    @classmethod
+    def execute(cls, model_name, target, precision):
+        path = folder_paths.get_full_path_or_raise("audio_encoders", model_name)
+        return io.NodeOutput(DeFormerSeparator.load(path, target, precision))
+
+
 class StemFissionSeparate(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
             node_id="StemFissionSeparate",
-            display_name="Separate Audio (Stem Fission)",
+            display_name="Separate Audio (Stem Fission / DeFormer)",
             search_aliases=["isolate vocals", "dereverb", "source separation"],
             category="audio/stems",
             inputs=[SeparatorModel.Input("model"), io.Audio.Input("audio")],
@@ -174,7 +212,7 @@ class SaveAudioStems(io.ComfyNode):
 
 class StemFissionExtension(ComfyExtension):
     async def get_node_list(self):
-        return [StemFissionLoader, StemFissionSeparate, SelectAudioStem, RemixAudioStem, SaveAudioStems]
+        return [StemFissionLoader, DeFormerLoader, StemFissionSeparate, SelectAudioStem, RemixAudioStem, SaveAudioStems]
 
 
 async def comfy_entrypoint():

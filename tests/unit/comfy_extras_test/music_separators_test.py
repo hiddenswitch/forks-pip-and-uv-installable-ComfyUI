@@ -1,0 +1,103 @@
+from dataclasses import replace
+
+import pytest
+import torch
+from safetensors.torch import save_file
+
+from comfy.cmd import folder_paths
+from comfy.component_model.folder_path_types import FolderNames
+from comfy.execution_context import context_folder_names_and_paths
+from comfy.ldm.deformer import model as df
+from comfy.ldm.deformer import pipeline as dp
+from comfy.ldm.stem_fission import pipeline as sf
+from comfy.ldm.stem_fission.encoder import AudioEncoder, EncoderConfig
+from comfy.ldm.stem_fission.separator import Separator, SeparatorConfig
+from comfy_extras.nodes.nodes_stem_fission import (
+    DeFormerLoader,
+    SelectAudioStem,
+    StemFissionSeparate,
+)
+
+
+def weights(module, prefix=""):
+    rng = torch.Generator(device="cpu").manual_seed(7)
+    return {
+        prefix + k: torch.randn(t.shape, generator=rng, device="cpu") * 0.04 for k, t in module.state_dict().items()
+    }
+
+
+@pytest.fixture
+def cpu(monkeypatch):
+    monkeypatch.setattr(dp.model_management, "get_torch_device", lambda: torch.device("cpu"))
+    monkeypatch.setattr(dp.model_management, "unet_offload_device", lambda: torch.device("cpu"))
+    monkeypatch.setattr(dp.model_management, "should_use_bf16", lambda device: False)
+    monkeypatch.setattr(dp.model_management, "load_models_gpu", lambda patchers: None)
+
+
+@torch.inference_mode()
+def test_deformer_selective_decode(tmp_path, monkeypatch, cpu):
+    config = ((4, 8, 16), 16, 1)
+    monkeypatch.setitem(df.VARIANTS, "test", config)
+    monkeypatch.setattr(dp, "SEGMENT", 8192)
+    model = df.DeFormer(*config)
+    path = tmp_path / "deformer_test.safetensors"
+    save_file(weights(model), path, metadata={"deformer": "test"})
+    folders = FolderNames()
+    folders["audio_encoders"] = ([str(tmp_path)], {".safetensors"})
+    with context_folder_names_and_paths(folders):
+        assert DeFormerLoader.define_schema().node_id == "DeFormerLoader"
+        all_stems = DeFormerLoader.execute(path.name, "all", "default")[0]
+        guitar = DeFormerLoader.execute(path.name, "ac_guitar", "float32")[0]
+    song = torch.linspace(-0.2, 0.2, 10500).view(1, 1, -1)
+    audio = {"waveform": song, "sample_rate": 48000}
+    separated = StemFissionSeparate.execute(all_stems, audio)[0]
+    assert tuple(separated[2]) == df.SOURCES
+    isolated, rest = SelectAudioStem.execute(separated, "ac_guitar").result
+    torch.testing.assert_close(isolated["waveform"] + rest["waveform"], song.expand(-1, 2, -1))
+    selected = guitar.separate(song[0], 48000)
+    assert tuple(selected) == ("ac_guitar",)
+    torch.testing.assert_close(selected["ac_guitar"], isolated["waveform"][0])
+    assert torch.isfinite(selected["ac_guitar"]).all()
+    assert guitar.separate(song[0, :, :501], 44100)["ac_guitar"].shape == (2, 501)
+    with pytest.raises(ValueError, match="mono or stereo"):
+        guitar.separate(torch.zeros(3, 20), 44100)
+    with pytest.raises(ValueError, match="Stem Fission"):
+        sf.StemSeparator.load(str(path))
+
+
+@pytest.mark.parametrize("variant", ["v1-Small", "v1-Large", "dereverb-v1-Large"])
+@torch.inference_mode()
+def test_fission_networks(tmp_path, monkeypatch, cpu, variant):
+    spec = sf.MODELS[variant]
+    encoder = EncoderConfig(dim=128, depth=2, heads=2, loudest_channel=spec.encoder.loudest_channel)
+    separator = SeparatorConfig(
+        stems=spec.separator.stems,
+        dim=64,
+        heads=1,
+        bands=4,
+        spectral_dim=16,
+        spectral_heads=2,
+        feature_layers=3,
+        refinement_passes=spec.separator.refinement_passes,
+        strides=(1, 2, 1),
+        conv_kernel=3,
+        value_gain=True,
+        band_bias=True,
+    )
+    monkeypatch.setitem(sf.MODELS, variant, replace(spec, encoder=encoder, separator=separator))
+    monkeypatch.setattr(sf, "CHUNK_LENGTH", 8820)
+    state = weights(AudioEncoder(encoder), "encoder.")
+    for names in spec.separator_weights:
+        state.update(weights(Separator(separator), f"separator.{names[0]}."))
+    path = str(tmp_path / "test.safetensors")
+    save_file(state, path, metadata={"stem_fission": variant})
+    full = sf.StemSeparator.load(path, quality="high")
+    mix = torch.linspace(-0.3, 0.3, 9601).view(1, -1)
+    tracks = full.separate(mix, 48000)
+    assert tuple(tracks) == spec.stems
+    assert all(t.shape == (2, 9601) and torch.isfinite(t).all() for t in tracks.values())
+    if spec.residual:
+        torch.testing.assert_close(sum(tracks.values()), mix.expand(2, -1))
+    vocals = sf.StemSeparator.load(path, target="vocals", quality="high")
+    assert len(vocals.patchers) == 2
+    torch.testing.assert_close(vocals.separate(mix, 48000)["vocals"], tracks["vocals"])

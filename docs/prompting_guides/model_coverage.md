@@ -92,6 +92,7 @@ reference; this review does not claim to have read the restricted author cards.
 | Family / native registrations | Prompting or input reference |
 |---|---|
 | Stem Fission | [Separation and remixing](../stem_fission.md) |
+| DeFormer | [Twelve-instrument separation](../deformer.md) |
 | Stable Audio — `StableAudio`, `StableAudio3` | [Open 1.0 model examples](https://huggingface.co/stabilityai/stable-audio-open-1.0), [Audio 3 Medium](https://huggingface.co/stabilityai/stable-audio-3-medium), [music/SFX variant index](https://huggingface.co/Comfy-Org/stable-audio-3) |
 | ACE-Step — `ACEStep`, `ACEStep15` | [Original ACE-Step lyrics and tags](https://github.com/ace-step/ACE-Step), [1.5 tutorial](ace_step_1_5_tutorial.md) |
 | ACE Music V1 Flash — `AceMusicFlash` | [Caption, lyrics, duration and optional ABC score](https://github.com/Comfy-Org/ComfyUI/pull/18379) |

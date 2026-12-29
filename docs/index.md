@@ -13,7 +13,7 @@
 - [Timing breakdown](benchmarks.md#timing-breakdown)
 
 ## Features & Workflows
-- [Offline music editing](ace_step_edit.md) and [stem separation](stem_fission.md)
+- [Offline music editing](ace_step_edit.md) and [four-stem](stem_fission.md) or [twelve-instrument separation](deformer.md)
 - [Interactive and Headless Workflows](workflows.md)
 - [Large Language Models](llm.md)
 - [Vendored Prompting Guides](prompting_guides/README.md)

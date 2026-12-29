@@ -1,0 +1,8 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "song.wav"}},
+  "2": {"class_type": "DeFormerLoader", "inputs": {"model_name": "deformer_m.safetensors", "target": "all", "precision": "default"}},
+  "3": {"class_type": "StemFissionSeparate", "inputs": {"model": ["2", 0], "audio": ["1", 0]}},
+  "4": {"class_type": "SaveAudioStems", "inputs": {"stems": ["3", 0], "filename_prefix": "audio/deformer", "format": "wav"}},
+  "5": {"class_type": "SelectAudioStem", "inputs": {"stems": ["3", 0], "stem": "keys"}},
+  "6": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["5", 1], "filename_prefix": "audio/without_keys", "format": "wav"}}
+}
