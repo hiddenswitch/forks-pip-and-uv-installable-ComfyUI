@@ -1,6 +1,6 @@
 # SoulX singing voice conversion
 
-Stage the Apache 2.0 [SoulX-Singer model-svc.pt](https://huggingface.co/Soul-AILab/SoulX-Singer/tree/6a2191717ed90cc1e33e10a34f40b4f4952261a0) and [Whisper Base model.safetensors](https://huggingface.co/openai/whisper-base/tree/e37978b90ca9030d5170a5c07aadb050351a65bb). From the fork root run
+Stage the Apache 2.0 [SoulX-Singer model-svc.pt](https://huggingface.co/Soul-AILab/SoulX-Singer/tree/6a2191717ed90cc1e33e10a34f40b4f4952261a0) and [Whisper Base model.safetensors](https://huggingface.co/openai/whisper-base/tree/e37978b90ca9030d5170a5c07aadb050351a65bb). From your ComfyUI base directory run
 
 ```sh
 python -m comfy.studio.conversion.convert_soulx soul whisper-base/model.safetensors

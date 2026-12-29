@@ -1,6 +1,6 @@
 # Offline sung lyrics
 
-Stage [HeartTranscriptor-oss](https://huggingface.co/HeartMuLa/HeartTranscriptor-oss/tree/938790159503acdc0d13f040fa38df84bb7d0d91) locally. The [heartlib](https://github.com/HeartMuLa/heartlib) code uses Apache 2.0. See the checkpoint card for weight terms. Run the following command from the fork root.
+Stage [HeartTranscriptor-oss](https://huggingface.co/HeartMuLa/HeartTranscriptor-oss/tree/938790159503acdc0d13f040fa38df84bb7d0d91) locally. The [heartlib](https://github.com/HeartMuLa/heartlib) code uses Apache 2.0. See the checkpoint card for weight terms. Run the following command from your ComfyUI base directory.
 
 ```bash
 python -m comfy.studio.conversion.convert_hearttranscriptor HeartTranscriptor-oss

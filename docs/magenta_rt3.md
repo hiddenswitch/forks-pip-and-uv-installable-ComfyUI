@@ -4,7 +4,7 @@ The [offline API workflow](../comfy/studio/workflows/magenta_rt3.json) generates
 
 ## Setup
 
-Stage [Google's weights](https://huggingface.co/google/magenta-realtime-3/tree/d432ee581d834114ee99e1b11cca1b1d91f5b61b) with the original directory layout. The converter needs `checkpoints/mrt3_base.safetensors` and `resources/spectrostream/encoder.safetensors`. Run from the fork root.
+Stage [Google's weights](https://huggingface.co/google/magenta-realtime-3/tree/d432ee581d834114ee99e1b11cca1b1d91f5b61b) with the original directory layout. The converter needs `checkpoints/mrt3_base.safetensors` and `resources/spectrostream/encoder.safetensors`. Run from your ComfyUI base directory.
 
 ```bash
 python -m comfy.studio.conversion.convert_magenta_rt magenta-realtime-3

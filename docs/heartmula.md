@@ -6,7 +6,7 @@ The [offline graph](../comfy/studio/workflows/heartmula.json) uses the Happy New
 
 Stage the [Happy New Year model](https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B-happy-new-year/tree/0fb70412833981ee706a7254c18c538f9b2dc150), [HeartMuLaGen tokenizer](https://huggingface.co/HeartMuLa/HeartMuLaGen/tree/1f9ce19c1b55ccbee30eb6f964ed799c299837ba) and [January 2026 HeartCodec decoder](https://huggingface.co/HeartMuLa/HeartCodec-oss-20260123/tree/58ec14fd02a123316e4fdaa9fe49fa7a902d1a6f) locally. Use the original shard names. The [heartlib reference implementation](https://github.com/HeartMuLa/heartlib/tree/4406d1edaddbc0e0adcc94c1206e49c355be6f75) is Apache 2.0. See each model card for the weights.
 
-Run from the fork root. Replace the three input paths below with the staged directories. Conversion verifies SHA-256 digests, embeds the tokenizer and folds waveform decoder weight normalization. Allow approximately 22 GB of additional disk space for the two converted files in `models/audio_encoders`.
+Run from your ComfyUI base directory. Replace the three input paths below with the staged directories. Conversion verifies SHA-256 digests, embeds the tokenizer and folds waveform decoder weight normalization. Allow approximately 22 GB of additional disk space for the two converted files in `models/audio_encoders`.
 
 ```bash
 python -m comfy.studio.conversion.convert_heartcodec HeartCodec-oss-20260123

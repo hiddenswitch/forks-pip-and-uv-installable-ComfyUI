@@ -1,6 +1,6 @@
 # SonicMaster restoration and mastering
 
-Stage [SonicMaster](https://huggingface.co/amaai-lab/SonicMaster/tree/93c7fa73c4dd446c9e656af34524b5f6a416afda) (Apache 2.0), [Stable Audio Open 1.0 VAE](https://huggingface.co/stabilityai/stable-audio-open-1.0/tree/f21265c1e2710b3bd2386596943f0007f55f802e/vae) (Stability AI license) and [FLAN-T5 Large tokenizer](https://huggingface.co/google/flan-t5-large/tree/0613663d0d48ea86ba8cb3d7a44f0f65dc596a2a) (Apache 2.0). Run from the fork root.
+Stage [SonicMaster](https://huggingface.co/amaai-lab/SonicMaster/tree/93c7fa73c4dd446c9e656af34524b5f6a416afda) (Apache 2.0), [Stable Audio Open 1.0 VAE](https://huggingface.co/stabilityai/stable-audio-open-1.0/tree/f21265c1e2710b3bd2386596943f0007f55f802e/vae) (Stability AI license) and [FLAN-T5 Large tokenizer](https://huggingface.co/google/flan-t5-large/tree/0613663d0d48ea86ba8cb3d7a44f0f65dc596a2a) (Apache 2.0). Run from your ComfyUI base directory.
 
 ```sh
 python -m comfy.studio.conversion.convert_sonicmaster sonic/model.safetensors sao/vae/diffusion_pytorch_model.safetensors flan/tokenizer.json

@@ -50,7 +50,7 @@ Stage models while connected. Some upstream repositories require access through 
 
 ## Other model choices
 
-* For lyric-driven alternatives compare [MiniMax Music 3](../minimax_music3.json), [YuE2](../yue2_folk.json), [SheetSage2 melody conditioning](../yue2_cover.json) and [MuLaCover](../mulacover.json). ACE-Step also supports repaint, extraction, insertion, prepending and completion. See [generation settings](../music_generation.md).
+* For lyric-driven alternatives compare [MiniMax Music 3](../../comfy/studio/workflows/minimax_music3.json), [YuE2](../../comfy/studio/workflows/yue2_folk.json), [SheetSage2 melody conditioning](../../comfy/studio/workflows/yue2_cover.json) and [MuLaCover](../../comfy/studio/workflows/mulacover.json). ACE-Step also supports repaint, extraction, insertion, prepending and completion. See [generation settings](../music_generation.md).
 * For guided extraction use [SAM Audio](../sam_audio.md). For lead and backing vocal passes try [RoFormer](../roformer.md). [HTDemucs](../htdemucs.md) includes a four-model ensemble and a six-source option.
 * For multi-instrument transcription choose [MuScriptor](../muscriptor.md). For vocal intonation and harmonies use [RMVPE](../vocal_pitch.md), [ROSVOT](../rosvot.md) and [SoulX-Singer SVC](../soulx_svc.md). [Seed-VC and YingMusic-SVC](../singer_transfer.md) take reusable reference conditioning.
 * [Songwriting](../songwriting.md) combines descriptive references and drafts, translates or revises lyrics locally. [Multitrack mixing](../studio_mix.md) covers automation, inserts, ducking, metering and alternate renders.

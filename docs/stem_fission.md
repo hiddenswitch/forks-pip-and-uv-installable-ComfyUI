@@ -8,7 +8,7 @@ The mix and finished tracks live in host memory.
 
 ## Prepare weights once
 
-From the checkout root with the fork installed, download the
+With the fork installed, download the
 [original weights](https://huggingface.co/facebook/stem-fission/tree/ae009a93ae9a4eeecc05568b55ce9f13056ca335)
 and convert the variants you need. The converter checks the SHA-256 of each
 source file before loading its tensors. Copy the resulting safetensors files

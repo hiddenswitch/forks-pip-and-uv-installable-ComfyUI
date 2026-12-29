@@ -1,6 +1,6 @@
 # Vocal pitch and tuning
 
-Stage [rmvpe.pt](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/e6d0c1a17da07c33557852f9dfa2bd44cc75737d) locally. The [RVC implementation](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) uses MIT terms. See the checkpoint repository for weight terms. Convert from the fork root.
+Stage [rmvpe.pt](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/e6d0c1a17da07c33557852f9dfa2bd44cc75737d) locally. The [RVC implementation](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) uses MIT terms. See the checkpoint repository for weight terms. Convert from your ComfyUI base directory.
 
 ```bash
 python -m comfy.studio.conversion.convert_rmvpe rmvpe.pt
