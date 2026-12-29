@@ -1,0 +1,19 @@
+# Beat This! beat tracking
+
+Use the [offline API graph](beat_this.json) with a song named `folk.wav` in the input folder. It saves a mono click track aligned to the entire recording and the first four complete bars at the original sample rate. The song needs at least five detected downbeats. To extract the same bars from synchronized stems, reuse the grid and connect each stem to **Slice Audio by Beat or Bar**.
+
+## Setup
+
+The [Beat This! project](https://github.com/CPJKU/beat_this/tree/b95c8ab0c58c2d9fcfd40508ae8dffbc05ac4f5c) provides three final checkpoints. Its code is MIT licensed. Stage any one of the following variants and convert it before going offline. The converter checks the source SHA-256 before reading tensors.
+
+```bash
+variant=final0  # final0, final1 or final2
+curl -fL "https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/$variant.ckpt" -o "$variant.ckpt"
+python tools/convert_stem_fission.py . "beat_this_$variant" --destination models/audio_encoders
+```
+
+**Find Beats and Downbeats** analyzes one recording at a time. It averages channels and resamples to 22.05 kHz. It evaluates frame probabilities at 50 Hz in overlapping windows. The JSON output uses zero-based sample positions in the original recording. BPM uses the median beat interval. Beats per bar uses the most frequent number of beats between downbeats. Neither summary describes tempo or meter changes. A zero value means the grid lacks enough events for that estimate. Inspect the accented clicks before cutting live or syncopated recordings. Slices start at the selected beat or downbeat (numbered from one) and stop just before the next requested boundary.
+
+## Validation
+
+On an RTX A5000 with an 82.04-second YuE2 folk recording, all three native models reproduced every reference beat and downbeat timestamp from the same mono input. Models final0 and final1 returned 115 beats and final2 returned 114. All three returned 30 downbeats, an estimated 85.71 BPM and four beats per bar. Agreement with the model implementation does not establish ground truth. The offline graph with final0 preserved the source samples exactly in the 533,760-sample stereo cut starting at sample 8,640 at 48 kHz.

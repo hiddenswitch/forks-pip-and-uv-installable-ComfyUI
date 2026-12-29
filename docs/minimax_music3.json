@@ -1,0 +1,11 @@
+{
+  "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "minimax_music3_dit_fp16.safetensors", "weight_dtype": "default"}},
+  "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "minimax_music3_text_encoder_pruned_bf16.safetensors", "type": "minimax", "device": "default"}},
+  "3": {"class_type": "MiniMaxMusic3TextEncode", "inputs": {"clip": ["2", 0], "caption": "Soulful jazz pop, warm lead vocals, syncopated piano, brushed drums, upright bass, close studio recording.", "lyrics": "[Verse]\nCity lights are turning blue\nOn the avenue we knew\n[Chorus]\nI can hear the evening train\nCalling out your name again", "seed": 222, "max_duration": 60.0, "cfg_scale": 1.7, "top_k": 50}},
+  "4": {"class_type": "EmptyMiniMaxMusic3LatentAudio", "inputs": {"seconds": ["3", 1], "batch_size": 1}},
+  "5": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["3", 0]}},
+  "6": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["3", 0], "negative": ["5", 0], "latent_image": ["4", 0], "seed": 1111111112, "steps": 30, "cfg": 1.7, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+  "10": {"class_type": "VAELoader", "inputs": {"vae_name": "minimax_music3_dav.safetensors"}},
+  "11": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["6", 0], "vae": ["10", 0]}},
+  "12": {"class_type": "SaveAudioAdvanced", "inputs": {"filename_prefix": "audio/minimax3", "audio": ["11", 0], "format": "wav"}}
+}

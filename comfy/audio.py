@@ -84,9 +84,9 @@ def _hz_to_mel(freq):
 
 
 class MelScale(torch.nn.Module):
-    """Slaney mel filterbank with area normalization."""
+    """Slaney mel filterbank with optional area normalization."""
 
-    def __init__(self, n_mels, sample_rate, f_min, f_max, n_stft):
+    def __init__(self, n_mels, sample_rate, f_min, f_max, n_stft, area_normalize=True):
         super().__init__()
         if f_max is None:
             f_max = sample_rate // 2
@@ -98,7 +98,8 @@ class MelScale(torch.nn.Module):
         diff = freqs[1:] - freqs[:-1]
         slopes = freqs.unsqueeze(0) - all_freqs.unsqueeze(1)
         fb = torch.minimum(-slopes[:, :-2] / diff[:-1], slopes[:, 2:] / diff[1:]).clamp_min(0)
-        fb *= (2.0 / (freqs[2:] - freqs[:-2])).unsqueeze(0)
+        if area_normalize:
+            fb *= (2.0 / (freqs[2:] - freqs[:-2])).unsqueeze(0)
         self.register_buffer("fb", fb)
 
     def forward(self, spectrogram):

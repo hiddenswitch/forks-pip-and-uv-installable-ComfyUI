@@ -4,16 +4,24 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
-from comfy.cmd import folder_paths
 from comfy.component_model.folder_path_types import FolderNames
 from comfy.execution_context import context_folder_names_and_paths
+from comfy.ldm.audio import beat_this
+from comfy.ldm.audio.apollo import Apollo
 from comfy.ldm.deformer import model as df
 from comfy.ldm.deformer import pipeline as dp
+from comfy.ldm.htdemucs import pipeline as hp
+from comfy.ldm.htdemucs.model import HTDemucs
+from comfy.ldm.roformer import pipeline as rp
+from comfy.ldm.roformer.model import RoFormer
 from comfy.ldm.stem_fission import pipeline as sf
 from comfy.ldm.stem_fission.encoder import AudioEncoder, EncoderConfig
 from comfy.ldm.stem_fission.separator import Separator, SeparatorConfig
+from comfy_extras.nodes import nodes_apollo, nodes_beats
 from comfy_extras.nodes.nodes_stem_fission import (
     DeFormerLoader,
+    HTDemucsLoader,
+    RoFormerSeparatorLoader,
     SelectAudioStem,
     StemFissionSeparate,
 )
@@ -101,3 +109,201 @@ def test_fission_networks(tmp_path, monkeypatch, cpu, variant):
     vocals = sf.StemSeparator.load(path, target="vocals", quality="high")
     assert len(vocals.patchers) == 2
     torch.testing.assert_close(vocals.separate(mix, 48000)["vocals"], tracks["vocals"])
+
+
+@pytest.mark.parametrize("mel,count", [(False, 1), (True, 2)])
+@torch.inference_mode()
+def test_roformer_windows(tmp_path, monkeypatch, cpu, mel, count):
+    def tiny(mel, outputs):
+        return RoFormer(mel, outputs, width=8, depth=1, heads=1)
+
+    monkeypatch.setattr(rp, "RoFormer", tiny)
+    monkeypatch.setattr(rp, "RATE", 4096)
+    outputs = ("vocals", "instrumental")
+    monkeypatch.setitem(
+        rp.PRESETS,
+        "test",
+        (mel, 1, outputs[:count], "instrumental" if count == 1 else None),
+    )
+    path = tmp_path / "roformer_test.safetensors"
+    save_file(weights(tiny(mel, count)), path, metadata={"roformer": "test"})
+    folders = FolderNames()
+    folders["audio_encoders"] = ([str(tmp_path)], {".safetensors"})
+    with context_folder_names_and_paths(folders):
+        assert RoFormerSeparatorLoader.define_schema().node_id == "RoFormerSeparatorLoader"
+        model = RoFormerSeparatorLoader.execute(path.name, "2")[0]
+    source = torch.linspace(-0.5, 0.5, 5901)[None]
+    tracks = model.separate(source, 48000)
+    assert tuple(tracks) == outputs
+    for track in tracks.values():
+        assert track.shape == (2, source.numel())
+        assert torch.isfinite(track).all() and track.any()
+    if count == 1:
+        torch.testing.assert_close(sum(tracks.values()), source.expand(2, -1))
+    with pytest.raises(ValueError, match="mono or stereo"):
+        model.separate(source.expand(3, -1), 48000)
+
+
+@torch.inference_mode()
+def test_demucs_fine_tunes(tmp_path, monkeypatch, cpu):
+    monkeypatch.setattr(hp, "SEGMENT", 8192)
+    monkeypatch.setattr(hp, "HTDemucs", lambda n: HTDemucs(n, base=8, width=32, depth=2))
+    path = tmp_path / "htdemucs_ft.safetensors"
+    state = {}
+    for i in range(4):
+        state.update(weights(hp.HTDemucs(4), f"{i}."))
+        state[f"{i}.tdecoder.3.conv_tr.bias"] += i
+    save_file(state, path, metadata={"htdemucs": "htdemucs_ft"})
+    folders = FolderNames()
+    folders["audio_encoders"] = ([str(tmp_path)], {".safetensors"})
+    with context_folder_names_and_paths(folders):
+        assert HTDemucsLoader.define_schema().node_id == "HTDemucsLoader"
+        model = HTDemucsLoader.execute(path.name, "all")[0]
+        voice = HTDemucsLoader.execute(path.name, "vocals")[0]
+        with pytest.raises(ValueError, match="Expected one"):
+            HTDemucsLoader.execute(path.name, "piano")
+    mix = torch.linspace(-0.2, 0.2, 8192).expand(2, -1)
+    tracks = model.separate(mix, 44100)
+    assert tuple(tracks) == hp.STEMS[:4]
+    for i, name in enumerate(tracks):
+        ref = model.models[i].predict(mix[None])
+        torch.testing.assert_close(tracks[name], ref[0, i])
+    torch.testing.assert_close(voice.separate(mix, 44100)["vocals"], tracks["vocals"])
+
+
+@torch.inference_mode()
+def test_demucs_six_sources():
+    model = HTDemucs(6, base=8, depth=2)
+    model.load_state_dict(weights(model))
+    result = model(torch.ones(1, 2, 8973))
+    assert result.shape == (1, 6, 2, 8973)
+    assert torch.isfinite(result).all()
+
+
+@torch.inference_mode()
+def test_apollo_restore(tmp_path, monkeypatch, cpu):
+    monkeypatch.setattr(nodes_apollo, "Apollo", lambda: Apollo(width=16, depth=1))
+    path = tmp_path / "apollo.safetensors"
+    save_file(weights(nodes_apollo.Apollo()), path, metadata={"apollo": "v1"})
+    folders = FolderNames()
+    folders["audio_encoders"] = ([str(tmp_path)], {".safetensors"})
+    with context_folder_names_and_paths(folders):
+        assert nodes_apollo.ApolloLoader.define_schema().node_id == "ApolloLoader"
+        model = nodes_apollo.ApolloLoader.execute(path.name)[0]
+    restore = nodes_apollo.ApolloRestore.execute
+    wave = torch.linspace(-0.2, 0.2, 9300).view(2, 1, -1)
+    song = {"waveform": wave, "sample_rate": 48000}
+    assert restore(model, song, 0, 2)[0] is song
+    full = restore(model, song, 1, 2)[0]
+    assert full["sample_rate"] == 48000
+    assert full["waveform"].shape == wave.shape
+    assert torch.isfinite(full["waveform"]).all()
+    assert not torch.equal(full["waveform"], wave)
+    half = restore(model, song, 0.5, 2)[0]
+    torch.testing.assert_close(half["waveform"], (wave + full["waveform"]) / 2)
+    with pytest.raises(ValueError, match="Invalid Apollo"):
+        restore(model, song, 1.1, 2)
+
+
+@torch.inference_mode()
+def test_sam_audio_windows_and_prompt(tmp_path, monkeypatch, cpu):
+    from tokenizers import Tokenizer, models
+    from comfy.ldm.sam_audio import pipeline as sam
+    from comfy_extras.nodes.nodes_sam_audio import SAMAudioExtract, SAMAudioLoader
+
+    class Codec(torch.nn.Module):
+        def encode(self, x):
+            return x[..., :: sam.HOP].expand(-1, 128, -1)
+
+        def decode(self, x, message):
+            return x[:, :1].repeat_interleave(sam.HOP, -1)
+
+    class Text(torch.nn.Module):
+        def __init__(self, *args):
+            super().__init__()
+
+        def forward(self, ids, mask):
+            return (ids.float().unsqueeze(-1).expand(-1, -1, 768), None)
+
+    monkeypatch.setattr(sam, "T5", Text)
+    monkeypatch.setattr(sam, "Codec", Codec)
+    monkeypatch.setitem(sam.VARIANTS, "tiny", (128, 1))
+    tokenizer = Tokenizer(models.WordLevel({"vocals": 0, "piano": 1}))
+    data = weights(sam.Separator(128, 1))
+    path = tmp_path / "sam-audio-test.safetensors"
+    save_file(data, path, metadata={"sam_audio": "tiny", "tokenizer": tokenizer.to_str()})
+    folders = FolderNames()
+    folders["audio_encoders"] = ([str(tmp_path)], {".safetensors"})
+    with context_folder_names_and_paths(folders):
+        assert SAMAudioLoader.define_schema().node_id == "SAMAudioLoader"
+        model = SAMAudioLoader.execute(path.name)[0]
+    mix = {"waveform": torch.linspace(-0.3, 0.3, 22103).reshape(1, 1, -1), "sample_rate": 8000}
+
+    def run(prompt):
+        return SAMAudioExtract.execute(model, mix, prompt, "+ 0 1\n- 1 2", 74, 2, 2).result
+
+    target, residual, backing = run("vocals")
+    assert target["sample_rate"] == residual["sample_rate"] == 8000
+    assert torch.isfinite(residual["waveform"]).all()
+    torch.testing.assert_close(target["waveform"] + backing["waveform"], mix["waveform"])
+    torch.testing.assert_close(target["waveform"], run("vocals")[0]["waveform"])
+    assert not torch.equal(target["waveform"], run("piano")[0]["waveform"])
+    for bad in ("+ 1 1", "- 1 0", "yes 2 3", "+ 4 5", "+ 0 inf"):
+        with pytest.raises(ValueError):
+            sam.parse_anchors(bad, 70)
+
+
+@torch.inference_mode()
+def test_sam_codec_blocks():
+    from comfy.ldm.sam_audio.codec import Down, Up
+
+    up = Up(96, 2, 2)
+    down = Down(96, 2)
+    for model in (up, down):
+        model.load_state_dict(weights(model))
+    x = torch.randn(1, 96, 128)
+    assert up(down(x)).shape == x.shape
+    mark = torch.randn(1, 32, 128)
+    assert up.synthesize_mark(up.analyze_mark(mark)).shape == mark.shape
+
+
+def test_beat_grid():
+    scores = torch.full((2, 251), -2.0)
+    assert beat_this.grid(scores, 48000, 240000)["beats"] == []
+    scores[0, ::25] = 1
+    scores[1, 1::100] = 2
+    analysis = beat_this.grid(scores, 48000, 240000)
+    assert analysis["bpm"] == 120 and analysis["beats_per_bar"] == 4
+    assert analysis["downbeats"] == [0, 96000, 192000]
+    clicks = nodes_beats.MusicClickTrack.execute(analysis)[0]
+    assert clicks["waveform"].shape == (1, 1, 240000)
+    assert clicks["waveform"][..., 1].item() > clicks["waveform"][..., 24001].item() > 0
+    cut = nodes_beats.MusicBeatSlice.execute(clicks, analysis, "bar", 2, 1)[0]
+    assert torch.equal(cut["waveform"], clicks["waveform"][..., 96000:192000])
+    with pytest.raises(ValueError, match="boundary"):
+        nodes_beats.MusicBeatSlice.execute(clicks, analysis, "bar", 3, 1)
+    with pytest.raises(ValueError, match="aligned"):
+        nodes_beats.MusicBeatSlice.execute(cut, analysis, "beat", 1, 1)
+
+
+@torch.inference_mode()
+def test_beat_tracking(tmp_path, monkeypatch, cpu):
+    factory = beat_this.BeatThis
+    monkeypatch.setattr(beat_this, "BeatThis", lambda: factory(64, 1))
+    monkeypatch.setattr(beat_this, "CONTEXT", 30)
+    state = weights(beat_this.BeatThis())
+    for key, value in state.items():
+        if key.endswith("running_var"):
+            value.fill_(1)
+        if key.endswith("num_batches_tracked"):
+            state[key] = value.long()
+    path = tmp_path / "beat_this_final1.safetensors"
+    save_file(state, path, metadata={"beat_this": "final1"})
+    tracker = beat_this.BeatTracker.load(str(path))
+    prediction = tracker.predict(torch.zeros(22050))
+    assert prediction.shape == (2, 51) and torch.isfinite(prediction).all()
+    audio = {"sample_rate": 44100, "waveform": torch.zeros(1, 2, 44100)}
+    result = nodes_beats.DetectMusicBeats.execute(tracker, audio)
+    assert result[0]["samples"] == 44100
+    with pytest.raises(ValueError, match="one recording"):
+        nodes_beats.DetectMusicBeats.execute(tracker, dict(audio, waveform=torch.zeros(2, 1, 44100)))

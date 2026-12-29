@@ -1,0 +1,9 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "folk.wav"}},
+  "2": {"class_type": "BeatThisLoader", "inputs": {"model_name": "beat_this_final0.safetensors"}},
+  "3": {"class_type": "DetectMusicBeats", "inputs": {"model": ["2", 0], "audio": ["1", 0]}},
+  "4": {"class_type": "MusicClickTrack", "inputs": {"analysis": ["3", 0]}},
+  "5": {"class_type": "MusicBeatSlice", "inputs": {"audio": ["1", 0], "analysis": ["3", 0], "unit": "bar", "first": 1, "count": 4}},
+  "6": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["4", 0], "filename_prefix": "audio/folk_click", "format": "wav"}},
+  "7": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["5", 0], "filename_prefix": "audio/folk_bars", "format": "wav"}}
+}

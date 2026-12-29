@@ -1,0 +1,15 @@
+{
+  "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "ace_music_v1_flash_int8_convrot.safetensors"}},
+  "2": {"class_type": "TextEncodeAceMusicFlash", "inputs": {"clip": ["1", 1], "caption": "Soulful jazz pop, warm lead vocals, syncopated piano, brushed drums, upright bass, close studio recording.", "lyrics": "[Verse]\nCity lights are turning blue\nOn the avenue we knew\n[Chorus]\nI can hear the evening train\nCalling out your name again", "duration": 45.0, "seed": 42, "use_abc": false}},
+  "3": {"class_type": "EmptyAceMusicFlashLatentAudio", "inputs": {"seconds": ["2", 1], "batch_size": 1}},
+  "4": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["2", 0]}},
+  "5": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["2", 0], "negative": ["4", 0], "latent_image": ["3", 0], "seed": 42, "steps": 15, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+  "6": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+  "7": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["6", 0], "filename_prefix": "audio/ace_flash", "format": "wav"}},
+  "8": {"class_type": "TextEncodeAceMusicFlash", "inputs": {"clip": ["1", 1], "caption": "Soulful jazz pop, warm lead vocals, syncopated piano, brushed drums, upright bass, close studio recording.", "lyrics": "[Verse]\nCity lights are turning blue\nOn the avenue we knew\n[Chorus]\nI can hear the evening train\nCalling out your name again", "duration": 45.0, "seed": 187, "use_abc": false}},
+  "9": {"class_type": "EmptyAceMusicFlashLatentAudio", "inputs": {"seconds": ["8", 1], "batch_size": 1}},
+  "10": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["8", 0]}},
+  "11": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["8", 0], "negative": ["10", 0], "latent_image": ["9", 0], "seed": 187, "steps": 15, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+  "12": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["11", 0], "vae": ["1", 2]}},
+  "13": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["12", 0], "filename_prefix": "audio/ace_flash_alt", "format": "wav"}}
+}
