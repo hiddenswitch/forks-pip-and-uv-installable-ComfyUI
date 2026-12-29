@@ -6,6 +6,7 @@ from safetensors.torch import save_file
 
 from comfy.component_model.folder_path_types import FolderNames
 from comfy.execution_context import context_folder_names_and_paths
+from comfy.ldm.audio.apollo import Apollo
 from comfy.ldm.deformer import model as df
 from comfy.ldm.deformer import pipeline as dp
 from comfy.ldm.htdemucs import pipeline as hp
@@ -15,6 +16,7 @@ from comfy.ldm.roformer.model import RoFormer
 from comfy.ldm.stem_fission import pipeline as sf
 from comfy.ldm.stem_fission.encoder import AudioEncoder, EncoderConfig
 from comfy.ldm.stem_fission.separator import Separator, SeparatorConfig
+from comfy_extras.nodes import nodes_apollo
 from comfy_extras.nodes.nodes_stem_fission import (
     DeFormerLoader,
     HTDemucsLoader,
@@ -175,3 +177,28 @@ def test_demucs_six_sources():
     result = model(torch.ones(1, 2, 8973))
     assert result.shape == (1, 6, 2, 8973)
     assert torch.isfinite(result).all()
+
+
+@torch.inference_mode()
+def test_apollo_restore(tmp_path, monkeypatch, cpu):
+    monkeypatch.setattr(nodes_apollo, "Apollo", lambda: Apollo(width=16, depth=1))
+    path = tmp_path / "apollo.safetensors"
+    save_file(weights(nodes_apollo.Apollo()), path, metadata={"apollo": "v1"})
+    folders = FolderNames()
+    folders["audio_encoders"] = ([str(tmp_path)], {".safetensors"})
+    with context_folder_names_and_paths(folders):
+        assert nodes_apollo.ApolloLoader.define_schema().node_id == "ApolloLoader"
+        model = nodes_apollo.ApolloLoader.execute(path.name)[0]
+    restore = nodes_apollo.ApolloRestore.execute
+    wave = torch.linspace(-0.2, 0.2, 9300).view(2, 1, -1)
+    song = {"waveform": wave, "sample_rate": 48000}
+    assert restore(model, song, 0, 2)[0] is song
+    full = restore(model, song, 1, 2)[0]
+    assert full["sample_rate"] == 48000
+    assert full["waveform"].shape == wave.shape
+    assert torch.isfinite(full["waveform"]).all()
+    assert not torch.equal(full["waveform"], wave)
+    half = restore(model, song, 0.5, 2)[0]
+    torch.testing.assert_close(half["waveform"], (wave + full["waveform"]) / 2)
+    with pytest.raises(ValueError, match="Invalid Apollo"):
+        restore(model, song, 1.1, 2)

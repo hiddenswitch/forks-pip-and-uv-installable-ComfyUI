@@ -1,0 +1,6 @@
+{
+  "1": {"class_type": "LoadAudio", "inputs": {"audio": "compressed.wav"}},
+  "2": {"class_type": "ApolloLoader", "inputs": {"model_name": "apollo.safetensors"}},
+  "3": {"class_type": "ApolloRestore", "inputs": {"model": ["2", 0], "audio": ["1", 0], "strength": 1.0, "window_seconds": 8}},
+  "4": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["3", 0], "filename_prefix": "audio/apollo", "format": "wav"}}
+}

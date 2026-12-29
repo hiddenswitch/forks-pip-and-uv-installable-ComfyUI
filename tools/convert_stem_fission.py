@@ -1,4 +1,4 @@
-"""Convert Stem Fission, DeFormer, HTDemucs and RoFormer checkpoints to one safetensors per variant."""
+"""Convert local separation and restoration checkpoints to one safetensors per variant."""
 
 import argparse
 import hashlib
@@ -72,6 +72,16 @@ SHA256.update(
 )
 
 
+SHA256["pytorch_model.bin"] = "99d9af7f1ff20e63c393035513a655392818d66b4d7fc23d658175c1f15e8d76"
+
+
+class TrainingMetadata:
+    """Discard non-tensor configuration fields from the pinned Apollo checkpoint."""
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+
 def verified_weights(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -79,6 +89,10 @@ def verified_weights(path):
             digest.update(block)
     if digest.hexdigest() != SHA256[path.name]:
         raise ValueError(f"Invalid checkpoint checksum: {path.name}")
+    if path.name == "pytorch_model.bin":
+        names = torch.serialization.get_unsafe_globals_in_checkpoint(path)
+        with torch.serialization.safe_globals([(TrainingMetadata, name) for name in names]):
+            return torch.load(path, map_location="cpu", weights_only=True, mmap=True)["state_dict"]
     return torch.load(path, map_location="cpu", weights_only=True, mmap=True)
 
 
@@ -110,6 +124,10 @@ def demucs_state(path):
 
 def convert(source, variant, destination):
     destination.mkdir(parents=True, exist_ok=True)
+    if variant == "apollo":
+        data = verified_weights(source / "pytorch_model.bin")
+        save_file(data, destination / "apollo.safetensors", metadata={"apollo": "v1"})
+        return
     if variant in DEMUCS_FILES:
         state = {}
         for i, filename in enumerate(DEMUCS_FILES[variant]):
@@ -157,7 +175,7 @@ def convert(source, variant, destination):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("variant", choices=[*MODELS, *VARIANTS, *ROFORMER_FILES, *DEMUCS_FILES])
+    parser.add_argument("variant", choices=[*MODELS, *VARIANTS, *ROFORMER_FILES, *DEMUCS_FILES, "apollo"])
     parser.add_argument("--destination", type=Path, default=Path("models/audio_encoders"))
     args = parser.parse_args()
     convert(args.source, args.variant, args.destination)
