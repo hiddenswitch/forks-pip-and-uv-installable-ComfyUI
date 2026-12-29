@@ -102,3 +102,21 @@ async def test_client_closes_after_model_unload_fails(monkeypatch, prompt_failed
     assert current_execution_context() is previous_context
     with pytest.raises(RuntimeError, match="shutdown"):
         client._executor.submit(int)
+
+
+def test_cleanup_collects_unreachable_models_before_offloading(monkeypatch):
+    """A dead prompt must not incur another host copy of all its weights."""
+    from types import SimpleNamespace
+
+    executor = PromptExecutor(ServerStub())
+    monkeypatch.setattr(embedded_comfy_client._prompt_executor, "executor", executor, raising=False)
+    model = torch.nn.Linear(4, 4)
+    ref = weakref.ref(model)
+    cycle = SimpleNamespace(model=model)
+    cycle.self = cycle
+    executor.history_result = {"outputs": {"previous": cycle}}
+    del cycle, model
+    observed = []
+    monkeypatch.setattr(model_management, "unload_all_models", lambda: observed.append(ref() is None))
+    embedded_comfy_client._cleanup(invalidate_nodes=False)
+    assert observed == [True]
