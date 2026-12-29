@@ -55,6 +55,7 @@ UNIT_TESTS = [
     "tests/unit/comfy_extras_test/vocal_pitch_test.py",
     "tests/unit/comfy_extras_test/music_separators_test.py",
     "tests/unit/comfy_extras_test/score_render_test.py",
+    "tests/unit/comfy_extras_test/music_evaluation_test.py",
     "tests/unit/comfy_extras_test/hearttranscriptor_test.py",
     "tests/unit/comfy_extras_test/moss_sfx_test.py",
     "tests/unit/comfy_extras_test/moss_music_test.py",
