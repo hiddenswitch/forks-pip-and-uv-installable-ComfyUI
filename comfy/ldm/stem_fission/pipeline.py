@@ -12,7 +12,7 @@ import torch.nn.functional as F
 from torch import Tensor
 
 from ... import audio as dsp
-from ... import model_management, storage, utils
+from ... import memory_management, model_management, storage, utils
 from ...model_patcher import get_model_patcher_class
 from .encoder import AudioEncoder
 from .models import MODELS
@@ -75,6 +75,7 @@ class StemSeparator:
                 network = module(config)
             weights = {k.removeprefix(prefix): v.to(dtype) for k, v in state.items() if k.startswith(prefix)}
             network.load_state_dict(weights, strict=True, assign=True)
+            memory_management.record_file_backing(network, weights)
             network.eval().requires_grad_(False)
             patcher = get_model_patcher_class()(
                 network,

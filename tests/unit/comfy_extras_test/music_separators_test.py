@@ -476,3 +476,18 @@ def test_score_roles():
     )
     notes, drums, chords = cover.lead_sheet(score, 0, 128, 1)
     assert notes.sum() == 0 and drums[0, 38] == 1 and chords[:, 4].sum() == 2
+
+
+def test_audio_model_retains_checkpoint_mapping(monkeypatch):
+    from comfy import memory_management, storage
+    from comfy.ldm.audio.managed import managed
+
+    state = torch.nn.Linear(4, 8).state_dict()
+    memory_management.mark_file_backed(state["weight"])
+    monkeypatch.setattr(storage, "state_dict_fast_disk", lambda values: values is state)
+    with torch.device("meta"):
+        network = torch.nn.Linear(4, 8)
+    patcher = managed(network, state)
+    assert patcher.fast_disk
+    assert network._comfy_file_backing["weight"].data_ptr() == state["weight"].data_ptr()
+    assert "bias" not in network._comfy_file_backing
