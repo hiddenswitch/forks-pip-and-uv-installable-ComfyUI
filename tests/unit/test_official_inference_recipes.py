@@ -1,4 +1,4 @@
-"""Qwen Image 2.1, Flux.2 Dev and Ideogram 4 sample as their authors' reference pipelines do.
+"""Qwen Image, Flux and Ideogram 4 sample as their authors' reference pipelines do.
 
 - Qwen Image 2.1: diffusers QwenImage21Pipeline with Qwen/Qwen-Image-2.1 scheduler/scheduler_config.json
   (revision d26bb61231c3).
@@ -126,9 +126,25 @@ def test_qwen_image_1_0_ksampler_simple_is_the_official_schedule(qwen_image_mode
     torch.testing.assert_close(sampler.sigmas, expected, rtol=0, atol=0)
 
 
-def test_flux3_and_hidream_sampling_settings_match_official_defaults():
-    # black-forest-labs/flux-3-image-klein PR #6 (bfc8889a) src/flux3/sampling.py: fixed alpha = 16.0 -> mu = ln(16.0)
-    assert comfy.supported_models.Flux3.sampling_settings["shift"] == pytest.approx(math.log(16.0), abs=1e-6)
+@pytest.mark.parametrize("height,width", [(7, 9), (7, 10), (8, 9), (1, 1)])
+def test_qwen_image_shift_counts_padded_patches(qwen_image_model_sampling, height, width):
+    # The DiT pads each axis to even length before packing 2x2 patches.
+    sigmas = comfy.samplers.calculate_sigmas(qwen_image_model_sampling, "simple", 20, (1, 16, 1, height, width))
+    expected = _official_qwen_image21_sigmas(16 * math.ceil(width / 2), 16 * math.ceil(height / 2), 20)
+    torch.testing.assert_close(sigmas, expected, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("steps", [1, 16, 50])
+def test_flux3_simple_schedule_matches_klein(steps):
+    # black-forest-labs/flux-3-image-klein (bfc8889a) src/flux3/sampling.py
+    config = comfy.supported_models.Flux3({"image_model": "flux3", "hidden_size": 3072})
+    sampling = comfy.model_base.model_sampling(config, comfy.model_base.ModelType.FLUX)
+    sigmas = comfy.samplers.calculate_sigmas(sampling, "simple", steps, (1, 128, 32, 48))
+    t = torch.linspace(1.0, 0.0, steps + 1)
+    torch.testing.assert_close(sigmas, 16 * t / (1 + 15 * t), atol=2e-7, rtol=0)
+
+
+def test_hidream_and_mage_use_fixed_shifts():
     assert comfy.supported_models.HiDream.sampling_settings["shift"] == pytest.approx(3.0)
     mage_cfg = comfy.supported_models.MageFlow({"image_model": "mage_flow", "num_layers": 1, "attention_head_dim": 128,
                                                 "num_attention_heads": 1, "joint_attention_dim": 16})

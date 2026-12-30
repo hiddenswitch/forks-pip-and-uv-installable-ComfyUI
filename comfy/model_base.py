@@ -189,6 +189,8 @@ def model_sampling(model_config, model_type):
         c = V_PREDICTION
         s = ModelSamplingContinuousV
     elif model_type == ModelType.FLUX:
+        if model_config is not None and "base_shift" in model_config.sampling_settings:
+            return ModelSamplingFluxDynamicShift(model_config)
         c = CONST
         s = ModelSamplingFlux
     elif model_type == ModelType.IMG_TO_IMG:
@@ -3062,8 +3064,6 @@ class Boogu(Omnigen2):
 class QwenImage(BaseModel):
     def __init__(self, model_config, model_type=ModelType.FLUX, device=None, unet_model=QwenImageTransformer2DModel):
         super().__init__(model_config, model_type, device=device, unet_model=unet_model)
-        if "base_shift" in getattr(model_config, "sampling_settings", {}):
-            self.model_sampling = ModelSamplingFluxDynamicShift(model_config)
         self.memory_usage_factor_conds = ("ref_latents",)
 
     def extra_conds(self, **kwargs):
@@ -3106,7 +3106,6 @@ class MageFlow(QwenImage):
 class QwenImage21(QwenImage):
     def __init__(self, model_config, model_type=ModelType.FLUX, device=None):
         super().__init__(model_config, model_type, device=device, unet_model=qwen_image21_model.QwenImage21Transformer2DModel)
-        self.model_sampling = ModelSamplingFluxDynamicShift(model_config)
 
     def get_dynamic_vram__units(self):
         return list(self.diffusion_model.transformer_blocks), []

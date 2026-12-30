@@ -494,7 +494,7 @@ class ModelSamplingFlux(torch.nn.Module):
 class ModelSamplingFluxDynamicShift(ModelSamplingFlux, CONST):
     """diffusers' FlowMatchEulerDiscreteScheduler with use_dynamic_shifting and the exponential time shift. The simple
     schedule depends on the latent: linspace(1, 1 / steps, steps) in float32, shifted by mu, which is linear in the image
-    token count (one per latent pixel), then stretched to end at shift_terminal, then 0. The other schedulers sample the
+    token count after patch padding, then stretched to end at shift_terminal, then 0. The other schedulers sample the
     fixed shift."""
 
     def __init__(self, model_config):
@@ -510,7 +510,7 @@ class ModelSamplingFluxDynamicShift(ModelSamplingFlux, CONST):
     def simple_sigmas(self, steps, latent_shape):
         # the expressions and dtypes of diffusers' calculate_shift, set_timesteps, time_shift and stretch_shift_to_terminal
         m = (self.max_shift - self.base_shift) / (self.max_image_seq_len - self.base_image_seq_len)
-        seq_len = (latent_shape[-2] // self.patch_size) * (latent_shape[-1] // self.patch_size)
+        seq_len = math.prod((size + self.patch_size - 1) // self.patch_size for size in latent_shape[-2:])
         mu = seq_len * m + (self.base_shift - m * self.base_image_seq_len)
         sigmas = numpy.linspace(1.0, 1 / steps, steps).astype(numpy.float32)
         sigmas = math.exp(mu) / (math.exp(mu) + (1 / sigmas - 1) ** 1.0)

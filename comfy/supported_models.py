@@ -2247,6 +2247,16 @@ class MageFlow(supported_models_base.BASE):
         return supported_models_base.ClipTarget(mage_flow.MageFlowTokenizer, mage_flow.te(**detected))
 
 
+# Both Qwen Image schedulers use the same shift curve per 16x16 image token.
+_QWEN_IMAGE_DYNAMIC_SHIFT = {
+    "base_shift": 0.5,
+    "max_shift": 0.9,
+    "base_image_seq_len": 256,
+    "max_image_seq_len": 8192,
+    "shift_terminal": 0.02,
+}
+
+
 class QwenImage(supported_models_base.BASE):
     unet_config = {
         "image_model": "qwen_image",
@@ -2254,17 +2264,11 @@ class QwenImage(supported_models_base.BASE):
 
     int8_quant_exclude = ('time_text_embed', 'img_in', 'norm_out', 'proj_out', 'txt_in')
 
-    # Qwen/Qwen-Image scheduler/scheduler_config.json: dynamic shifting from mu 0.5 at 256 image tokens to 0.9 at
-    # 8192, shift_terminal 0.02; the 8x Wan21 VAE with 2x2 DiT patch (patch_size 2) makes one token per 16x16 pixels
     sampling_settings = {
+        **_QWEN_IMAGE_DYNAMIC_SHIFT,
         "multiplier": 1.0,
         "shift": 1.15,
-        "patch_size": 2,
-        "base_shift": 0.5,
-        "max_shift": 0.9,
-        "base_image_seq_len": 256,
-        "max_image_seq_len": 8192,
-        "shift_terminal": 0.02,
+        "patch_size": 2,  # 8x Wan VAE, 2x2 DiT patches
     }
 
     memory_usage_factor = 1.8  # TODO
@@ -2391,16 +2395,10 @@ class QwenImage21(supported_models_base.BASE):
         "image_model": "qwen_image21",
     }
 
-    # Qwen/Qwen-Image-2.1 scheduler/scheduler_config.json: dynamic shifting from mu 0.5 at 256 image tokens to 0.9 at
-    # 8192, shift_terminal 0.02; "shift" is mu at 1024x1024 for the schedulers that sample a fixed shift
     sampling_settings = {
+        **_QWEN_IMAGE_DYNAMIC_SHIFT,
         "multiplier": 1.0,
-        "shift": 0.69,
-        "base_shift": 0.5,
-        "max_shift": 0.9,
-        "base_image_seq_len": 256,
-        "max_image_seq_len": 8192,
-        "shift_terminal": 0.02,
+        "shift": 0.69,  # mu at 1024x1024 for fixed-shift schedulers
     }
 
     memory_usage_factor = 6.0
