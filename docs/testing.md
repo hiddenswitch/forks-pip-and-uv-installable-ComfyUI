@@ -423,6 +423,26 @@ unit,mini` to run the regular inference workflows with miniature random weights.
 Reports go to `.coverage-results/fast/`; subprocesses inherit coverage contexts
 through `COMFYUI_COVERAGE_CONTEXT`.
 
+The unit lane includes checkpoint-free CPU sampling. To run just those cases:
+
+```shell
+python -m pytest tests/unit/test_mini_inference.py
+```
+
+`tests.inference.mini_weights.miniature_diffusion_model` constructs a full model on
+PyTorch's meta device to obtain checkpoint keys and shapes. The regular loader
+detects the family before the test harness reduces internal dimensions and
+materializes seeded weights. Each state-dict load has a 64 MiB parameter budget.
+This excludes activations and temporary conversions. No checkpoint headers,
+model downloads, GPU or external reference repositories are required.
+
+The tests run four denoising steps through the usual sampler and check finite
+latents and callback shapes at every step. They exercise SD 1.5 and SDXL guidance,
+FLUX.3 reference order and caching, Qwen Image and 2.1 edits, Wan frame masks,
+MAGI-2 Preview and Refiner joint video/audio, and Stable Audio 1 and 3 duration
+conditioning. The weight tests check activation variance after resizing. These
+checks measure numerical behavior. Assess perceptual quality with trained weights.
+
 The miniature mode can also be run directly:
 
 ```shell

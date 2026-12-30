@@ -10,10 +10,14 @@ import urllib.request
 import pytest
 
 from comfy.cli_args import default_configuration
-from ..conftest import comfy_background_server_from_config
+from ..conftest import comfy_background_server_from_config, server_startup_timeout_seconds
 
 # Each test starts a ComfyUI server process, so it runs in the isolated server-process group like the fixtures that do.
-pytestmark = [pytest.mark.server_process, pytest.mark.xdist_group(name="server-process")]
+pytestmark = [
+    pytest.mark.server_process,
+    pytest.mark.xdist_group(name="server-process"),
+    pytest.mark.timeout(server_startup_timeout_seconds() + 30),
+]
 
 def _unused_port() -> int:
     with socket.socket() as sock:

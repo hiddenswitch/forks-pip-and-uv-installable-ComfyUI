@@ -127,6 +127,25 @@ def test_quantized_checkpoint_loads_real_resized_weight(tmp_path, dtype, descrip
         torch.testing.assert_close(actual, expected, **tolerance)
 
 
+@pytest.mark.parametrize('shape', [(128, 64), (128, 16, 3, 3)])
+def test_reduced_weights_preserve_output_scale(shape):
+    # A unit-variance input should produce unit-variance activations after resizing.
+    state = {'weight': torch.empty(4096, 16384, *shape[2:], device='meta')}
+    target = {'weight': torch.empty(shape, device='meta')}
+    before = torch.random.get_rng_state()
+    weight = random_state(state, target, seed=7)['weight']
+    assert torch.equal(weight, random_state(state, target, seed=7)['weight'])
+    assert not torch.equal(weight, random_state(state, target, seed=8)['weight'])
+    assert torch.equal(torch.random.get_rng_state(), before)
+    assert weight.shape == shape
+    inputs = torch.randn(256, weight[0].numel(), generator=torch.Generator().manual_seed(9))
+    activations = inputs @ weight.flatten(1).T
+    assert activations.mean().item() == pytest.approx(0, abs=0.05)
+    assert activations.std().item() == pytest.approx(1, abs=0.05)
+    with pytest.raises(ValueError, match='Miniature checkpoint still requires'):
+        random_state(state, target, max_bytes=weight.nbytes - 1)
+
+
 def test_random_state_initializes_weight_norm_parametrizations():
     """Checkpoints store weight_g / weight_v; torch's parametrization exposes original0 / original1 and maps them on load."""
     module = torch.nn.utils.parametrizations.weight_norm(torch.nn.Conv1d(8, 4, 3))

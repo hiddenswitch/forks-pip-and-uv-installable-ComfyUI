@@ -14,7 +14,7 @@ def flow_unipc_training_sigmas(shift):
 
 def zero_snr_signal_scale(index):
     """sqrt(alpha_bar) of SandAI's zero-terminal-SNR DDPM schedule at a training step (the refiner's re-noise level)."""
-    betas = torch.linspace(0.00085 ** 0.5, 0.0120 ** 0.5, 1000, dtype=torch.float64) ** 2
+    betas = torch.linspace(0.00085 ** 0.5, 0.0120 ** 0.5, 1000, dtype=torch.float64, device="cpu") ** 2
     alphas_cumprod = torch.tensor(np.cumprod(1.0 - betas.numpy(), axis=0), dtype=torch.float32)
     scale = alphas_cumprod.sqrt()
     first, last = scale[0].clone(), scale[-1].clone()

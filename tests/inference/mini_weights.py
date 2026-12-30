@@ -143,7 +143,7 @@ def miniature_transformers(loaded, width, depth, initialization_device):
                 handle.remove()
 
 
-def _smaller_magi2(config, depth):
+def _smaller_magi2(config, width, depth, alignment):
     # Layer roles follow the checkpoint (multimodal first layers, then experts), so keep enough
     # layers to reach an expert layer. Widths keep every ConvRot input a multiple of 256.
     config = config.copy()
@@ -151,7 +151,8 @@ def _smaller_magi2(config, depth):
     if config.get('pipeline_stage') is None:
         config['num_layers'] = min(config['num_layers'], max(depth, 3 if preview else 2))
     layers = range(config['num_layers'])
-    config.update(hidden_size=512, intermediate_size=512, num_query_groups=4 if preview else 2,
+    hidden = 256 if width <= 128 and alignment == 1 else 512
+    config.update(hidden_size=hidden, intermediate_size=hidden, num_query_groups=hidden // (128 if preview else 256),
                   multimodal_layers=tuple(i for i in config['multimodal_layers'] if i in layers))
     if preview:
         config.update(moe_layers=tuple(i for i in config['moe_layers'] if i in layers), moe_heads=2, num_experts=8, top_k=2,
@@ -161,7 +162,7 @@ def _smaller_magi2(config, depth):
 
 def _smaller(config, width, depth, alignment=1):
     if config.get('image_model') in ('magi2', 'magi2_refiner'):
-        return _smaller_magi2(config, depth)
+        return _smaller_magi2(config, width, depth, alignment)
     _original_counts = (config.get("n_double_layers", 0), config.get("n_layers", 0))
     config = config.copy()
     depth_keys = ('depth', 'depth_single_blocks', 'num_layers', 'num_single_layers', 'num_double_stream_layers', 'num_refiner_layers', 'num_blocks', 'n_layers', 'n_double_layers', 'num_hidden_layers', 'num_text_blocks', 'num_visual_blocks', 'layers', 'patch_depth', 'pixel_depth', 'vace_layers')
@@ -188,6 +189,8 @@ def _smaller(config, width, depth, alignment=1):
     if 'dim_head' in config and isinstance(config.get('heads'), int):
         config['heads'] = min(config['heads'], max(1, width // config['dim_head']))
     widths = ('hidden_size', 'dim', 'hidden_dim', 'model_dim', 'model_channels', 'features')
+    if config.get('audio_model') == 'dit1.0':
+        widths += ('embed_dim',)
     if not any(isinstance(config.get(k), int) for k in widths) and 'attention_head_dim' in config:
         inner = config['num_attention_heads'] * config['attention_head_dim']
         config['num_attention_heads'] = min(config['num_attention_heads'], max(1, width // config['attention_head_dim']))
@@ -203,12 +206,24 @@ def _smaller(config, width, depth, alignment=1):
         old = config[key]
         if not isinstance(old, int):
             continue
+        if key == 'model_channels' and config.get('use_spatial_transformer') and config.get('channel_mult'):
+            # A U-Net expands the stem at every resolution. Keep GroupNorm's 32 channels
+            # and let the spatial transformer derive its head size from each stage.
+            unit = math.lcm(32, math.gcd(old, alignment))
+            config[key] = min(old, max(1, width // max(config['channel_mult']) // unit) * unit)
+            if config.get('num_head_channels', -1) > 0:
+                config['num_head_channels'] = min(config[key], config['num_head_channels'])
+            continue
         heads_key = next((k for k in ('num_heads', 'n_heads', 'num_attention_heads', 'heads', 'num_groups') if isinstance(config.get(k), int) and config[k] > 0), None)
         head_dim = old // config[heads_key] if heads_key else 64
         for axes in ('axes_dim', 'axes_dims', 'rope_axes_dim'):
             if axes in config:
                 head_dim = sum(config[axes])
         quantum = math.lcm(32, head_dim) if key == 'model_channels' else head_dim
+        if key == 'embed_dim' and not config.get('project_cond_tokens'):
+            # Stable Audio projects K/V at the external text width. Keep an integral
+            # number of query heads per context head even when the requested width is smaller.
+            quantum = math.lcm(quantum, config['cond_token_dim'])
         kv_key = next((k for k in ('num_key_value_heads', 'num_kv_heads', 'n_kv_heads', 'kvheads') if isinstance(config.get(k), int) and config[k] > 0), None)
         groups = config[heads_key] // config[kv_key] if heads_key and kv_key else 1
         # Do not impose storage alignment stronger than the original valid width.
@@ -239,7 +254,27 @@ def _smaller(config, width, depth, alignment=1):
 
 
 @contextlib.contextmanager
-def miniature_models(*, sources=None, width=256, depth=2, initialization_device="cpu"):
+def miniature_diffusion_model(model_type, *, config=None, conditioning=None, width=128, depth=1, seed=0):
+    """Run native detection and loading using a model's own checkpoint shapes, without files."""
+    cpu = torch.device('cpu')
+    original = model_type({**model_type.unet_config, **(config or {})})
+    original.set_inference_dtype(torch.float32, None, device=cpu)
+    state = dict(conditioning or {})
+    # get_model consumes separate conditioner weights. Keep them for the native loader too.
+    with torch.device('meta'):
+        skeleton = original.get_model(state.copy(), device='meta')
+        state.update(skeleton.diffusion_model.state_dict())
+    del skeleton
+    options = dict(load_device=cpu, offload_device=cpu, dtype=torch.float32)
+    with miniature_models(sources=[], width=width, depth=depth, seed=seed, max_bytes=64 * 1024**2) as loaded:
+        patcher = sd.load_diffusion_model_state_dict(state, model_options=options, disable_dynamic=True)
+        assert patcher is not None and type(patcher.model.model_config) is model_type
+        assert type(patcher.model.diffusion_model).__name__ in loaded
+        yield patcher
+
+
+@contextlib.contextmanager
+def miniature_models(*, sources=None, width=256, depth=2, initialization_device="cpu", seed=0, max_bytes=8 * 1024**3):
     gguf = MiniatureGGUF(utils.load_torch_file)
     if sources is None:
         # Saved conditioning and textual inversions are inputs, not model parameters.
@@ -455,7 +490,8 @@ def miniature_models(*, sources=None, width=256, depth=2, initialization_device=
          patch.object(sd1_clip.SDClipModel, '__init__', text_model), \
          patch.object(controlnet, 'controlnet_config', control_config), \
          patch.object(autoencoder, 'instantiate_from_config', vae_component), \
-         miniature_checkpoints(utils, 'load_torch_file', sources=sources, max_bytes=8 * 1024**3, shapes=state_shapes, encode=encode_weights, describe=gguf.describe, device=initialization_device) as loaded:
+         miniature_checkpoints(utils, 'load_torch_file', sources=sources, seed=seed, max_bytes=max_bytes, shapes=state_shapes,
+                               encode=encode_weights, describe=gguf.describe, device=initialization_device) as loaded:
         try:
             with miniature_transformers(loaded, width, depth, initialization_device):
                 yield loaded
