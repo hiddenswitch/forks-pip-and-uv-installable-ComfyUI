@@ -23,13 +23,14 @@ from requests import Session
 from safetensors import safe_open
 from safetensors.torch import save_file
 
+from . import model_variants
 from .cli_args import args
 from .cmd import folder_paths
 from .cmd.folder_paths import add_model_folder_path, supported_pt_extensions
 from .component_model.deprecation import _deprecate_method
 from .component_model.files import canonicalize_path
 from .interruption import InterruptProcessingException
-from .studio.conversion.catalog import AUDIO_MODELS
+from .studio.conversion.catalog import AUDIO_MODELS, MELBAND_FP16
 from .model_downloader_types import ConvertedFile, CivitFile, HuggingFile, CivitModelsGetResponse, CivitFile_, Downloadable, UrlFile, FsspecFile, DownloadableFileList
 from .utils import ProgressBar, comfy_tqdm
 
@@ -617,6 +618,7 @@ KNOWN_CHECKPOINTS: Final[KnownDownloadables] = KnownDownloadables([
     CivitFile(8714, 13359, filename="AOM2-Hard.safetensors"),
     CivitFile(4291, 132454, filename="AOM3A3.safetensors"),
     CivitFile(140737, 357037, filename="albedobaseXL_v21.safetensors", alternate_filenames=("sdxl/AlbedoBaseXL.safetensors", "sdxl/albedobaseXL_v21.safetensors")),
+    *model_variants.CHECKPOINTS,
 ], folder_name="checkpoints")
 
 KNOWN_UNCLIP_CHECKPOINTS: Final[KnownDownloadables] = KnownDownloadables([
@@ -658,7 +660,8 @@ KNOWN_CLIP_VISION_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/HunyuanVideo_repackaged", "split_files/clip_vision/llava_llama3_vision.safetensors"),
     HuggingFile("Comfy-Org/Wan_2.1_ComfyUI_repackaged", "split_files/clip_vision/clip_vision_h.safetensors"),
     HuggingFile("Comfy-Org/CLIP-ViT-H-14-laion2B-s32B-b79K_repackaged", "split_files/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"),
-    HuggingFile("VAST-AI/TripoSplat", "clip_vision/dino_v3_vit_h.safetensors"),
+    HuggingFile("VAST-AI/TripoSplat", "clip_vision/dino_v3_vit_h.safetensors",
+                alternate_filenames=("dino_v3_vit_h_bf16.safetensors",)),
     HuggingFile("Comfy-Org/Pixal3D", "clip_vision/dino_v3_L_naf_fp32.safetensors"),
     # WanVideoWrapper (Kijai) -- CLIP vision
     HuggingFile("Kijai/WanVideo_comfy", "open-clip-xlm-roberta-large-vit-huge-14_visual_fp16.safetensors", show_in_ui=False),
@@ -1210,11 +1213,15 @@ KNOWN_UNET_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("black-forest-labs/FLUX.2-klein-base-4B", "flux-2-klein-base-4b.safetensors"),
     HuggingFile("Comfy-Org/flux2-klein", "split_files/diffusion_models/flux-2-klein-4b.safetensors"),
     HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "diffusion_models/flux3_image_klein_int8_convrot.safetensors", revision="849a7a417c54120ac12f249da656b84ec05fd7eb", size=5807427339),
-    HuggingFile("KoalaNation/FLUX-3-KLEIN-MODELS", "diffusion_models/flux3_image_klein_sd_int8_convrot.safetensors", revision="f291e17070a0894d238901fcf2a9b7cd68193014", size=5827874779),
-    HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "diffusion_models/flux3_image_klein_base_int8_convrot.safetensors", revision="5c9b714851dc072b04a23ef6d2d36421f5ccb3a0", size=5807427339),
-    HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "diffusion_models/flux3_image_klein_base_bf16.safetensors", revision="5c9b714851dc072b04a23ef6d2d36421f5ccb3a0", size=11076957072),
+    HuggingFile("KoalaNation/FLUX-3-KLEIN-MODELS", "diffusion_models/flux3_image_klein_sd_int8_convrot.safetensors", revision="f291e17070a0894d238901fcf2a9b7cd68193014", size=5827874779,
+                alternate_filenames=("flux3-image-klein-int8-convrot.safetensors",)),
+    HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "diffusion_models/flux3_image_klein_base_int8_convrot.safetensors", revision="5c9b714851dc072b04a23ef6d2d36421f5ccb3a0", size=5807427339,
+                alternate_filenames=("flux3-image-klein-base-int8-convrot.safetensors",)),
+    HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "diffusion_models/flux3_image_klein_base_bf16.safetensors", revision="5c9b714851dc072b04a23ef6d2d36421f5ccb3a0", size=11076957072,
+                alternate_filenames=("flux3-image-klein-base-bf16.safetensors",)),
     HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "diffusion_models/flux3_image_klein_bf16.safetensors", revision="5c9b714851dc072b04a23ef6d2d36421f5ccb3a0", size=11076957072),
-    HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "diffusion_models/flux3_image_klein_sd_bf16.safetensors", revision="5c9b714851dc072b04a23ef6d2d36421f5ccb3a0", size=11097404512),
+    HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "diffusion_models/flux3_image_klein_sd_bf16.safetensors", revision="5c9b714851dc072b04a23ef6d2d36421f5ccb3a0", size=11097404512,
+                alternate_filenames=("flux3-image-klein-bf16.safetensors",)),
     HuggingFile("Comfy-Org/MOSS-Image", "diffusion_models/moss_image_base_bf16.safetensors", revision="9df12d99a97c9818afc555125829f9ed40b87b24", size=10164655808),
     HuggingFile("Comfy-Org/MOSS-Image", "diffusion_models/moss_image_sft_bf16.safetensors", revision="9df12d99a97c9818afc555125829f9ed40b87b24", size=10164655808),
     HuggingFile("Comfy-Org/MOSS-Image", "diffusion_models/moss_image_base_int8_convrot_attn.safetensors", revision="9df12d99a97c9818afc555125829f9ed40b87b24", size=5413698958),
@@ -1329,8 +1336,6 @@ KNOWN_UNET_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Kijai/LongCat-Video_comfy", "Avatar/LongCat-Avatar_comfy_bf16.safetensors", save_with_filename="LongCat/LongCat-Avatar_comfy_bf16.safetensors", alternate_filenames=("LongCat/LongCat-Avatar_bf16.safetensors",), show_in_ui=False),
     HuggingFile("Kijai/LongCat-Video_comfy", "LongCat_TI2V_comfy_fp8_e4m3fn_scaled_KJ.safetensors", save_with_filename="LongCat/LongCat_TI2V_comfy_fp8_e4m3fn_scaled_KJ.safetensors", show_in_ui=False),
     # WanVideoWrapper -- MelBandRoFormer (audio separation)
-    HuggingFile("Kijai/WanVideo_comfy", "MelBandRoFormer/MelBandRoformer_fp16.safetensors", save_with_filename="MelBandRoFormer/MelBandRoformer_fp16.safetensors", show_in_ui=False),
-    HuggingFile("Kijai/WanVideo_comfy", "MelBandRoFormer/MelBandRoformer_fp32.safetensors", save_with_filename="MelBandRoformer_fp32.safetensors", show_in_ui=False),
     # ComfyUI-Lotus -- depth/normal estimation
     HuggingFile("Kijai/lotus-comfyui", "lotus-depth-g-v1-0-fp16.safetensors"),
     HuggingFile("Kijai/lotus-comfyui", "lotus-normal-g-v1-0-fp16.safetensors"),
@@ -1412,6 +1417,7 @@ KNOWN_UNET_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("bertbobson/LTX2.3-10Eros-INT8-ConvRot", "10Eros_v1_bf16-int8.ConvRot.safetensors"),
     HuggingFile("bertbobson/Sulphur-2-base-INT8-ConvRot", "sulphur_dev_INT8_ConvRot.safetensors"),
     HuggingFile("bertbobson/Sulphur-2-base-INT8-ConvRot", "sulphur_distil_INT8_ConvRot.safetensors"),
+    *model_variants.DIFFUSION_MODELS,
 ], folder_names=["diffusion_models", "unet"])
 KNOWN_CLIP_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("appmana/Qwen3.5-27B-int8", "text_encoders/qwen3.5_27b_int8_convrot.safetensors", revision="a266f9737edfef5faf6bcac207b5ae3a27406ec9", size=27929049739),
@@ -1515,6 +1521,7 @@ KNOWN_CLIP_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/stable-audio-3", "text_encoders/t5gemma_b_b_ul2.safetensors", revision=_SA3_REVISION),
     # t5-base audio text encoder (ComfyUI-Wiki repack)
     HuggingFile("ComfyUI-Wiki/t5-base", "t5-base.safetensors"),
+    *model_variants.TEXT_ENCODERS,
 ], folder_names=["clip", "text_encoders"])
 
 KNOWN_STYLE_MODELS: Final[KnownDownloadables] = KnownDownloadables([
@@ -1676,8 +1683,8 @@ KNOWN_LOTUS_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/Pixal3D", "diffusion_models/pixal3d_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/Pixal3D", "diffusion_models/pixal3d_multiview_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/TRELLIS.2", "diffusion_models/trellis_2_int8_convrot.safetensors"),
-    # MelBandRoformer (Kijai) -- audio separation
-    HuggingFile("Kijai/MelBandRoFormer_comfy", "MelBandRoformer_fp16.safetensors", alternate_filenames=("MelRoFormer\\MelBandRoformer_fp16.safetensors", "MelRoFormer/MelBandRoformer_fp16.safetensors")),
+    # Legacy diffusion_models location used by MelBandRoFormer_comfy.
+    MELBAND_FP16,
     # ObjectRemoval (lrzjason) -- Flux Fill patch weights
     HuggingFile("lrzjason/ObjectRemovalFluxFill", "removal_timestep_alpha-2-1740.safetensors"),
 ], folder_name="diffusion_models")

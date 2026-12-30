@@ -31,10 +31,10 @@ class RoFormerSeparator(WindowedSeparator):
             raise ValueError("Choose an overlap of 2, 4 or 8")
         weights, metadata = utils.load_torch_file(path, safe_load=True, return_metadata=True)
         preset = (metadata or {}).get("roformer")
-        if preset is None and Path(path).name == "MelBandRoformer_fp32.safetensors":
+        if preset is None and Path(path).name in ("MelBandRoformer_fp16.safetensors", "MelBandRoformer_fp32.safetensors"):
             preset = "roformer_mel_kj"
         if preset not in PRESETS:
-            raise ValueError("Expected a converted RoFormer separator or MelBandRoformer_fp32.safetensors")
+            raise ValueError("Expected a converted RoFormer separator or a MelBandRoformer FP16 or FP32 checkpoint")
         mel, seconds, outputs, residual = PRESETS[preset]
         with torch.device("meta"):
             model = RoFormer(mel, len(outputs))
