@@ -1,0 +1,5 @@
+{
+  "1": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3.5_9b_flux3_prompt_upsampler_bf16.safetensors", "type": "flux3"}},
+  "2": {"class_type": "Flux3PromptUpsampler", "inputs": {"clip": ["1", 0], "prompt": "A hand-thrown blue ceramic cup on an oak table in morning light."}},
+  "3": {"class_type": "SaveText", "inputs": {"text": ["2", 0], "filename_prefix": "text/flux3_prompt", "format": "txt"}}
+}

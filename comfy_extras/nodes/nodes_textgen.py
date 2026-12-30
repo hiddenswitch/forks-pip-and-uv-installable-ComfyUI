@@ -357,6 +357,45 @@ class TextGenerateLTX2Prompt(TextGenerate):
         return io.NodeOutput(out.args[0] or prompt, out.args[1])
 
 
+class Flux3PromptUpsampler(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="Flux3PromptUpsampler",
+            display_name="FLUX 3 Klein Prompt Upsampler",
+            category="model/conditioning/flux",
+            description="Expand a brief or edit instruction with the FLUX 3 Klein Qwen3.5-9B upsampler. "
+                        "Connect FLUX 3 Image Layout Prompt to preserve a box table.",
+            inputs=[
+                io.Clip.Input("clip", tooltip="Use the FLUX 3 prompt upsampler checkpoint with CLIPLoader set to flux3."),
+                io.String.Input("prompt", multiline=True, dynamic_prompts=True),
+                io.Autogrow.Input("images", optional=True, template=io.Autogrow.TemplatePrefix(
+                    io.Image.Input("image", optional=True), prefix="image", min=0, max=10,
+                ), tooltip="Connect the same reference images in the same order as ReferenceMultiLatent."),
+                io.Int.Input("max_length", default=3584, min=1, max=32768, optional=True, advanced=True),
+            ],
+            outputs=[io.String.Output(display_name="prompt")],
+            hidden=[io.Hidden.unique_id],
+        )
+
+    @classmethod
+    def execute(cls, clip, prompt, images: io.Autogrow.Type = None, max_length=3584) -> io.NodeOutput:
+        from comfy.ldm.flux3 import pup
+
+        ordered = sorted(images or {}, key=lambda key: int(key.removeprefix("image")))
+        frames = [frame for key in ordered if images[key] is not None for frame in images[key]]
+        system, request, refs, locked = pup.prepare(prompt, frames)
+        tokens = clip.tokenize(request, images=refs, system_prompt=system, thinking=False)
+        text = _generate_text(
+            clip, tokens, cls.hidden.unique_id if cls.hidden else None,
+            do_sample=False, temperature=0.0, top_p=0.95, top_k=20, max_length=max_length,
+            presence_penalty=0.0 if refs else 1.5, mtp=False,
+        ).strip()
+        if not text:
+            raise RuntimeError("FLUX 3 prompt upsampler returned an empty caption")
+        return io.NodeOutput(pup.bbox.reconcile(text, locked) if locked else text)
+
+
 class TextgenExtension(ComfyExtension):
     @override
     async def get_node_list(self) -> list[type[io.ComfyNode]]:
@@ -364,6 +403,7 @@ class TextgenExtension(ComfyExtension):
             TextGenerateV2,
             TextGenerate,
             TextGenerateLTX2Prompt,
+            Flux3PromptUpsampler,
         ]
 
 async def comfy_entrypoint() -> TextgenExtension:

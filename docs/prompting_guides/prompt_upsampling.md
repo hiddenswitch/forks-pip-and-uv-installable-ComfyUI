@@ -144,9 +144,8 @@ Bounding-box T2I adds an element array with `id`, `bbox`, `desc`, referenced by
 `<id>` in the caption. Bounding-box I2I instead uses `id`, `from`, `src_bbox`,
 `tgt_bbox`, `desc`, with zero-based `ref_image_0` source names and nullable boxes
 for additions/removals. Boxes are `[ymin, xmin, ymax, xmax]` on a 0–1000 grid.
-These are distinct modes, not a universal JSON envelope. The public prompt file
-was readable even though the generation checkpoint's raw card required access.
-See the [Klein workflow notes](flux3_prompting.md).
+`Flux3PromptUpsampler` selects the matching instruction locally. Run
+`flux3-prompt` for the caption or use one of the [Klein image workflows](flux3_prompting.md#expand-klein-prompts-offline).
 
 ### Qwen Image
 

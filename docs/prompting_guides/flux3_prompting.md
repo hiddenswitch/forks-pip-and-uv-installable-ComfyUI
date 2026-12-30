@@ -1,6 +1,6 @@
 # FLUX 3 Image prompting
 
-Reviewed: 2026-10-29. Maintained summary with links to BFL's current guides.
+Local workflows verified 2026-12-30.
 
 Describe the subject, action, setting, framing and lighting in natural language.
 Quote lettering exactly and specify its location and appearance. For editing,
@@ -25,25 +25,61 @@ schema does not expose `seed`, `guidance`, `negative_prompt`, or
 that endpoint, not Klein's API or a local ComfyUI sampler.
 See [generation](https://docs.bfl.ml/flux_3/flux3_image_generate.md) and
 [Klein deployment](https://docs.bfl.ml/flux_3/flux3_image_klein.md) for the exact
-variant. The Klein Hugging Face raw card required access during this review;
-the public BFL documentation remains the linked reference.
+variant.
 
-## Klein: expand prompts before generation
+## Expand Klein prompts offline
 
 Klein was trained on detailed scene captions. BFL recommends its
 [dedicated upsampler](https://huggingface.co/black-forest-labs/flux-3-image-klein-pup)
-for short prompts and editing instructions. Preserve reference-image order
-through enhancement and generation. The reference CLI applies enhancement by
-default; the Diffusers pipeline requires a separate enhancement call. A local
-workflow should include the matching enhancer or receive an already complete
-caption. Stock Qwen weights are not the fine-tuned upsampler.
+for short prompts and editing instructions. The built-in `Flux3PromptUpsampler`
+uses the fine-tuned Qwen3.5-9B through `CLIPLoader` with type `flux3`. It reads
+the request and any reference images and returns a caption. In the image
+workflows, Qwen3-VL-4B encodes that caption for FLUX. For edits,
+`ReferenceMultiLatent` also sends the same ordered images through the VAE.
 
-The public [upsampler system_prompts.json](https://huggingface.co/black-forest-labs/flux-3-image-klein-pup/blob/main/system_prompts.json)
-ships four variants: `t2i`, `i2i`, `t2i_bbox`, and `i2i_bbox`. Plain modes output
-prose without element IDs or boxes. Bounding-box T2I uses the `id`/`bbox`/`desc`
-layout above; bounding-box I2I instead uses `id`, `from`, `src_bbox`, `tgt_bbox`,
-and `desc`, with zero-based `ref_image_0` sources. Select the format expected by
-the workflow. See the [enhancer audit](prompt_upsampling.md#flux) for details.
+Stage the four weights once while online with Hugging Face access to the
+Klein files. For the caption alone, substitute `flux3-prompt` in this command.
+
+```sh
+comfyui models from-workflow flux3-klein-i2i
+```
+
+Use local filenames under the ComfyUI input directory. Repeat `--image` for
+up to ten references in the order mentioned in the request. The first workflow
+writes a text file. The two image workflows preview the caption and save a PNG.
+
+```sh
+comfyui workflows run flux3-prompt --disable-known-models \
+  --prompt 'A blue ceramic cup in morning light.'
+comfyui workflows run flux3-klein-t2i --disable-known-models \
+  --prompt 'A small enameled red teapot on a pale blue studio backdrop.'
+comfyui workflows run flux3-klein-i2i --disable-known-models \
+  --image moon.jpg --image clouds.png \
+  --prompt 'Keep the moon from the first image. Use the clouds from the second.'
+```
+
+The default upsampler is BF16. To use a smaller checkpoint, stage
+`qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors` under
+`models/text_encoders` and add
+`--set 1.inputs.clip_name=qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors`
+to any run. The W4A8 filename ends in `_w4a8.safetensors`.
+
+### Layouts
+
+The node selects one of the four [bundled system prompts](../../comfy/ldm/flux3/pup/system_prompts.json)
+from the presence of references and a trailing JSON box table. Connect
+`Flux3LayoutPrompt` to the prompt input or append the table directly.
+The node keeps your IDs, sources and coordinates when it expands descriptions.
+Text-to-image rows use `id`, `bbox` and `desc`. Edit rows use `id`, `from`,
+`src_bbox`, `tgt_bbox` and `desc` with zero-based `ref_image_0` sources.
+See the [bundled model card](../../comfy/ldm/flux3/pup/README.md) for the schema.
+
+```sh
+comfyui workflows run flux3-prompt --disable-known-models \
+  --prompt 'A sign reading "NORTH" on a stone wall. [{"id":"sign","bbox":[125,200,600,830],"desc":"sign"}]'
+```
+
+### Sampling
 
 The [Klein guide](https://docs.bfl.ml/flux_3/flux3_image_klein.md) specifies
 16 steps/CFG 1 for Distilled and 50 steps/CFG 3.5 for Base. Klein's hosted API

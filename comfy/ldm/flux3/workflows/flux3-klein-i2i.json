@@ -1,0 +1,16 @@
+{
+  "1": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3.5_9b_flux3_prompt_upsampler_bf16.safetensors", "type": "flux3"}},
+  "2": {"class_type": "Flux3PromptUpsampler", "inputs": {"clip": ["1", 0], "prompt": "Change the lighting to a warm sunset. Keep the framing and subject unchanged.", "images.image0": ["10", 0]}},
+  "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_4b_bf16.safetensors", "type": "flux3"}},
+  "4": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": ["2", 0]}},
+  "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": ""}},
+  "6": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux3_image_klein_bf16.safetensors", "weight_dtype": "default"}},
+  "7": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+  "8": {"class_type": "KSampler", "inputs": {"model": ["6", 0], "positive": ["11", 0], "negative": ["5", 0], "latent_image": ["7", 0], "seed": 107, "steps": 16, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+  "9": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
+  "10": {"class_type": "LoadImage", "inputs": {"image": "reference.png"}},
+  "11": {"class_type": "ReferenceMultiLatent", "inputs": {"positive": ["4", 0], "vae": ["9", 0], "resolution": "resize", "resolution.megapixels": 1.0, "images.image0": ["10", 0]}},
+  "12": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["9", 0]}},
+  "13": {"class_type": "SaveImage", "inputs": {"images": ["12", 0], "filename_prefix": "flux3_klein_i2i"}},
+  "14": {"class_type": "PreviewAny", "inputs": {"source": ["2", 0]}}
+}

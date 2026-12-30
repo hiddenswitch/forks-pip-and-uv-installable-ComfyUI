@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 
 _TEXT_ENCODE_FIELDS: dict[str, list[str]] = {
     "CLIPTextEncode": ["text"],
+    "Flux3PromptUpsampler": ["prompt"],
     "TextEncodeAceMusicFlash": ["caption"],
     "MiniMaxMusic3TextEncode": ["caption"],
     "AceStep15Edit": ["caption"],
@@ -219,12 +220,17 @@ def _find_sole_text_encoder(prompt: dict) -> Optional[str]:
 
 
 def find_positive_text_encoder(prompt: dict) -> Optional[str]:
-    return (
+    node_id = (
         _find_positive_text_encoder_via_positive_input(prompt)
         or _find_positive_text_encoder_via_guider(prompt)
         or _find_positive_text_encoder_via_title(prompt)
         or _find_sole_text_encoder(prompt)
     )
+    if node_id is not None:
+        text = prompt[node_id].get("inputs", {}).get("text")
+        if _is_node_ref(text) and prompt.get(str(text[0]), {}).get("class_type") == "Flux3PromptUpsampler":
+            return str(text[0])
+    return node_id
 
 
 def replace_prompt_text(prompt: dict, text: str) -> dict:
@@ -395,7 +401,34 @@ def find_image_load_nodes(prompt: dict) -> list[str]:
 
 def replace_images(prompt: dict, images: list[str]) -> dict:
     """Return a copy of *prompt* with image loading nodes replaced."""
+    if images and any(node.get("class_type") == "Flux3PromptUpsampler" for node in prompt.values()):
+        prompt = _expand_flux3_references(prompt, images)
     return _replace_media(prompt, images, _IMAGE_LOAD_CLASS_TYPES)
+
+
+def _expand_flux3_references(prompt: dict, images: list[str]) -> dict:
+    """Keep the upsampler and the VAE connected to the same ordered reference loaders."""
+    loaders = find_image_load_nodes(prompt)
+    if len(images) <= len(loaders):
+        return prompt
+    consumers = [nid for nid, node in prompt.items()
+                 if node.get("class_type") in {"Flux3PromptUpsampler", "ReferenceMultiLatent"}]
+    if not loaders and any(node.get("class_type") == "CLIPTextEncode" for node in prompt.values()):
+        return prompt
+    expected = {f"images.image{i}": [loader, 0] for i, loader in enumerate(loaders)}
+    for nid in consumers:
+        inputs = prompt[nid].get("inputs", {})
+        if "images" in inputs or {k: v for k, v in inputs.items() if k.startswith("images.")} != expected:
+            return prompt
+    if len(images) > 10:
+        raise ValueError("FLUX 3 Klein prompt upsampling supports up to ten reference images")
+    prompt = copy.deepcopy(prompt)
+    for i in range(len(loaders), len(images)):
+        loader = _allocate_node_id(prompt)
+        prompt[loader] = {"class_type": "LoadImage", "inputs": {"image": images[i]}}
+        for nid in consumers:
+            prompt[nid]["inputs"][f"images.image{i}"] = [loader, 0]
+    return prompt
 
 
 # --video

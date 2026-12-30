@@ -966,9 +966,9 @@ KNOWN_VAES: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/Boogu-Image", "vae/flux1_vae_bf16.safetensors"),
     HuggingFile("Comfy-Org/ace_step_1.5_ComfyUI_files", "split_files/vae/ace_1.5_vae.safetensors"),
     # Flux 2
-    HuggingFile("Comfy-Org/flux2-dev", "split_files/vae/flux2-vae.safetensors"),
+    HuggingFile("Comfy-Org/flux2-dev", "split_files/vae/flux2-vae.safetensors", revision="9630c1b4b6e690497ae0c19bb6b1b35d4ebedcb7", size=336213556),
     HuggingFile("black-forest-labs/FLUX.2-small-decoder", "full_encoder_small_decoder.safetensors"),
-    HuggingFile("VAST-AI/TripoSplat", "vae/flux2-vae.safetensors"),
+    HuggingFile("VAST-AI/TripoSplat", "vae/flux2-vae.safetensors", revision="56a96e603204ec410c4da60c13ea4fa09a2169a9", size=336213556),
     HuggingFile("VAST-AI/TripoSplat", "vae/triposplat_vae_decoder_fp16.safetensors"),
     HuggingFile("Comfy-Org/Pixal3D", "vae/trellis_2_texture_vae_bf16.safetensors"),
     HuggingFile("Comfy-Org/Pixal3D", "vae/trellis_2_shape_vae_bf16.safetensors"),
@@ -1441,7 +1441,7 @@ KNOWN_CLIP_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/MiniMax-H3", "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/Qwen3.5", "text_encoders/qwen3.5_9b_int8_convrot.safetensors"),
     HuggingFile("Comfy-Org/PAN2", "text_encoders/qwen3.5_9b_bf16.safetensors", size=19306312328),
-    HuggingFile("Comfy-Org/Mage-Flow", "text_encoders/qwen3vl_4b_bf16.safetensors"),
+    HuggingFile("Comfy-Org/Mage-Flow", "text_encoders/qwen3vl_4b_bf16.safetensors", revision="6ff68fbf3c667325e961d551691b246791d5eec0", size=8875719384),
     # todo: is this correct?
     HuggingFile("comfyanonymous/flux_text_encoders", "t5xxl_fp16.safetensors"),
     HuggingFile("comfyanonymous/flux_text_encoders", "t5xxl_fp8_e4m3fn.safetensors", alternate_filenames=("main/t5xxl_fp8_e4m3fn.safetensors",)),
@@ -1487,6 +1487,7 @@ KNOWN_CLIP_MODELS: Final[KnownDownloadables] = KnownDownloadables([
     HuggingFile("Comfy-Org/ace_step_1.5_ComfyUI_files", "split_files/text_encoders/qwen_4b_ace15.safetensors"),
     HuggingFile("Comfy-Org/flux2-klein-9B", "split_files/text_encoders/qwen_3_8b_fp8mixed.safetensors"),
     HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "text_encoders/qwen3vl_4b_int8_convrot.safetensors", revision="849a7a417c54120ac12f249da656b84ec05fd7eb", size=4858559240),
+    HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "text_encoders/qwen3.5_9b_flux3_prompt_upsampler_bf16.safetensors", revision="09192d1abae1e57e1a2fcbc5b701cd1d9e2abd51", size=18819722392),
     HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "text_encoders/qwen3.5_9b_flux3_prompt_upsampler_w4a8.safetensors", revision="5c9b714851dc072b04a23ef6d2d36421f5ccb3a0", size=6724090780),
     HuggingFile("black-forest-labs/flux-3-image-klein-comfy", "text_encoders/qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors", revision="5c9b714851dc072b04a23ef6d2d36421f5ccb3a0", size=9748113996),
     HuggingFile("Comfy-Org/vae-text-encorder-for-flux-klein-9b", "split_files/text_encoders/qwen_3_8b.safetensors"),

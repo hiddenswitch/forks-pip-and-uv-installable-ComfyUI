@@ -35,7 +35,7 @@ does not establish local node support, available weights, or identical parameter
 Check the selected workflow and model before applying a provider-specific recipe.
 
 ## Black Forest Labs
-- [FLUX 3 Image prompting](flux3_prompting.md) (current linked guidance; local/hosted distinctions)
+- [FLUX 3 Image prompting](flux3_prompting.md) with [offline Klein upsampling and CLI workflows](flux3_prompting.md#expand-klein-prompts-offline)
 - [FLUX Prompting Guide](bfl_flux_prompting_summary.md) ([source](https://docs.bfl.ml/guides/prompting_summary))
 - [FLUX Prompting Basics](bfl_flux_prompting_t2i_fundamentals.md) ([source](https://docs.bfl.ml/guides/prompting_unified_basics); replaces retired `prompting_guide_t2i_fundamentals`)
 - [FLUX T2I Essentials](bfl_flux_prompting_t2i_essentials.md) ([source](https://docs.bfl.ml/guides/prompting_unified_style); replaces retired `prompting_guide_t2i_essentials`)

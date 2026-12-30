@@ -51,6 +51,7 @@ class TemplateInfo:
     bundle: Optional[str] = None
     supported_params: list[str] = field(default_factory=list)
     task: Optional[str] = None  # inferred: text-to-image, image-edit, text-to-video, image-to-video, audio, other
+    example_invocation: Optional[str] = None
 
 
 def _load_index_metadata() -> dict[str, dict]:
@@ -100,6 +101,18 @@ def _templates_from_package() -> list[TemplateInfo]:
         templates.append(TemplateInfo(
             name="MAGI-2 " + ("Image to Video + Audio with Refiner" if "i2va" in template_id else "Text to Video + Audio"),
             source="builtin", path=str(path), template_id=template_id, tags=["MAGI-2", "Video", "Audio"], media_type="video",
+        ))
+    flux3_dir = Path(__file__).resolve().parents[1] / "ldm" / "flux3" / "workflows"
+    for template_id, title, example in (
+        ("flux3-prompt", "Prompt Upsampler", '--prompt "A blue ceramic cup in morning light."'),
+        ("flux3-klein-t2i", "Text to Image with Prompt Upsampling", '--prompt "A red teapot on a pale blue backdrop."'),
+        ("flux3-klein-i2i", "Image Edit with Prompt Upsampling", '--image reference.png --prompt "Change the lighting to sunset."'),
+    ):
+        templates.append(TemplateInfo(
+            name=f"FLUX 3 Klein {title}", source="builtin", path=str(flux3_dir / f"{template_id}.json"),
+            template_id=template_id, tags=["FLUX 3", "Prompt Upsampling"],
+            media_type="text" if template_id == "flux3-prompt" else "image",
+            example_invocation=f"comfyui workflows run {template_id} {example}",
         ))
     return templates
 
@@ -219,6 +232,8 @@ _PARAM_CHECKS: Final[tuple[tuple[str, frozenset[str]], ...]] = (
 def _detect_supported_params(workflow: dict) -> list[str]:
     types = _collect_class_types(workflow)
     params = [name for name, class_types in _PARAM_CHECKS if types & class_types]
+    if "Flux3PromptUpsampler" in types and "CLIPTextEncode" not in types and "image" not in params:
+        params.append("image")
     if "prompt" in params and types & _NEGATIVE_CAPABLE_CLASS_TYPES:
         params.insert(params.index("prompt") + 1, "negative-prompt")
     return params
@@ -283,6 +298,8 @@ def _populate_supported_params(templates: list[TemplateInfo]) -> None:
 
 
 def _build_example_invocation(tmpl: TemplateInfo, include_all: bool = True) -> str:
+    if tmpl.example_invocation:
+        return tmpl.example_invocation
     name = tmpl.template_id or tmpl.name
     parts = [f"comfyui workflows run {name}"]
     if include_all:

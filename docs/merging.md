@@ -66,6 +66,17 @@ missing embedded progress that importing `PromptServer` would conceal. See
 `tests/unit/test_get_latent_size.py` and `GetImageSize` in
 `comfy_extras/nodes/nodes_images.py`.
 
+### FLUX 3 Klein prompt upsampling
+
+Keep the [Klein workflows](prompting_guides/flux3_prompting.md#expand-klein-prompts-offline)
+and the four system prompts in `comfy/ldm/flux3` in the installed wheel.
+Check the BF16, INT8 ConvRot and W4A8 upsampler entries when merging changes
+to Qwen or the model catalog. Run `tests/unit/test_flux3_integration.py` and
+`tests/unit/test_flux3_upsampling.py`. Verify that `--prompt` reaches the 9B
+upsampler and that repeated `--image` arguments reach both the upsampler and
+the VAE in the same order. Keep the generated caption connected to the 4B
+text encoder.
+
 ### Music model and template checks
 
 When merging upstream audio changes, compare checkpoint detection, loader folders, text and audio encoders, latent formats, conditioning, sampler defaults and VAE support. Register each required filename in the corresponding known model list in `comfy/model_downloader.py`. Keep locally converted sources pinned in `comfy/studio/conversion/catalog.py`. Check for renamed upstream files and duplicate aliases.
