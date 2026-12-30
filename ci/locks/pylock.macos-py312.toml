@@ -158,9 +158,9 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a
 
 [[packages]]
 name = "av"
-version = "18.1.0"
-sdist = { url = "https://files.pythonhosted.org/packages/8d/f4/f22114d30d3435e38c6af2b4870f37b864403dca6ae7af747a289ce0a18e/av-18.1.0.tar.gz", upload-time = 2026-08-12T22:28:18Z, size = 4451061, hashes = { sha256 = "47bfc286e1bc9de7ab4681fc2b575cd2460a66919d31ffe1bd5aa54fae531a28" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/3f/c9/37a619297492256b77d5ed906e7d8166c10a26ed251dccf1ae03ab19bff6/av-18.1.0-cp311-abi3-macosx_14_0_arm64.whl", upload-time = 2026-08-12T22:27:14Z, size = 18217603, hashes = { sha256 = "b30a4e8d934558e19602b68998a4d9ac9f250fa0dacef216f7e8e40153b13316" } }]
+version = "18.1.1"
+sdist = { url = "https://files.pythonhosted.org/packages/d8/d0/879cbd987c085e3c0d45e1bb2e30445f8f5d9265603e3580c71c28687002/av-18.1.1.tar.gz", upload-time = 2026-11-21T05:07:51Z, size = 4641914, hashes = { sha256 = "2e364c39521e10a1599c3cffad3f1039999fe727f56bd8545746beb311a060a2" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/8a/05/533b7f47d564d2936784bcf7baf693213ec6be8820a43c4a37060bd92639/av-18.1.1-cp311-abi3-macosx_14_0_arm64.whl", upload-time = 2026-11-21T05:06:53Z, size = 19838966, hashes = { sha256 = "bf001d2390ac0f7d58b252109e130b2042da0bdcd887c0e41425b96dd9859f32" } }]
 
 [[packages]]
 name = "basedpyright"
@@ -397,9 +397,9 @@ wheels = [{ url = "https://nodes.appmana.com/packages/comfyui-kjnodes/1.4.6/comf
 
 [[packages]]
 name = "comfyui-manager"
-version = "4.6"
-sdist = { url = "https://files.pythonhosted.org/packages/8c/23/fabf4762b99729cb070a1894627a7415d56e60eba5f542625b7e9e4224cc/comfyui_manager-4.6.tar.gz", upload-time = 2026-12-08T23:31:14Z, size = 1067960, hashes = { sha256 = "505983a70480ade9f2e093e99d4826fabe6326c30d9a8c019995ab0ae55cc30a" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/26/ee/75cec8a98abb2dbe8d45743506d0778e0e0adaec18c680f7f0e331040524/comfyui_manager-4.6-py3-none-any.whl", upload-time = 2026-12-08T23:31:12Z, size = 1068303, hashes = { sha256 = "708f48b12e09b26ea43513901078885e3fb13f55e1f972c9ec1510f39da70f80" } }]
+version = "4.8"
+sdist = { url = "https://files.pythonhosted.org/packages/a4/76/97f418c7e37991949a612ef81929ad86af5ef495dbe8f8fd17bd12faa418/comfyui_manager-4.8.tar.gz", upload-time = 2026-12-27T23:49:45Z, size = 1089013, hashes = { sha256 = "008f30be9118bc463079446216da4a82e46c2e8ea3f21dc7132576fd46be46bd" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/df/31/c39351bdcf94c87b7635b2f97cc5bf28ceb9573bcec8cf7130b2f4b92dec/comfyui_manager-4.8-py3-none-any.whl", upload-time = 2026-12-27T23:49:43Z, size = 1088916, hashes = { sha256 = "0ef3457eed59a00ee9e343cd1b9a69989269b528272af840986b2162cb8c52cc" } }]
 
 [[packages]]
 name = "comfyui-ollama"
