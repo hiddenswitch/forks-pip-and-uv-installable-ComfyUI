@@ -35,6 +35,7 @@ _NEGATIVE_CAPABLE_CLASS_TYPES: Final[frozenset[str]] = frozenset({
     "KSampler",
     "KSamplerAdvanced",
     "CFGGuider",
+    "LTXVDualCFGGuider",
 })
 
 
@@ -93,6 +94,12 @@ def _templates_from_package() -> list[TemplateInfo]:
             name="Studio " + path.stem, source="builtin", path=str(path),
             template_id="studio-" + path.stem[:2], tags=["Music Studio"], media_type="audio",
             description=path.stem[3:],
+        ))
+    for path in sorted((Path(__file__).resolve().parents[1] / "ldm" / "magi2" / "workflows").glob("*.json")):
+        template_id = path.stem.removesuffix("-0")
+        templates.append(TemplateInfo(
+            name="MAGI-2 " + ("Image to Video + Audio with Refiner" if "i2va" in template_id else "Text to Video + Audio"),
+            source="builtin", path=str(path), template_id=template_id, tags=["MAGI-2", "Video", "Audio"], media_type="video",
         ))
     return templates
 

@@ -11,8 +11,10 @@ from comfy.text_encoders.magi2 import Magi2Tokenizer, normalize_prompt
 from . import magi2_reference
 
 TOKENIZER_DIR = os.environ.get("MAGI2_TOKENIZER_DIR")
-pytestmark = pytest.mark.skipif(magi2_reference.REFERENCE_SRC is None or TOKENIZER_DIR is None,
-                                reason="needs MAGI2_REFERENCE_SRC and MAGI2_TOKENIZER_DIR (the release's text_encoder tokenizer files)")
+requires_reference = pytest.mark.skipif(
+    magi2_reference.REFERENCE_SRC is None or TOKENIZER_DIR is None,
+    reason="needs MAGI2_REFERENCE_SRC and MAGI2_TOKENIZER_DIR (the release's text_encoder tokenizer files)",
+)
 
 STRUCTURED = json.dumps({
     "global_layer": {
@@ -45,6 +47,20 @@ def _reference_encoder():
         return qwen35, qwen35.Qwen35TextEncoder(TOKENIZER_DIR, device="cpu", skip_layer=2)
 
 
+def test_native_tokenizer_and_clone_preserve_figure_offsets():
+    tokenizer = Magi2Tokenizer()
+    prompt = "一只猫 <Figure 1>"
+    for current in (tokenizer, tokenizer.clone()):
+        tokens = current.tokenize_with_weights(prompt)["qwen35_27b"][0]
+        assert [token for token, _ in tokens] == [95744, 96227, 98500, 220, 27, 37, 9519, 220, 16, 29]
+        assert current.token_indices(prompt, "<Figure 1>") == list(range(4, 10))
+        assert current.tokenize_with_weights("")["qwen35_27b"] == [[(248044, 1.0)]]
+        long_prompt = "猫" * 7000 + prompt
+        assert len(current.tokenize_with_weights(long_prompt)["qwen35_27b"][0]) == 7000
+        assert current.token_indices(long_prompt, "<Figure 1>") == []
+
+
+@requires_reference
 @pytest.mark.parametrize("prompt", PROMPTS)
 def test_tokens_match_sandai_text_encoder(prompt):
     qwen35, reference = _reference_encoder()

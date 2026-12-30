@@ -1,18 +1,22 @@
 import atexit
 import asyncio
+import base64
 import contextlib
-import importlib.resources
 import json
 import logging
 import threading
 import time
-from importlib.abc import Traversable
 from pathlib import Path
 from typing import Any, AsyncGenerator
 
 import psutil
 from PIL import Image
 import torch
+
+try:
+    from importlib.resources.abc import Traversable
+except ImportError:
+    from importlib.abc import Traversable
 
 try:
     import pynvml
@@ -200,8 +204,7 @@ def _mini_materialized_modules():
 
 def _prepare_for_workflows():
     _register_workflow_models()
-    files = sorted((f for f in importlib.resources.files(workflows).iterdir() if f.is_file() and f.name.endswith(".json")), key=lambda f: f.name)
-    return [pytest.param(f.name, f, id=f.name) for f in files]
+    return [pytest.param(name, path, id=name) for name, path in sorted(workflows.all_workflow_files().items())]
 
 
 def _replace_remote_media_inputs(workflow: dict, image_path=_LOCAL_TEST_IMAGE) -> None:
@@ -210,6 +213,14 @@ def _replace_remote_media_inputs(workflow: dict, image_path=_LOCAL_TEST_IMAGE) -
             continue
         inputs = node.get("inputs")
         if not isinstance(inputs, dict):
+            continue
+        if node.get("class_type") == "LoadImage" and inputs.get("image") == "reference.png":
+            path = Path(image_path)
+            if image_path == _LOCAL_TEST_IMAGE:
+                path = Path(__file__).parents[1] / "custom_nodes/test_data" / path.name
+            mime = "png" if path.suffix == ".png" else "jpeg"
+            value = f"data:image/{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+            node.update(class_type="LoadImageFromURL", inputs={"value": value})
             continue
         value = inputs.get("value")
         if isinstance(value, str) and value.startswith(("http://", "https://")):
@@ -248,7 +259,7 @@ async def test_workflow(workflow_name: str, workflow_file: Traversable, has_gpu:
                         inputs[key] = min(16, inputs[key])
             if node.get('class_type') == 'ImageScaleToTotalPixels':
                 inputs['megapixels'] = min(inputs['megapixels'], 128 * 128 / 1e6)
-            if 'Latent' in node.get('class_type', '') or node.get('class_type') in ('ImageScale', 'MiniMaxH3ImageConditioning'):
+            if 'Latent' in node.get('class_type', '') or node.get('class_type') in ('ImageScale', 'MiniMaxH3ImageConditioning', 'Magi2ImageToVideo'):
                 for key in ('width', 'height'):
                     value = node.get('inputs', {}).get(key)
                     if isinstance(value, int):

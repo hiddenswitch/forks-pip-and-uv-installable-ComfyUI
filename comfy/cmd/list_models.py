@@ -37,7 +37,7 @@ def _models_from_known() -> list[ModelInfo]:
                 models.append(ModelInfo(
                     folder=folder,
                     filename=str(item),
-                    uri=f"known://{folder}/{item}" if item.revision and item.save_with_filename else f"hf://{item.repo_id}/{item.filename}",
+                    uri=f"known://{folder}/{item}" if item.revision or item.companion_files else f"hf://{item.repo_id}/{item.filename}",
                 ))
             elif isinstance(item, CivitFile):
                 models.append(ModelInfo(
@@ -75,6 +75,10 @@ def _models_from_manager() -> list[ModelInfo]:
 
 def _check_exists(folder: str, filename: str, uri: str) -> bool:
     from . import folder_paths
+
+    if uri.startswith("known://"):
+        from ..model_downloader import get_or_download
+        return get_or_download(folder, filename, offline=True) is not None
 
     path = folder_paths.get_full_path(folder, filename)
     if path is not None:

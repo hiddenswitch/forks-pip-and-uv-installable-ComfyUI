@@ -11,7 +11,7 @@ from collections.abc import Sequence, MutableSequence
 from functools import reduce
 from itertools import chain
 from os.path import join
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import List, Optional, Final, Set
 
 import requests
@@ -161,7 +161,7 @@ def _complete_checkpoint_index(path: Path, known_files, *, offline: bool) -> str
     for model in known_files:
         if not isinstance(model, HuggingFile) or str(model) != path.name or not model.companion_files:
             continue
-        directory = Path(model.filename).parent
+        directory = PurePosixPath(model.filename).parent
         if {str(directory / name) for name in shards} != set(model.companion_files):
             continue
 
@@ -181,6 +181,8 @@ def _complete_checkpoint_index(path: Path, known_files, *, offline: bool) -> str
         for name in sorted(shards):
             if not (snapshot_index.parent / name).is_file():
                 cached_download(str(directory / name))
+                if not (snapshot_index.parent / name).is_file():
+                    raise FileNotFoundError(snapshot_index.parent / name)
         return str(snapshot_index)
     raise FileNotFoundError(f"{path} is missing checkpoint shards: {', '.join(missing)}")
 
@@ -219,13 +221,23 @@ def get_or_download(
     if known_files is None:
         known_files = _get_known_models_for_folder_name(folder_name)
 
+    def checked_path(candidate):
+        if not candidate or not str(candidate).endswith(".safetensors.index.json"):
+            return candidate
+        try:
+            return _complete_checkpoint_index(Path(candidate), known_files, offline=offline or args.disable_known_models)
+        except (LocalEntryNotFoundError, FileNotFoundError, LocalTokenNotFoundError):
+            if offline:
+                return None
+            raise
+
     filename = canonicalize_path(filename)
     # Use the original folder_paths.get_full_path if available (set by
     # apply_folder_paths_patches) to avoid infinite recursion.
     _get_full_path = getattr(sys.modules[__name__], '_original_get_full_path', None) or folder_paths.get_full_path
     path = _get_full_path(folder_name, filename)
-    if path and path.endswith(".safetensors.index.json"):
-        return _complete_checkpoint_index(Path(path), known_files, offline=offline or args.disable_known_models)
+    if path:
+        return checked_path(path)
 
     candidate_str_match = False
     candidate_filename_match = False
@@ -299,7 +311,7 @@ def get_or_download(
                     except:
                         file_size = None
                     if os.path.isfile(path) and file_size == known_file.size:
-                        return path
+                        return checked_path(path)
                     # at this point, the file was not found with its candidate name
                     path = None
 
@@ -358,7 +370,7 @@ def get_or_download(
                     exc_info_link = {}
                     if path is not None:
                         if offline:
-                            return path
+                            return checked_path(path)
                         if Path(linked_filename).is_absolute():
                             raise ValueError(f"{known_file.repo_id}/{known_file.filename} surprisingly was trying to link to an absolute path {linked_filename}, failing")
 
@@ -416,7 +428,11 @@ def get_or_download(
                                         shutil.copyfile(comp_path, str(comp_dest))
                                 logger.info(f"Downloaded companion file {comp_filename} for {known_file.filename}")
                             except Exception as comp_exc:
+                                if known_file.filename.endswith(".safetensors.index.json"):
+                                    raise
                                 logger.warning(f"Failed to download companion file {comp_filename}: {comp_exc}")
+                        if known_file.filename.endswith(".safetensors.index.json"):
+                            return checked_path(destination_link if destination_link.is_file() else path)
                 else:
                     if offline:
                         return path
@@ -561,7 +577,8 @@ KNOWN_CHECKPOINTS: Final[KnownDownloadables] = KnownDownloadables([
     # stable audio, # uses names from https://comfyanonymous.github.io/ComfyUI_examples/audio/
     *(HuggingFile("Comfy-Org/stable-audio-3", f"checkpoints/stable_audio_3_{variant}{suffix}.safetensors", revision=_SA3_REVISION)
       for variant in ("medium", "small_music", "small_sfx") for suffix in ("", "_base")),
-    HuggingFile("Comfy-Org/stable-audio-open-1.0_repackaged", "stable-audio-open-1.0.safetensors", alternate_filenames=("stable_audio_open_1.0.safetensors",)),
+    HuggingFile("Comfy-Org/stable-audio-open-1.0_repackaged", "stable-audio-open-1.0.safetensors", alternate_filenames=("stable_audio_open_1.0.safetensors",),
+                revision="3eb100708b423cf59fc5bf2a152f5cc1e7718062", size=4853889016),
     # hunyuandit
     HuggingFile("comfyanonymous/hunyuan_dit_comfyui", "hunyuan_dit_1.0.safetensors"),
     HuggingFile("comfyanonymous/hunyuan_dit_comfyui", "hunyuan_dit_1.1.safetensors"),

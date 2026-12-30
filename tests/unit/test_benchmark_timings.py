@@ -41,6 +41,7 @@ def test_trace_timings_separate_text_diffusion_and_prefix_preparation(tmp_path):
 
 def test_convrot_prepares_two_steps_per_sampler_and_representative_video_inputs(tmp_path):
     (tmp_path / "tests").symlink_to(Path(__file__).resolve().parents[1], target_is_directory=True)
+    (tmp_path / "comfy").symlink_to(Path(__file__).resolve().parents[2] / "comfy", target_is_directory=True)
     workflows = {}
     for spec in SUITE:
         workflow, _ = prepare_workflow(spec, tmp_path)
