@@ -437,7 +437,8 @@ def cast_modules_with_vbar(
         if tensor is None:
             return None
         if target_dtype is None:
-            return tensor
+            # Compare like geometries so a native-dtype prefetch reads the latest host pin.
+            return model_management.tensor_materialization_geometry(tensor)
         if _streams_in_native_dtype(tensor):
             # Stream the weight in its native low-precision layout (QuantizedTensor
             # qdata+scale, or plain scaled-fp8 bytes) and let post_cast / the

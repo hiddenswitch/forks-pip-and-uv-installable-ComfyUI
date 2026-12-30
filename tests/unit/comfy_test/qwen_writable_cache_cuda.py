@@ -7,7 +7,7 @@ import tempfile
 import weakref
 
 os.environ.setdefault("PYTORCH_ALLOC_CONF", "backend:cudaMallocAsync")
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import safetensors.torch
 import torch
@@ -187,6 +187,7 @@ with torch.inference_mode(), tempfile.TemporaryDirectory() as tmp:
                     assert runs[0][0] == runs[1][0] and len(runs[0][1]) == len(runs[1][1])
                     assert all(torch.equal(a, b) for a, b in zip(runs[0][1], runs[1][1]))
                     turn.release()
+                    first.release()
                     mm.unload_model_and_clones(managed)
                     assert not mm.EPHEMERAL_MODELS
                     print("QWEN_PERSISTENT_PASS", graphs, flush=True)  # noqa: T201
@@ -208,4 +209,7 @@ with torch.inference_mode(), tempfile.TemporaryDirectory() as tmp:
     assert torch.all(output.cpu() == 1.25), "Writable teardown freed pages before pending work finished"
     patcher.release_prompt_ref()
     mm.unload_model_and_clones(patcher)
+    del patcher, managed, model
+    mm.reset_cast_buffers()
+    aimdo.deinit()
 print("QWEN_WRITABLE_ALL_PASS", flush=True)  # noqa: T201

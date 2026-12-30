@@ -332,9 +332,9 @@ def lowvram_materialization_vram_bytes(geometry, *, function_count=0, has_lowvra
     return final_bytes * (1 + LOWVRAM_PATCH_ESTIMATE_MATH_FACTOR)
 
 
-def dynamic_weight_requires_force_load(module_bytes, structurally_required=False):
-    """Keep only tiny or structurally incompatible weights outside the VBAR."""
-    return structurally_required or module_bytes <= 16 * 1024
+def dynamic_weight_requires_force_load(module_bytes, structurally_required=False, *, writable=False):
+    """Writable caches need VBAR writeback even when a layer holds just a few bytes."""
+    return structurally_required or (not writable and module_bytes <= 16 * 1024)
 
 
 def extend_dynamic_vbar_block(block, allocation):
@@ -2463,18 +2463,15 @@ class ModelPatcherDynamic(ModelPatcher):
                     # buffer rotations and stalls, so keep only the tiny weights outside
                     # the VBAR. Large weights must remain evictable even when they appear
                     # to fit before the workflow's activation allocations are known.
-                    if module_mem > 16 * 1024 or self.model.comfy_writable:
+                    force_load = dynamic_weight_requires_force_load(module_mem, writable=self.model.comfy_writable)
+                    v_weight_size = 0
+                    if not force_load:
                         force_load, v_weight_size = setup_param(self, m, n, "weight")
                         force_load_bias, v_weight_bias = setup_param(self, m, n, "bias")
                         force_load = force_load or force_load_bias
                         v_weight_size += v_weight_bias
                         if force_load:
                             logging.info(f"Module {n} has resizing Lora - force loading")
-                    else:
-                        force_load = False
-                        v_weight_size = 0
-
-                    force_load = dynamic_weight_requires_force_load(module_mem, force_load)
 
                     if force_load:
                         if getattr(m, "_v", None) is not None:

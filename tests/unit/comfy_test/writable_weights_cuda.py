@@ -5,7 +5,7 @@ import sys
 from unittest.mock import patch
 
 os.environ.setdefault("PYTORCH_ALLOC_CONF", "backend:cudaMallocAsync")
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import torch
 import comfy_aimdo.control as aimdo
@@ -74,7 +74,8 @@ for fast in (False, True):
             global fault_count
             fault_count += 1
             if fault_count == 2:
-                raise RuntimeError("injected prefetch failure")
+                # RuntimeError from the allocator is recoverable via a temporary cast buffer.
+                raise ValueError("injected prefetch failure")
             return original_fault(*args)
         vbar.fault = fail_second_fault
         queue = model_prefetch.make_prefetch_queue([(model[0], model[1]), (model[2],)], device, {"prefetch_dynamic_vbars": True})
@@ -82,7 +83,7 @@ for fast in (False, True):
         try:
             model_prefetch.prefetch_queue_pop(queue, device, model[0])
             raise AssertionError("fault injection did not run")
-        except RuntimeError as error:
+        except ValueError as error:
             assert str(error) == "injected prefetch failure"
         finally:
             del vbar.fault
@@ -131,3 +132,7 @@ restored = torch.empty(17)
 assert memory_management.read_tensor_file_slice_into(state["weight"], restored)
 assert torch.equal(restored, source.cpu())
 file.close()
+
+model_management.reset_cast_buffers()
+del patcher, model
+aimdo.deinit()

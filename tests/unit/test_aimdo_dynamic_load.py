@@ -354,3 +354,23 @@ class TestPatchedWeightsStageTheirOwnSize(unittest.TestCase):
                 mock.patch("comfy.model_patcher.move_weight_functions", lambda m, device: 0):
             patcher.load(torch.device("cuda", 0))
         self.assertEqual(allocs, [mm.vram_aligned_size(model.lin.weight)])
+
+
+def test_tiny_writable_cache_stays_file_backed():
+    from comfy import utils
+    from comfy.model_patcher import ModelPatcherDynamic
+
+    device = torch.device("cuda", 0)
+    model = torch.nn.Sequential(ops.WritableWeight((13,), torch.uint8))
+    model.comfy_writable = True
+    state, backing = utils.create_safetensors(model.state_dict())
+    with backing:
+        model.load_state_dict(state, assign=True)
+        patcher = ModelPatcherDynamic(model, device, torch.device("cpu"))
+        vbar = mock.Mock()
+        vbar.alloc.side_effect = lambda size: (vbar, 0, size)
+        with mock.patch.object(patcher, "_vbar_get", return_value=vbar):
+            patcher.load(device)
+        vbar.alloc.assert_called_once_with(memory_management.vram_aligned_size(model[0].weight))
+        assert model[0].weight.is_meta
+        assert not patcher.backup

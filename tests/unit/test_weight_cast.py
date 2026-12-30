@@ -1506,3 +1506,22 @@ def test_windows_linear_lazy_load_zero_fills_out_in_weight_shape(monkeypatch):
     loaded.load_state_dict({"weight": torch.ones(2, 3), "bias": torch.zeros(2)}, strict=False)
     assert loaded.weight.shape == (2, 3)
     assert torch.equal(loaded.weight, torch.ones(2, 3))
+
+
+def test_native_prefetch_reads_writable_host_pin_after_eviction(monkeypatch):
+    from comfy import ops
+
+    layer = ops.WritableWeight((13,), torch.uint8, device="cpu")
+    layer.weight.zero_()
+    layer._pin_state = {"fast_disk": False}
+    layer._v = (object(), 0, 1024)
+    # The backing store is stale until the dirty host pin is flushed.
+    pin = torch.full((1024,), 37, dtype=torch.uint8)
+    layer._pins["weights-loaded"] = {"pin": pin, "registered": True, "dirty": True}
+    monkeypatch.setattr(ops.comfy_aimdo.model_vbar, "vbar_fault", lambda _: None)
+    monkeypatch.setattr(ops.comfy_aimdo.model_vbar, "vbar_unpin", lambda _: None)
+    monkeypatch.setattr(ops.model_management, "get_offload_stream", lambda _: None)
+    device = torch.device("cpu")
+    ops.cast_modules_with_vbar([layer], None, device, None, False)
+    value, _ = ops.resolve_cast_module_with_vbar(layer, torch.uint8, device, None, None, False)
+    assert torch.equal(value, pin[:13])
