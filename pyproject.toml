@@ -1,6 +1,6 @@
 [project]
 name = "comfyui"
-version = "0.50.0.3"
+version = "0.50.0.4"
 description = "An installable version of ComfyUI"
 readme = "README.md"
 authors = [
