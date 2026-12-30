@@ -381,10 +381,18 @@ class Flux3PromptUpsampler(io.ComfyNode):
     @classmethod
     def execute(cls, clip, prompt, images: io.Autogrow.Type = None, max_length=3584) -> io.NodeOutput:
         from comfy.ldm.flux3 import pup
+        from comfy.quant_ops import QuantizedTensor
+        from comfy.text_encoders.llama import generate_dtype
 
         ordered = sorted(images or {}, key=lambda key: int(key.removeprefix("image")))
         frames = [frame for key in ordered if images[key] is not None for frame in images[key]]
         system, request, refs, locked = pup.prepare(prompt, frames)
+        # Match Qwen's generation dtype without changing the shared CLIP. Packed vision
+        # weights need the loader's original staging layout for their scales and biases.
+        if clip.is_dynamic() and not any(isinstance(p, QuantizedTensor) for p in clip.cond_stage_model.parameters()):
+            dtype = generate_dtype(clip.patcher.load_device)
+            clip = clip.clone()
+            clip.patcher.set_model_compute_dtype(dtype)
         tokens = clip.tokenize(request, images=refs, system_prompt=system, thinking=False)
         text = _generate_text(
             clip, tokens, cls.hidden.unique_id if cls.hidden else None,

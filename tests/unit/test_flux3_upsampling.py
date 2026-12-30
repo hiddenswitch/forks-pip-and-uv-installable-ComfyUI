@@ -24,6 +24,7 @@ def test_flux3_system_prompts_match_bfl():
 @pytest.mark.parametrize("layout", [False, True])
 def test_flux3_prompt_modes(edit, layout):
     clip = Mock()
+    clip.is_dynamic.return_value = False
     clip.tokenize.return_value = {"tokens": []}
     clip.decode.return_value = ' A <lamp> on the desk. [{"id":"lamp","bbox":[9,9,950,970],"desc":"brass"}]' if layout else " A lamp. "
     images = {"image1": torch.ones(1, 64, 96, 3), "image0": torch.zeros(1, 64, 96, 3)} if edit else None
@@ -49,6 +50,34 @@ def test_flux3_prompt_modes(edit, layout):
         assert text == 'A <lamp> on the desk. ' + json.dumps([{**row, "desc": "brass"}])
     else:
         assert text == "A lamp."
+    clip.clone.assert_not_called()
+
+
+def test_flux3_dynamic_staging_uses_generation_dtype_on_a_clone(monkeypatch):
+    clip = Mock()
+    clip.is_dynamic.return_value = True
+    clip.cond_stage_model.parameters.return_value = iter([torch.nn.Parameter(torch.ones(1, dtype=torch.bfloat16))])
+    clip.patcher.load_device = torch.device("cuda:1")
+    clip.clone.return_value.decode.return_value = "A lamp."
+    select_dtype = Mock(return_value=torch.bfloat16)
+    monkeypatch.setattr("comfy.text_encoders.llama.generate_dtype", select_dtype)
+    assert Flux3PromptUpsampler.execute(clip, "lamp").result == ("A lamp.",)
+    select_dtype.assert_called_once_with(clip.patcher.load_device)
+    clip.clone.return_value.patcher.set_model_compute_dtype.assert_called_once_with(torch.bfloat16)
+    clip.patcher.set_model_compute_dtype.assert_not_called()
+
+
+def test_flux3_quantized_vision_keeps_native_staging():
+    from comfy.quant_ops import QuantizedTensor
+
+    clip = Mock()
+    clip.is_dynamic.return_value = True
+    clip.cond_stage_model.parameters.return_value = iter([torch.ones(1), Mock(spec=QuantizedTensor)])
+    clip.decode.return_value = "A lamp."
+    images = {"image0": torch.zeros(1, 64, 64, 3)}
+    assert Flux3PromptUpsampler.execute(clip, "lamp", images=images).result == ("A lamp.",)
+    clip.clone.assert_not_called()
+    clip.patcher.set_model_compute_dtype.assert_not_called()
 
 
 def test_flux3_layout_preserves_locked_ids_and_quoted_brackets():
@@ -85,6 +114,7 @@ def test_flux3_reference_overrides_preserve_custom_wiring():
 
 def test_flux3_empty_caption_is_an_error():
     clip = Mock()
+    clip.is_dynamic.return_value = False
     clip.decode.return_value = " "
     with pytest.raises(RuntimeError, match="empty"):
         Flux3PromptUpsampler.execute(clip, "test")
