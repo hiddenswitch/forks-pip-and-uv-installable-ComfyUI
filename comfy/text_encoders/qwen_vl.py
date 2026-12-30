@@ -6,7 +6,11 @@ import math
 from ..ldm.modules.attention import optimized_attention_for_device
 
 
-def smart_resize(height, width, factor, min_pixels, max_pixels):
+IMAGE_MIN_PIXELS = 3136
+IMAGE_MAX_PIXELS = 12845056
+
+
+def smart_resize(height, width, factor, min_pixels=IMAGE_MIN_PIXELS, max_pixels=IMAGE_MAX_PIXELS):
     # the Qwen2-VL processor's target size: multiples of factor, pixel count within [min_pixels, max_pixels]
     h_bar = round(height / factor) * factor
     w_bar = round(width / factor) * factor
@@ -29,8 +33,8 @@ def resize_8bit(image, height, width):
 
 def process_qwen2vl_images(
     images: torch.Tensor,
-    min_pixels: int = 3136,
-    max_pixels: int = 12845056,
+    min_pixels: int = IMAGE_MIN_PIXELS,
+    max_pixels: int = IMAGE_MAX_PIXELS,
     patch_size: int = 14,
     temporal_patch_size: int = 2,
     merge_size: int = 2,

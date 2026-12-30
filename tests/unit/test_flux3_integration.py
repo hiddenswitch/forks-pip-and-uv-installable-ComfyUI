@@ -3,7 +3,8 @@ import torch
 from comfy import model_detection, supported_models
 from comfy.model_downloader import KNOWN_UNET_MODELS
 from comfy.nodes.base_nodes import CLIPLoader
-from comfy.text_encoders.flux import Flux3Tokenizer
+from comfy.text_encoders.flux import Flux3Qwen3VL, Flux3Tokenizer
+from comfy.text_encoders.qwen_vl import process_qwen2vl_images
 
 
 def test_flux3_detection_and_packaged_text_encoder():
@@ -42,3 +43,38 @@ def test_flux3_template_models_are_discoverable():
                  'qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors'):
         assert files[name].repo_id == 'black-forest-labs/flux-3-image-klein-comfy'
         assert files[name].revision == '5c9b714851dc072b04a23ef6d2d36421f5ccb3a0'
+
+
+def test_flux3_padding_counts_the_expanded_vision_grid():
+    tokenizer = Flux3Tokenizer()
+    images = [torch.zeros(1, 33, 31, 3), torch.zeros(1, 137, 519, 3)]
+    for references in ([], images[:1], images):
+        tokens = tokenizer.tokenize_with_weights("blue sky", images=references, return_word_ids=True)
+        batch, = tokens[tokenizer.clip_name]
+        assert sum(isinstance(t[0], dict) for t in batch) == len(references)
+        patches = sum(process_qwen2vl_images(image, patch_size=16)[0].shape[0] // 4 for image in references)
+        assert (len(batch) - len(references) + patches) % 80 == 0
+        assert batch[-1] == (151643, 1.0, 0)
+        assert sum(t[0] == 151643 for t in batch) < 80
+
+
+def test_flux3_image_positions_and_deepstack_survive_right_padding():
+    encoder = Flux3Qwen3VL.__new__(Flux3Qwen3VL)
+    torch.nn.Module.__init__(encoder)
+    encoder.model = lambda input_ids, **kwargs: kwargs
+    mask = torch.tensor([[1] * 11 + [0, 0]])
+    embeds = torch.zeros(1, 13, 8)
+    layer = torch.ones(6, 8)
+    info = [{"type": "image", "index": 2, "size": 6,
+             "extra": {"grid": torch.tensor([[1, 4, 6]]), "deepstack": [layer]}}]
+    result = encoder(None, attention_mask=mask, embeds=embeds, embeds_info=info)
+    assert result["position_ids"].tolist() == [
+        [0, 1, 2, 2, 2, 2, 2, 2, 5, 6, 7, 1, 1],
+        [0, 1, 2, 2, 2, 3, 3, 3, 5, 6, 7, 1, 1],
+        [0, 1, 2, 3, 4, 2, 3, 4, 5, 6, 7, 1, 1],
+    ]
+    assert result["visual_pos_masks"].nonzero()[:, 1].tolist() == list(range(2, 8))
+    assert result["deepstack_embeds"][0] is layer
+    text = encoder(None, attention_mask=mask, embeds=embeds)
+    assert text["position_ids"].tolist() == [list(range(11)) + [1, 1]]
+    assert text["visual_pos_masks"] is None

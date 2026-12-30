@@ -2404,7 +2404,7 @@ def load_text_encoder_state_dicts(state_dicts=[], embedding_directory=None, clip
                 clip_data[0] = utils.state_dict_prefix_replace(clip_data[0], {"model.language_model.": "model.", "model.visual.": "visual.", "lm_head.": "model.lm_head."})
                 clip_target.clip = krea2.te(**llama_detect(clip_data))
                 clip_target.tokenizer = krea2.Krea2Tokenizer
-            elif clip_type == CLIPType.FLUX3 and te_model == TEModel.QWEN3VL_4B:  # FLUX.3: Qwen3-VL-4B text only, 8-layer tap -> 20480.
+            elif clip_type == CLIPType.FLUX3 and te_model == TEModel.QWEN3VL_4B:  # FLUX.3: Qwen3-VL-4B, 8-layer tap -> 20480.
                 clip_data[0] = utils.state_dict_prefix_replace(clip_data[0], {"model.language_model.": "model.", "model.visual.": "visual.", "lm_head.": "model.lm_head."})
                 clip_target.clip = flux.flux3_te(**llama_detect(clip_data))
                 clip_target.tokenizer = flux.Flux3Tokenizer

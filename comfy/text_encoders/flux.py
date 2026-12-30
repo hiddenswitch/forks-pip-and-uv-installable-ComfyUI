@@ -1,5 +1,5 @@
 import copy
-from . import qwen3vl
+from . import qwen3vl, qwen_vl
 from .bpe_tokenizer import from_tekken_json
 
 import torch
@@ -278,21 +278,36 @@ class Flux3Tokenizer(qwen3vl.Qwen3VLTokenizer):
         super().__init__(embedding_directory=embedding_directory, tokenizer_data=tokenizer_data, model_type="qwen3vl_4b")
 
     def tokenize_with_weights(self, text, return_word_ids=False, **kwargs):
-        # instruct template, right padded to a multiple of 80 tokens
+        # Each image placeholder expands into a merged patch grid before right padding.
         tokens = super().tokenize_with_weights(text, return_word_ids=return_word_ids, **kwargs)
         pad = (151643, 1.0, 0) if return_word_ids else (151643, 1.0)
+        vision = qwen3vl.QWEN3VL_VISION_COMMON
+        factor = vision["patch_size"] * vision["spatial_merge_size"]
         for batch in tokens[self.clip_name]:
-            batch.extend([pad] * (-len(batch) % 80))
+            length = len(batch)
+            for token, *_ in batch:
+                if isinstance(token, dict) and token.get("type") == "image":
+                    height, width = qwen_vl.smart_resize(*token["data"].shape[1:3], factor)
+                    length += (height // factor) * (width // factor) - 1
+            batch.extend([pad] * (-length % 80))
         return tokens
 
 class Flux3Qwen3VL(qwen3vl.Qwen3VL):
     model_type = "qwen3vl_4b"
 
-    def forward(self, input_ids, attention_mask=None, **kwargs):
-        if attention_mask is not None:
-            # transformers 4.57, which the reference pins, puts the padding at rope position 1; the DiT attends to it
-            kwargs["position_ids"] = (attention_mask.cumsum(-1) - 1).masked_fill(attention_mask == 0, 1)
-        return super().forward(input_ids, attention_mask=attention_mask, **kwargs)
+    def forward(self, input_ids, attention_mask=None, embeds=None, embeds_info=(), **kwargs):
+        if attention_mask is not None and kwargs.get("position_ids") is None:
+            positions = None
+            if embeds is not None and embeds_info:
+                positions, kwargs["visual_pos_masks"], kwargs["deepstack_embeds"] = self.build_image_inputs(embeds, embeds_info)
+            # The DiT attends to padding. Match the reference's RoPE position 1 on every axis.
+            if positions is None:
+                positions = attention_mask.cumsum(-1) - 1
+                padding = attention_mask == 0
+            else:
+                padding = attention_mask[0] == 0
+            kwargs["position_ids"] = positions.masked_fill(padding, 1)
+        return super().forward(input_ids, attention_mask=attention_mask, embeds=embeds, embeds_info=embeds_info, **kwargs)
 
 class Flux3Qwen3VLModel(sd1_clip.SDClipModel):
     def __init__(self, device="cpu", dtype=None, model_options={}, textmodel_json_config=None):
