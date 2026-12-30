@@ -663,7 +663,7 @@ class SDTokenizer:
             sd_tokenizer.inv_vocab = dict(self.inv_vocab)
             return sd_tokenizer
         # correctly copy additional vocab
-        sd_tokenizer.tokenizer = self.tokenizer_class.from_pretrained(self.tokenizer_path, legacy=True)
+        sd_tokenizer.tokenizer = self.tokenizer_class.from_pretrained(self.tokenizer_path, **self.tokenizer_args)
         sd_tokenizer.add_tokens(sd_tokenizer.additional_tokens)
         return sd_tokenizer
 

@@ -74,7 +74,7 @@ def test_installed_music_catalog():
     from comfy.cmd.workflow_templates import _templates_from_package, resolve_template
 
     paths = set(STUDIO.parent.glob("*.json")) | set(STUDIO.glob("[0-9]*.json"))
-    templates = [t for t in _templates_from_package() if t.source == "builtin"]
+    templates = [t for t in _templates_from_package() if t.source == "builtin" and t.media_type == "audio"]
     assert {Path(t.path) for t in templates} == paths
     assert len({t.template_id for t in templates}) == len(paths) >= 53
     assert Path(resolve_template("studio-01")).parent == STUDIO

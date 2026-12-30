@@ -1,4 +1,3 @@
-import importlib.resources
 import importlib.util
 import json
 
@@ -28,20 +27,12 @@ from comfy.component_model.prompt_utils import (
 from tests.inference import workflows
 
 
-def _all_workflow_files():
-    return {
-        f.name: f
-        for f in importlib.resources.files(workflows).iterdir()
-        if f.is_file() and f.name.endswith(".json")
-    }
-
-
 def _load_workflow(workflow_file) -> dict:
     return json.loads(workflow_file.read_text(encoding="utf8"))
 
 
 class TestFindPositiveTextEncoder:
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_finds_positive_in_all_workflows(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         has_text_encode = any(
@@ -59,7 +50,7 @@ class TestFindPositiveTextEncoder:
 
 
 class TestReplacePromptText:
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_in_all_workflows(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         has_text_encode = any(
@@ -80,7 +71,7 @@ class TestReplacePromptText:
             if field in result[node_id]["inputs"]:
                 assert result[node_id]["inputs"][field] == replacement
 
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_does_not_mutate_original(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         has_text_encode = any(
@@ -316,7 +307,7 @@ class TestReplacePromptTextSpecific:
 
 
 class TestReplaceSteps:
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_steps_in_all_workflows(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         has_steps = any(
@@ -331,7 +322,7 @@ class TestReplaceSteps:
         for nid in find_steps_nodes(prompt):
             assert result[nid]["inputs"]["steps"] == 42
 
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_steps_does_not_mutate_original(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         has_steps = any(
@@ -405,7 +396,7 @@ class TestReplaceStepsSpecific:
 
 
 class TestReplaceSeed:
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_seed_in_all_workflows(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         pairs = find_seed_nodes(prompt)
@@ -416,7 +407,7 @@ class TestReplaceSeed:
         for nid, field in pairs:
             assert result[nid]["inputs"][field] == 42
 
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_seed_does_not_mutate_original(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         if not find_seed_nodes(prompt):
@@ -505,7 +496,7 @@ def test_replace_sampler_updates_sampler_select_nodes():
 
 
 class TestReplaceImages:
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_images_in_all_workflows(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         has_images = any(
@@ -524,7 +515,7 @@ class TestReplaceImages:
             assert node["class_type"] in ("LoadImageFromURL", "ImageRequestParameter")
             assert node["inputs"]["value"] == test_uri
 
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_images_does_not_mutate_original(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         has_images = any(
@@ -629,7 +620,7 @@ class TestReplaceImagesSpecific:
 
 
 class TestFindNegativeTextEncoder:
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_finds_negative_in_workflows_with_negative_input(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         has_negative_input = any(
@@ -653,7 +644,7 @@ class TestFindNegativeTextEncoder:
 
 
 class TestReplaceNegativePromptText:
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_negative_in_all_workflows(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         if find_negative_text_encoder(prompt) is None:
@@ -670,7 +661,7 @@ class TestReplaceNegativePromptText:
             if field in result[node_id]["inputs"]:
                 assert result[node_id]["inputs"][field] == replacement
 
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_replace_negative_does_not_mutate_original(self, workflow_name, workflow_file):
         prompt = _load_workflow(workflow_file)
         if find_negative_text_encoder(prompt) is None:

@@ -24,6 +24,7 @@ _TEXT_ENCODE_FIELDS: dict[str, list[str]] = {
     "OneShotInstructTokenize": ["prompt"],
     "TransformersTranslationTokenize": ["prompt"],
     "TransformersTokenize": ["prompt"],
+    "Magi2ImageToVideo": ["prompt"],
     "MiniMaxH3ImageToVideo": ["prompt"],
     "MiniMaxH3ReferenceToVideo": ["prompt"],
 }
@@ -92,6 +93,8 @@ _DENOISE_CLASS_TYPES = frozenset({
 
 _LATENT_SIZE_CLASS_TYPES = frozenset({
     "EmptyLatentImage",
+    "EmptyMagi2Latent",
+    "Magi2ImageToVideo",
     "EmptySD3LatentImage",
     "EmptyFlux2LatentImage",
     "EmptyHunyuanImageLatent",
@@ -357,9 +360,9 @@ def _replace_media(
 ) -> dict:
     """Generic replacement for image / video / audio loading nodes.
 
-    Filesystem loaders (``LoadImage``, ``LoadVideo``, ``LoadAudio``) are
-    converted to their ``*FromURL`` counterparts.  Nodes that already accept
-    a ``value`` input simply have it updated.
+    Keep local images under LoadImage's input-directory checks. Use URL
+    loaders for remote media and data URIs. Nodes that already accept a
+    ``value`` input simply have it updated.
     """
     node_ids = _find_media_nodes(prompt, class_types)
     if not node_ids or not values:
@@ -371,7 +374,9 @@ def _replace_media(
         node = prompt[nid]
         class_type = node["class_type"]
         url_class = _MEDIA_LOADER_TO_URL.get(class_type)
-        if url_class is not None:
+        if class_type == "LoadImage" and "://" not in values[i] and not values[i].lower().startswith("data:"):
+            node["inputs"]["image"] = values[i]
+        elif url_class is not None:
             node["class_type"] = url_class
             node["inputs"] = {"value": values[i]}
             node.pop("_meta", None)

@@ -67,6 +67,10 @@ class FastTokenizer:
     def added_tokens_decoder(self):
         return self.tokenizer.added_tokens if TOKENIZERS_V1 else self.tokenizer.get_added_tokens_decoder()
 
+    def prepend_pre_tokenizer(self, pre_tokenizer):
+        self._builder.pre_tokenizer = pre_tokenizers.Sequence([pre_tokenizer, self._builder.pre_tokenizer])
+        self.tokenizer = compile_tokenizer(self._builder)
+
     def add_tokens(self, tokens):
         count = self._builder.add_tokens(tokens)
         self.tokenizer = compile_tokenizer(self._builder)

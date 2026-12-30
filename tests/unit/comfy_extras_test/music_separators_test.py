@@ -113,6 +113,21 @@ def test_fission_networks(tmp_path, monkeypatch, cpu, variant):
     torch.testing.assert_close(vocals.separate(mix, 48000)["vocals"], tracks["vocals"])
 
 
+@pytest.mark.parametrize("precision", ["fp16", "fp32"])
+def test_melband_direct_exports(tmp_path, monkeypatch, cpu, precision):
+    def tiny(mel, outputs):
+        return RoFormer(mel, outputs, width=8, depth=1, heads=1)
+
+    monkeypatch.setattr(rp, "RoFormer", tiny)
+    path = tmp_path / f"MelBandRoformer_{precision}.safetensors"
+    state = weights(tiny(True, 1))
+    if precision == "fp16":
+        state = {name: tensor.half() for name, tensor in state.items()}
+    save_file(state, path)
+    model = rp.RoFormerSeparator.load(str(path), 2)
+    assert model.stems == ("vocals", "instrumental")
+
+
 @pytest.mark.parametrize("mel,count", [(False, 1), (True, 2)])
 @torch.inference_mode()
 def test_roformer_windows(tmp_path, monkeypatch, cpu, mel, count):

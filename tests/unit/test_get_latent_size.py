@@ -40,3 +40,35 @@ def test_get_latent_size_reports_to_execution_server(node_class, shape, expected
         out = node.execute({"samples": torch.zeros(shape)})
     assert out.result == expected
     assert server.texts == [(text, "7")]
+
+
+@pytest.mark.parametrize("shape", [(2, 8, 12), (2, 8, 12, 3)])
+def test_image_and_mask_size_reports_to_execution_server(shape):
+    from comfy_extras.nodes.nodes_images import GetImageSize, ImageFlip
+    from comfy_extras.nodes.nodes_morphology import Morphology
+
+    image = torch.zeros(shape)
+    image[:, 2, 3] = 1
+    assert GetImageSize.execute(image).result == (12, 8, 2)
+    server = _RecordingServer()
+    node = GetImageSize.PREPARE_CLASS_CLONE({"hidden_inputs": {IO.Hidden.unique_id: "9"}})
+    with context_execute_prompt(server, "prompt", ProgressRegistryStub()):
+        assert node.execute(image).result == (12, 8, 2)
+    assert server.texts == [("width: 12, height: 8\n batch size: 2", "9")]
+    assert torch.equal(ImageFlip.execute(image, "x-axis: vertically").result[0], image.flip(1))
+    expected = torch.zeros_like(image)
+    expected[:, 1:4, 2:5] = 1
+    torch.testing.assert_close(Morphology.execute(image, "dilate", 3).result[0].cpu(), expected)
+
+
+def test_lanczos_single_column_preserves_rows_and_alpha():
+    from comfy.utils import lanczos
+
+    rgba = torch.zeros(1, 4, 4, 2)
+    rgba[:, 0, :, 0] = 1
+    rgba[:, 1, :, 1] = torch.linspace(0, 1, 4)
+    rgba[:, 3, :, 1] = 1
+    resized = lanczos(rgba, 1, 4)
+    assert resized.shape == (1, 4, 4, 1)
+    assert not resized[:, 0].any()
+    assert resized[0, 1, -1, 0] > resized[0, 1, 0, 0]

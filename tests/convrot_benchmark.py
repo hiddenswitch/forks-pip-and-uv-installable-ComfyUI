@@ -276,6 +276,7 @@ SUITE: list[dict[str, Any]] = [
         "expected_video": (896, 512, 125, 12.5),
         "expected_audio_rate": 44100,
         "label": "MAGI-2 Preview 114B MoE (Video+Audio)",
+        "workflow_dir": "comfy/ldm/magi2/workflows",
         "workflow": "magi2-t2va-0.json",
         "generation_args": "896×512, 125 frames at 12.5 fps + stereo audio, 2 steps (uni_pc_flow / flow_unipc)",
         "overrides": {
@@ -288,6 +289,7 @@ SUITE: list[dict[str, Any]] = [
         "expected_video": (1920, 1088, 249, 25),
         "expected_audio_rate": 44100,
         "label": "MAGI-2 Preview + Refiner (1088p)",
+        "workflow_dir": "comfy/ldm/magi2/workflows",
         "workflow": "magi2-i2va-refiner-0.json",
         "generation_args": "896×512, 125 frames at 12.5 fps -> 1920×1088, 249 frames at 25 fps + audio, 2+2 steps (uni_pc_flow / flow_unipc)",
         "overrides": {
@@ -536,7 +538,7 @@ def parse_trace_phases(trace_path: Path) -> dict[str, Any]:
 
 
 def prepare_workflow(spec: dict[str, Any], repo_root: Path) -> tuple[dict[str, Any], list[str]]:
-    wf_path = repo_root / "tests" / "inference" / "workflows" / spec["workflow"]
+    wf_path = repo_root / spec.get("workflow_dir", "tests/inference/workflows") / spec["workflow"]
     workflow = json.loads(wf_path.read_text(encoding="utf-8"))
     workflow = copy.deepcopy(workflow)
     src_img = repo_root / "tests" / "custom_nodes" / "test_data" / "president_official_portrait_hires2-1-1024x1024.jpg"
@@ -552,7 +554,7 @@ def prepare_workflow(spec: dict[str, Any], repo_root: Path) -> tuple[dict[str, A
             if isinstance(val, str) and val.startswith(("http://", "https://", "pkg://tests.custom_nodes.test_data/")):
                 node["inputs"]["value"] = local_img
             img_val = node["inputs"].get("image")
-            if isinstance(img_val, str) and img_val.startswith("pkg://tests.custom_nodes.test_data/"):
+            if isinstance(img_val, str) and (img_val == "reference.png" or img_val.startswith("pkg://tests.custom_nodes.test_data/")):
                 node["inputs"]["image"] = src_img.name
 
     for node_id, node in spec.get("additional_nodes", {}).items():

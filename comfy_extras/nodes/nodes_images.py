@@ -912,12 +912,12 @@ class GetImageSize(IO.ComfyNode):
     def define_schema(cls):
         return IO.Schema(
             node_id="GetImageSize",
-            search_aliases=["dimensions", "resolution", "image info"],
-            display_name="Get Image Size",
-            description="Returns the width, height, and batch size of the image.",
+            search_aliases=["dimensions", "resolution", "image info", "get mask size"],
+            display_name="Get Image/Mask Size",
+            description="Returns the width, height, and batch size of the image or mask.",
             category="image",
             inputs=[
-                IO.Image.Input("image"),
+                IO.MultiType.Input("image", [IO.Image, IO.Mask], display_name="image or mask"),
             ],
             outputs=[
                 IO.Int.Output(display_name="width"),
@@ -933,6 +933,8 @@ class GetImageSize(IO.ComfyNode):
         width = image.shape[2]
         batch_size = image.shape[0]
 
+        if unique_id is None and cls.hidden is not None:
+            unique_id = cls.hidden.unique_id
         if unique_id:
             server = current_execution_context().server
             server.send_progress_text(f"width: {width}, height: {height}\n batch size: {batch_size}", unique_id)
@@ -1016,16 +1018,17 @@ class ImageRotate(IO.ComfyNode):
 class ImageFlip(IO.ComfyNode):
     @classmethod
     def define_schema(cls):
+        template = IO.MatchType.Template("input_type", [IO.Image, IO.Mask])
         return IO.Schema(
             node_id="ImageFlip",
-            search_aliases=["mirror", "reflect"],
-            display_name="Flip Image",
+            search_aliases=["mirror", "reflect", "flip mask"],
+            display_name="Flip Image/Mask",
             category="image/transform",
             inputs=[
-                IO.Image.Input("image"),
+                IO.MatchType.Input("image", template=template, display_name="image or mask"),
                 IO.Combo.Input("flip_method", options=["x-axis: vertically", "y-axis: horizontally"]),
             ],
-            outputs=[IO.Image.Output()],
+            outputs=[IO.MatchType.Output(template=template, display_name="flipped")],
         )
 
     @classmethod

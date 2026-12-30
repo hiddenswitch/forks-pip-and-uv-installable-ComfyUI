@@ -213,7 +213,8 @@ def test_failure_after_the_database_opened_doesnt_suggest_deleting_it(db_path, c
 @pytest.mark.parametrize(
     "url", ["postgresql://user:secret@localhost/comfy", "sqlite:relative.db", "sqlite://user:secret@host/x.db"]
 )
-def test_database_url_that_is_not_sqlite_file_url(monkeypatch, db_path, caplog, url):
+def test_database_url_that_is_not_sqlite_file_url(monkeypatch, db_path, caplog, url, tmp_path):
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setitem(current_execution_context().configuration, "database_url", url)
 
     error = _startup_error(caplog, kind="unsupported_url", level=logging.DEBUG)

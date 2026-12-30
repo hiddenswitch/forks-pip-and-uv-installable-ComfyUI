@@ -39,6 +39,14 @@ _STEM_FISSION = partial(HuggingFile, "facebook/stem-fission", revision="ae009a93
 _T5_BASE = partial(HuggingFile, "google-t5/t5-base", revision="a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1")
 _WHISPER_SMALL = partial(HuggingFile, "openai/whisper-small", revision="973afd24965f72e36ca33b3055d56a652f456b4d")
 
+MELBAND_FP16 = HuggingFile(
+    "Kijai/MelBandRoFormer_comfy",
+    "MelBandRoformer_fp16.safetensors",
+    revision="7dc5fa7824f1f3089a5c4b130d767004ccc1ed12",
+    size=456479072,
+    alternate_filenames=("MelRoFormer/MelBandRoformer_fp16.safetensors", "MelBandRoFormer/MelBandRoformer_fp16.safetensors"),
+)
+
 AUDIO_MODELS = (
     ConvertedFile(
         "stem-fission-v1-Large.safetensors",
@@ -422,9 +430,11 @@ AUDIO_MODELS = (
         revision="8809fdfbed2affa7ade94a7059e746e3880720e7",
         size=5465642136,
     ),
+    MELBAND_FP16,
     HuggingFile(
         "denisbalon/melbandroformer-fp32.safetensors",
         "MelBandRoformer_fp32.safetensors",
+        alternate_filenames=("MelBandRoFormer/MelBandRoformer_fp32.safetensors",),
         revision="420e7970f8f03716453952ba6a9bc179f0318651",
         size=912885656,
     ),

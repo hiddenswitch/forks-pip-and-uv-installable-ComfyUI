@@ -62,14 +62,15 @@ def test_gfx1102_builds_routing_metadata_on_cpu(monkeypatch):
     probs = torch.arange(indices.numel()).reshape_as(indices).float()
     expected = _sort_routed_tokens(probs, indices, 3, 3, 2)
     gpu_probs, gpu_indices = probs.cuda(), indices.cuda()
-    native_getitem = torch.Tensor.__getitem__
+    native_arange = torch.arange
 
-    def missing_index_kernel(tensor, index):
-        if tensor.is_cuda and isinstance(index, torch.Tensor):
-            raise model_management.ACCELERATOR_ERROR("no kernel image is available for execution on the device")
-        return native_getitem(tensor, index)
+    # Patching Tensor.__getitem__ changes its C sequence slots even after pytest
+    # restores the method. Check where the routing indices are created instead.
+    def host_arange(*args, **kwargs):
+        assert kwargs["device"].type == "cpu"
+        return native_arange(*args, **kwargs)
 
-    monkeypatch.setattr(torch.Tensor, "__getitem__", missing_index_kernel)
+    monkeypatch.setattr(torch, "arange", host_arange)
     monkeypatch.setattr(model_management, "is_amd", lambda: True)
     monkeypatch.setattr(torch.cuda, "get_device_properties", lambda _: SimpleNamespace(gcnArchName="gfx1102:xnack-"))
     actual = _sort_routed_tokens(gpu_probs, gpu_indices, 3, 3, 2)

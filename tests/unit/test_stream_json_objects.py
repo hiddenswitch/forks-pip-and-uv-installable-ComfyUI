@@ -33,14 +33,6 @@ def _assert_no_decimals(obj):
         assert not isinstance(obj, Decimal), f"Decimal value found: {obj}"
 
 
-def _all_workflow_files():
-    return {
-        f.name: f
-        for f in importlib.resources.files(workflows).iterdir()
-        if f.is_file() and f.name.endswith(".json")
-    }
-
-
 class TestStreamJsonObjectsFile:
     def test_workflow_file_no_decimals(self):
         results = asyncio.run(_collect(WORKFLOW_PATH))
@@ -171,7 +163,7 @@ class TestPromptValidateWorkflow:
         assert validated["1"]["inputs"]["values"] == (1, "two", False, None)
         assert validated["1"]["inputs"]["linked"] == ("2", 0)
 
-    @pytest.mark.parametrize("workflow_name, workflow_file", _all_workflow_files().items())
+    @pytest.mark.parametrize("workflow_name, workflow_file", workflows.all_workflow_files().items())
     def test_prompt_validate_all_workflows(self, workflow_name, workflow_file):
         """Prompt.validate should succeed on every bundled workflow JSON file."""
         workflow = json.loads(workflow_file.read_text(encoding="utf8"))

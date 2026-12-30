@@ -20,7 +20,7 @@ python -m comfy.studio.conversion.convert_stem_fission /path/to/weights roformer
 | roformer_karaoke | [mel_band_roformer_karaoke_becruily.ckpt](https://huggingface.co/becruily/mel-band-roformer-karaoke/tree/e72a04155780f42da902736369f19bfded189fe8) | lead_vocals, backing |
 | roformer_dereverb | [dereverb_mel_band_roformer_anvuew_sdr_19.1729.ckpt](https://huggingface.co/anvuew/dereverb_mel_band_roformer/tree/cef05ad2b5b3145ea5c149d3ad5d1f8439b34d06) | dry, reverb by subtraction |
 
-The converter checks SHA-256 before loading. The [Kimberley Jensen FP32 export](https://huggingface.co/denisbalon/melbandroformer-fp32.safetensors/tree/420e7970f8f03716453952ba6a9bc179f0318651) works directly as `MelBandRoformer_fp32.safetensors` and predicts vocals. Its instrumental is the residual. Checkpoint terms vary and are unspecified where the source supplies no license.
+The converter checks SHA-256 before loading. The [Kijai FP16 export](https://huggingface.co/Kijai/MelBandRoFormer_comfy/tree/7dc5fa7824f1f3089a5c4b130d767004ccc1ed12) and the [Kimberley Jensen FP32 export](https://huggingface.co/denisbalon/melbandroformer-fp32.safetensors/tree/420e7970f8f03716453952ba6a9bc179f0318651) load directly from `audio_encoders` as `MelBandRoformer_fp16.safetensors` and `MelBandRoformer_fp32.safetensors`. Both predict vocals and use the residual for the instrumental stem. Checkpoint terms vary and are unspecified where the source supplies no license.
 
 ## Audio behavior
 

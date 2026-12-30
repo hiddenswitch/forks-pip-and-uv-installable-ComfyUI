@@ -43,9 +43,9 @@
     }
   },
   "9": {
-    "class_type": "LoadImageFromURL",
+    "class_type": "LoadImage",
     "inputs": {
-      "value": "https://raw.githubusercontent.com/comfyanonymous/ComfyUI_examples/master/chroma/fennec_girl_sing.png"
+      "image": "reference.png"
     }
   },
   "5": {
@@ -55,7 +55,7 @@
         "2",
         0
       ],
-      "prompt": "The fennec girl lifts the microphone, sings a short bright melody and smiles at the camera. A soft acoustic guitar accompanies her, the audience claps at the end.",
+      "prompt": "The camera slowly moves closer to the subject. Subtle motion in the background, with gentle ambient sound.",
       "negative": [
         "6",
         0

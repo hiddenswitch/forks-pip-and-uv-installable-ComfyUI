@@ -170,8 +170,7 @@ def normalize_prompt(prompt):
 
 
 def _isolate_cjk(tokenizer):
-    tokenizer.backend_tokenizer.pre_tokenizer = pre_tokenizers.Sequence(
-        [pre_tokenizers.Split(pattern=Regex(_CJK), behavior="isolated"), tokenizer.backend_tokenizer.pre_tokenizer])
+    tokenizer.prepend_pre_tokenizer(pre_tokenizers.Split(pattern=Regex(_CJK), behavior="isolated"))
 
 
 class Magi2SDTokenizer(qwen35.Qwen35Tokenizer):
@@ -181,14 +180,13 @@ class Magi2SDTokenizer(qwen35.Qwen35Tokenizer):
 
     def clone(self):
         tokenizer = super().clone()
-        _isolate_cjk(tokenizer.tokenizer)
+        # Embedded tokenizers are deep-copied with their pre-tokenizer already configured.
+        if "tokenizer_object" not in self.tokenizer_args:
+            _isolate_cjk(tokenizer.tokenizer)
         return tokenizer
 
-    def _encode(self, text, **kwargs):
-        return self.tokenizer([normalize_prompt(text)], max_length=MAX_TOKENS, truncation=True, **kwargs)
-
     def tokenize_with_weights(self, text, return_word_ids=False, **kwargs):
-        ids = self._encode(text)["input_ids"][0] or [self.pad_token]
+        ids = self.tokenizer.tokenizer.encode(normalize_prompt(text)).ids[:MAX_TOKENS] or [self.pad_token]
         return [[(token, 1.0, index + 1) if return_word_ids else (token, 1.0) for index, token in enumerate(ids)]]
 
     def token_indices(self, text, target):
@@ -198,7 +196,7 @@ class Magi2SDTokenizer(qwen35.Qwen35Tokenizer):
         if start < 0:
             return []
         end = start + len(target)
-        offsets = self._encode(text, return_offsets_mapping=True)["offset_mapping"][0]
+        offsets = self.tokenizer.tokenizer.encode(normalized).offsets[:MAX_TOKENS]
         return [index for index, (first, last) in enumerate(offsets)
                 if not (first == 0 and last == 0 and index != 0) and max(first, start) < min(last, end)]
 
