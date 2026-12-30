@@ -8,6 +8,7 @@ from comfy.cmd.list_models import _check_exists, _models_from_known, workflow_mo
 from comfy.cmd.workflow_templates import _populate_supported_params, _templates_from_package, resolve_template
 from comfy.cli_args_types import Configuration
 from comfy.entrypoints.workflow import _apply_overrides
+from comfy.execution_context import current_execution_context
 
 PREVIEW = "magi2_preview_int8_convrot.safetensors.index.json"
 
@@ -61,7 +62,7 @@ def test_magi2_index_requires_all_shards_even_on_first_download(tmp_path, monkey
     index.parent.mkdir(parents=True)
     shards = {str(i): PurePosixPath(name).name for i, name in enumerate(item.companion_files)}
     index.write_text(json.dumps({"weight_map": shards}))
-    monkeypatch.setattr(downloader.args, "disable_known_models", False)
+    monkeypatch.setitem(current_execution_context().configuration, "disable_known_models", False)
     monkeypatch.setattr(downloader, "_original_get_full_path", lambda *_: None, raising=False)
     monkeypatch.setattr(downloader.folder_paths, "get_folder_paths", lambda _: [str(root)])
     downloaded = []
