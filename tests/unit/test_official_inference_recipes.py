@@ -107,6 +107,36 @@ def test_qwen_image21_model_sampling_node_overrides_the_official_schedule():
     torch.testing.assert_close(sampler.sigmas, comfy.samplers.simple_scheduler(model_sampling, 40), rtol=0, atol=0)
 
 
+@pytest.fixture(scope="module")
+def qwen_image_model_sampling():
+    config = comfy.supported_models.QwenImage({"image_model": "qwen_image", "num_layers": 1, "attention_head_dim": 128,
+                                               "num_attention_heads": 1, "joint_attention_dim": 16})
+    return comfy.model_base.QwenImage(config, device="meta").model_sampling
+
+
+@pytest.mark.parametrize("steps", [50, 28])
+@pytest.mark.parametrize("width,height", [(1024, 1024), (512, 512), (640, 640), (1536, 1024), (2048, 2048)])
+def test_qwen_image_1_0_ksampler_simple_is_the_official_schedule(qwen_image_model_sampling, width, height, steps):
+    # Qwen/Qwen-Image scheduler/scheduler_config.json uses identical dynamic shift coefficients to Qwen-Image-2.1,
+    # with an 8x Wan21 VAE + 2x2 DiT patch (patch_size=2 -> one DiT token per 16x16 pixels).
+    expected = _official_qwen_image21_sigmas(width, height, steps)
+    assert expected[-2].item() == pytest.approx(0.02)
+    sampler = comfy.samplers.KSampler(_Patcher(qwen_image_model_sampling), steps, "cpu", sampler="euler", scheduler="simple",
+                                      latent_shape=(1, 16, 1, height // 8, width // 8))
+    torch.testing.assert_close(sampler.sigmas, expected, rtol=0, atol=0)
+
+
+def test_flux3_and_hidream_sampling_settings_match_official_defaults():
+    # black-forest-labs/flux-3-image-klein PR #6 (bfc8889a) src/flux3/sampling.py: fixed alpha = 16.0 -> mu = ln(16.0)
+    assert comfy.supported_models.Flux3.sampling_settings["shift"] == pytest.approx(math.log(16.0), abs=1e-6)
+    assert comfy.supported_models.HiDream.sampling_settings["shift"] == pytest.approx(3.0)
+    mage_cfg = comfy.supported_models.MageFlow({"image_model": "mage_flow", "num_layers": 1, "attention_head_dim": 128,
+                                                "num_attention_heads": 1, "joint_attention_dim": 16})
+    mage_model = comfy.model_base.MageFlow(mage_cfg, device="meta")
+    assert not isinstance(mage_model.model_sampling, comfy.model_sampling.ModelSamplingFluxDynamicShift)
+    assert mage_model.model_sampling.shift == pytest.approx(6.0)
+
+
 def _tiny_tekken():
     special = {0: "<unk>", 1: "<s>", 2: "</s>", 3: "[INST]", 4: "[/INST]", 11: "<pad>", 17: "[SYSTEM_PROMPT]", 18: "[/SYSTEM_PROMPT]"}
     return json.dumps({

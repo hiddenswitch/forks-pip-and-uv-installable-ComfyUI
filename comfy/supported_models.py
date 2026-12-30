@@ -918,7 +918,7 @@ class Flux3(Flux2):
     }
 
     sampling_settings = {
-        "shift": 1.93586,  # mu = ln(6.93), the reference timestep shift
+        "shift": 2.7725887,  # mu = ln(16.0), black-forest-labs/flux-3-image-klein PR #6 (bfc8889a)
     }
 
     supported_inference_dtypes = [torch.bfloat16, torch.float32]
@@ -1881,9 +1881,6 @@ class HiDream(supported_models_base.BASE):
         "shift": 3.0,
     }
 
-    sampling_settings = {
-    }
-
     # memory_usage_factor = 1.2 # TODO
 
     unet_extra_config = {}
@@ -2257,9 +2254,17 @@ class QwenImage(supported_models_base.BASE):
 
     int8_quant_exclude = ('time_text_embed', 'img_in', 'norm_out', 'proj_out', 'txt_in')
 
+    # Qwen/Qwen-Image scheduler/scheduler_config.json: dynamic shifting from mu 0.5 at 256 image tokens to 0.9 at
+    # 8192, shift_terminal 0.02; the 8x Wan21 VAE with 2x2 DiT patch (patch_size 2) makes one token per 16x16 pixels
     sampling_settings = {
         "multiplier": 1.0,
         "shift": 1.15,
+        "patch_size": 2,
+        "base_shift": 0.5,
+        "max_shift": 0.9,
+        "base_image_seq_len": 256,
+        "max_image_seq_len": 8192,
+        "shift_terminal": 0.02,
     }
 
     memory_usage_factor = 1.8  # TODO

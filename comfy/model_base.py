@@ -3062,6 +3062,8 @@ class Boogu(Omnigen2):
 class QwenImage(BaseModel):
     def __init__(self, model_config, model_type=ModelType.FLUX, device=None, unet_model=QwenImageTransformer2DModel):
         super().__init__(model_config, model_type, device=device, unet_model=unet_model)
+        if "base_shift" in getattr(model_config, "sampling_settings", {}):
+            self.model_sampling = ModelSamplingFluxDynamicShift(model_config)
         self.memory_usage_factor_conds = ("ref_latents",)
 
     def extra_conds(self, **kwargs):

@@ -500,6 +500,7 @@ class ModelSamplingFluxDynamicShift(ModelSamplingFlux, CONST):
     def __init__(self, model_config):
         super().__init__(model_config)
         sampling_settings = model_config.sampling_settings
+        self.patch_size = int(sampling_settings.get("patch_size", 1))
         self.base_shift = sampling_settings["base_shift"]
         self.max_shift = sampling_settings["max_shift"]
         self.base_image_seq_len = sampling_settings["base_image_seq_len"]
@@ -509,7 +510,8 @@ class ModelSamplingFluxDynamicShift(ModelSamplingFlux, CONST):
     def simple_sigmas(self, steps, latent_shape):
         # the expressions and dtypes of diffusers' calculate_shift, set_timesteps, time_shift and stretch_shift_to_terminal
         m = (self.max_shift - self.base_shift) / (self.max_image_seq_len - self.base_image_seq_len)
-        mu = latent_shape[-2] * latent_shape[-1] * m + (self.base_shift - m * self.base_image_seq_len)
+        seq_len = (latent_shape[-2] // self.patch_size) * (latent_shape[-1] // self.patch_size)
+        mu = seq_len * m + (self.base_shift - m * self.base_image_seq_len)
         sigmas = numpy.linspace(1.0, 1 / steps, steps).astype(numpy.float32)
         sigmas = math.exp(mu) / (math.exp(mu) + (1 / sigmas - 1) ** 1.0)
         one_minus_z = 1 - sigmas
