@@ -15,9 +15,10 @@ import comfy.model_prefetch  # noqa: E402
 import comfy.model_state  # noqa: E402
 import comfy.ops  # noqa: E402
 from comfy.model_patcher import ModelPatcher  # noqa: E402
-from comfy.quant_ops import QuantizedTensor  # noqa: E402
 from comfy.text_encoders.llama import MLP, RMSNorm  # noqa: E402
 from comfy.text_encoders.token_stream import stream_generated_tokens  # noqa: E402
+
+from .combined_linear_test_utils import QuantizedProjections, assert_combined_declines
 
 
 def _mlp(merged):
@@ -51,13 +52,7 @@ def test_mlp_folded_norm_matches_eager_norm():
 def test_combined_gate_up_declines_without_running_split_or_activation():
     mlp = _mlp(False)
     combined = mlp.combined_gate_up
-    x = torch.randn(2, 16)
-    original = x.clone()
-    assert combined.forward(x) is NotImplemented
-    # An unsupported request must escape to the model, not enter the eager
-    # activation fallback (which would reject this activation name).
-    assert comfy.ops.linear_input_act(combined, x, "model_owned_activation") is NotImplemented
-    assert torch.equal(x, original)
+    assert_combined_declines(combined)
     assert [name for name, _ in mlp.named_modules()] == ["", "gate_proj", "up_proj", "down_proj"]
 
 
@@ -67,36 +62,8 @@ def test_w6a8_packed_and_combined_on_hit_including_lora():
 
     torch.manual_seed(53)
     device = torch.device("cuda:0")
-    ops = comfy.ops.mixed_precision_ops(compute_dtype=torch.bfloat16)
-
-    class Projections(torch.nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.a = ops.Linear(512, 96, bias=False)
-            self.b = ops.Linear(512, 160, bias=False)
-            self.c = ops.Linear(512, 128, bias=False)
-            for layer in (self.a, self.b, self.c):
-                weight = QuantizedTensor.from_float(
-                    torch.randn(layer.out_features, 512, dtype=torch.bfloat16) * 0.03,
-                    "AsymW4A8Int8Layout", bits=6, convrot_groupsize=256,
-                )
-                layer.weight = torch.nn.Parameter(weight, requires_grad=False)
-                layer.quant_format = "w6a8_int8"
-                layer.layout_type = weight.layout_cls
-                layer.comfy_gemv_optimized = True
-            self.combined = comfy.ops.CombinedLinear((self.a, self.b))
-            self.combined.comfy_gemv_optimized = True
-
-        def get_dynamic_vram__units(self):
-            return [self], []
-
-        def forward(self, x):
-            ab = self.combined.forward(x)
-            if ab is NotImplemented:
-                ab = torch.cat((self.a(x), self.b(x)), dim=-1)
-            return torch.cat((ab, self.c(x)), dim=-1)
-
-    model = Projections()
+    model = QuantizedProjections("w6a8_int8", standalone=True, bits=6)
+    model.combined.comfy_gemv_optimized = True
     members = (model.a, model.b, model.c)
     canonical = [s.weight.dequantize().to(device) for s in members]
     base = comfy.model_patcher.ModelPatcherDynamic(model, device, torch.device("cpu"))
@@ -137,6 +104,7 @@ def test_w6a8_packed_and_combined_on_hit_including_lora():
         # load misses, resolves, packs and combines in the same pin.
         base.partially_load(device)
         split = model(x).clone()
+        comfy.model_prefetch.finish_model_execution()
         packed = [step(True, canonical), step(True, canonical)]
         assert torch.equal(packed[0], packed[1])
         check(split, packed[0])
@@ -146,7 +114,9 @@ def test_w6a8_packed_and_combined_on_hit_including_lora():
         # the members' miss, so the unprefetched canonical reference drops it here.
         lora.partially_load(device)
         model.combined._v_weight = None
-        patched = [model(x).clone(), step(True)]
+        patched = [model(x).clone()]
+        comfy.model_prefetch.finish_model_execution()
+        patched.append(step(True))
         assert not torch.equal(split, patched[0])
         check(*patched)
 

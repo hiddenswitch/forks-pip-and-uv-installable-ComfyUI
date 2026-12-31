@@ -9,15 +9,13 @@ import comfy.model_prefetch  # noqa: E402
 import comfy.ops  # noqa: E402
 from comfy.quant_ops import QUANT_ALGOS, QuantizedTensor  # noqa: E402
 
+from .combined_linear_test_utils import QuantizedProjections, assert_combined_declines
+
 
 def test_combined_linear_declines_without_running_split_or_activation():
     linears = (comfy.ops.manual_cast.Linear(16, 24, bias=False), comfy.ops.manual_cast.Linear(16, 40, bias=False))
     combined = comfy.ops.CombinedLinear(linears)
-    x = torch.randn(2, 16)
-    original = x.clone()
-    assert combined.forward(x) is NotImplemented
-    assert comfy.ops.linear_input_act(combined, x, "model_owned_activation") is NotImplemented
-    assert torch.equal(x, original)
+    assert_combined_declines(combined)
 
 
 def _gathered(layout, rows, k, **kwargs):
@@ -183,32 +181,7 @@ def test_int8_combined_on_hit_reloaded_on_partial_miss_including_lora():
 
     torch.manual_seed(53)
     device = torch.device("cuda:0")
-    ops = comfy.ops.mixed_precision_ops(compute_dtype=torch.bfloat16)
-
-    class Projections(torch.nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.a = ops.Linear(512, 96, bias=False)
-            self.b = ops.Linear(512, 160, bias=False)
-            for layer in (self.a, self.b):
-                weight = QuantizedTensor.from_float(
-                    torch.randn(layer.out_features, 512, dtype=torch.bfloat16) * 0.03,
-                    "TensorWiseINT8Layout", per_channel=True, convrot=True, convrot_groupsize=256,
-                )
-                layer.weight = torch.nn.Parameter(weight, requires_grad=False)
-                layer.quant_format = "int8_tensorwise"
-                layer.layout_type = "TensorWiseINT8Layout"
-                layer.comfy_gemv_optimized = True
-            self.combined = comfy.ops.CombinedLinear((self.a, self.b))
-
-        def get_dynamic_vram__units(self):
-            return [self], []
-
-        def forward(self, x):
-            ab = self.combined.forward(x)
-            return torch.cat((self.a(x), self.b(x)), dim=-1) if ab is NotImplemented else ab
-
-    model = Projections()
+    model = QuantizedProjections("int8_tensorwise", per_channel=True, convrot=True)
     members = (model.a, model.b)
     canonical = [(s.weight._qdata.to(device), s.weight.params.scale.flatten().to(device)) for s in members]
     base = comfy.model_patcher.ModelPatcherDynamic(model, device, torch.device("cpu"))
@@ -249,6 +222,7 @@ def test_int8_combined_on_hit_reloaded_on_partial_miss_including_lora():
         # The first pin after a load misses, resolves and combines in the same pin.
         results = [split, step(True, canonical), step(True, canonical)]
         results += [model(x)]
+        comfy.model_prefetch.finish_model_execution()
         assert model.combined._v_weight is None
         assert_unpinned()
         results += [step(True, canonical)]
@@ -268,3 +242,14 @@ def test_int8_combined_on_hit_reloaded_on_partial_miss_including_lora():
     finally:
         torch.cuda.synchronize()
         base.unpatch_model(unpatch_weights=True)
+
+
+def test_w6a8_patch_preserves_six_bit_storage():
+    model = QuantizedProjections("w6a8_int8", bits=6)
+    layer = model.a
+    before = layer.weight
+    patched = before.dequantize() + 0.1
+    layer.set_weight(patched, seed=42)
+    assert layer.weight.layout_cls.bits(layer.weight) == 6
+    assert layer.weight._qdata.shape == before._qdata.shape
+    assert not torch.equal(layer.weight._qdata, before._qdata)
