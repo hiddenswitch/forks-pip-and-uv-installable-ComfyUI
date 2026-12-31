@@ -36,7 +36,13 @@ PAN2_SMALL = dict(
 )
 
 
-def _randomized(model: torch.nn.Module) -> torch.nn.Module:
+class _ReferenceOps(comfy_ops.disable_weight_init):
+    # The source of the test state dict needs parameters even when DynamicVRAM defers allocation.
+    Linear = torch.nn.Linear
+
+
+def _reference_model() -> PAN2:
+    model = PAN2(**PAN2_SMALL, dtype=torch.float32, device="cpu", operations=_ReferenceOps)
     generator = torch.Generator().manual_seed(7)
     for _, value in list(model.named_parameters()) + list(model.named_buffers()):
         if value.ndim >= 2:
@@ -57,7 +63,7 @@ def _pan2_inputs():
 
 
 def test_pan2_two_stage_forward_matches_unpartitioned():
-    full = _randomized(PAN2(**PAN2_SMALL, dtype=torch.float32, device="cpu", operations=comfy_ops.disable_weight_init))
+    full = _reference_model()
     first = PAN2(
         **PAN2_SMALL,
         dtype=torch.float32,
@@ -109,7 +115,7 @@ def test_pan2_pipeline_partition_plan():
 
 @pytest.mark.parametrize("decorator", [tensor_parallel_operations, full_domain_tensor_parallel_operations])
 def test_pan2_tensor_parallel_matches_full_model(decorator):
-    full = _randomized(PAN2(**PAN2_SMALL, dtype=torch.float32, device="cpu", operations=comfy_ops.disable_weight_init))
+    full = _reference_model()
     state = full.state_dict()
     collective = ThreadCollective(2)
     ranks = []
