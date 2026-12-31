@@ -36,6 +36,7 @@ from torch import Tensor
 
 from comfy_api.latest import InputImpl
 
+from comfy import utils
 from comfy.cmd import folder_paths
 from comfy.comfy_types import IO
 from comfy.component_model.images_types import ImageMaskTuple
@@ -884,16 +885,8 @@ class ImageRequestParameter(CustomNode):
                         width, height = image.size
                     elif image.size != (width, height):
                         continue
-                    image = np.array(image).astype(np.float32) / 255.0
-                    image = torch.from_numpy(image)[None,]
-                    if 'A' in i.getbands():
-                        mask = np.array(i.getchannel('A')).astype(np.float32) / 255.0
-                        mask = 1. - torch.from_numpy(mask)
-                    elif i.mode == 'P' and 'transparency' in i.info:
-                        mask = np.array(i.convert('RGBA').getchannel('A')).astype(np.float32) / 255.0
-                        mask = 1. - torch.from_numpy(mask)
-                    else:
-                        mask = torch.zeros((image.shape[1], image.shape[2]), dtype=torch.float32, device="cpu")
+                    image = utils.pil2tensor(image)
+                    mask = utils.pil_alpha_mask(i)
                     output_images.append(image)
                     output_masks.append(mask.unsqueeze(0))
 

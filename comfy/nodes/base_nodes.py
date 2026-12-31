@@ -1982,18 +1982,8 @@ class LoadImage:
                 if image.size[0] != w or image.size[1] != h:
                     continue
 
-                image = np.array(image).astype(np.float32) / 255.0
-                image = torch.from_numpy(image)[None,]
-                if 'A' in i.getbands():
-                    mask = np.array(i.getchannel('A')).astype(np.float32) / 255.0
-                    mask = 1. - torch.from_numpy(mask)
-                elif i.mode == 'P' and 'transparency' in i.info:
-                    mask = np.array(i.convert('RGBA').getchannel('A')).astype(np.float32) / 255.0
-                    mask = 1. - torch.from_numpy(mask)
-                else:
-                    # unlike upstream, the mask is now the size of the original image, even when there was no alpha channel
-                    # this is opaque
-                    mask = torch.zeros((h, w), dtype=torch.float32, device="cpu")
+                image = utils.pil2tensor(image)
+                mask = utils.pil_alpha_mask(i)
                 output_images.append(image.to(dtype=dtype))
                 output_masks.append(mask.unsqueeze(0).to(dtype=dtype))
 

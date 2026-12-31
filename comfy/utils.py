@@ -1757,6 +1757,14 @@ def pil2mask(image):
     return 1.0 - mask
 
 
+def pil_alpha_mask(image: Image.Image) -> torch.Tensor:
+    if image.mode == "P" and "transparency" in image.info:
+        image = image.convert("RGBA")
+    if "A" in image.getbands():
+        return pil2mask(image.getchannel("A"))
+    return torch.zeros((image.height, image.width), dtype=torch.float32, device="cpu")
+
+
 def reshape_mask(input_mask, output_shape):
     dims = len(output_shape) - 2
 

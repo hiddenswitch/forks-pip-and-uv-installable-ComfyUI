@@ -74,3 +74,20 @@ def test_packaged_image_cannot_escape_through_a_symlink(package_image, tmp_path)
     assert LoadImage.VALIDATE_INPUTS(uri) is not True
     with pytest.raises(ValueError):
         LoadImageFromURL().execute(value=uri)
+
+
+@pytest.mark.parametrize("mode", ["P", "RGBA"])
+def test_packaged_image_transparency(package_image, mode):
+    frame = Image.new(mode, (8, 6))
+    if mode == "P":
+        frame.info["transparency"] = 0
+        frame.putpixel((0, 0), 1)
+    else:
+        frame.putpixel((0, 0), (0, 255, 0, 255))
+    frame.save(package_image)
+    uri = f"pkg://workflow_images.icons/{package_image.name}"
+    pixels, mask = LoadImageFromURL().execute(value=uri, alpha_is_transparency=True)
+    assert pixels.shape == (1, 6, 8, 4)
+    assert mask[0, 0, 0] == 0
+    assert mask[0, 0, 1] == 1
+    torch.testing.assert_close(mask, 1 - pixels[..., 3])
