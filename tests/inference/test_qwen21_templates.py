@@ -8,7 +8,7 @@ from comfy.cli_args import default_configuration
 from comfy.component_model.workflow_convert import convert_ui_to_api
 from comfy.execution_context import context_add_custom_nodes, context_configuration
 from comfy.nodes.package import import_all_nodes_in_workspace
-from .test_workflows import client  # noqa: F401
+from .test_workflows import client as client, workflow_process as workflow_process
 
 
 def _convert_template(template_id, nodes):

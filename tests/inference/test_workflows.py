@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import logging
+import sys
 import threading
 import time
 from pathlib import Path
@@ -34,7 +35,6 @@ from comfy.model_downloader import add_known_models
 from comfy.model_downloader_types import HuggingFile
 from . import workflows
 from tests.inference_benchmark import install_benchmark, benchmark_rows, prepare_benchmark_prompt
-from tests.inference.mini_weights import miniature_models
 from comfy.cli_args import default_configuration
 from comfy.cli_args_types import PerformanceFeature
 
@@ -144,6 +144,16 @@ def workflow_process(tmp_path_factory, request):
         if expected is not None:
             assert device == expected, f"Inference worker selected {device}, expected {expected}"
         yield executor, benchmark_path, request.param
+        if "coverage" in sys.modules:
+            # The pool terminates its worker on close. Commit the trace before teardown.
+            executor.submit(_save_worker_coverage).result(timeout=90)
+
+
+def _save_worker_coverage():
+    from coverage import Coverage
+
+    if (measurement := Coverage.current()) is not None:
+        measurement.save()
 
 
 @pytest.fixture
@@ -187,6 +197,8 @@ def _worker_device():
 def _initialize_mini_worker(benchmark_path: str):
     global _mini_loaded
     from comfy import model_management
+    # Model imports read VRAM flags once. Other workers must install their configuration first.
+    from tests.inference.mini_weights import miniature_models
     from tests.mini_downloads import miniature_downloads
     device = model_management.get_torch_device()
     context = contextlib.ExitStack()
