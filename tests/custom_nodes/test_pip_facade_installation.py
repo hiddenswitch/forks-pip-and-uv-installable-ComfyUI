@@ -125,7 +125,7 @@ def facade_snapshot_path(tmp_path_factory: pytest.TempPathFactory, mock_registry
     configuration.pip_facade_only_known_nodes = True
 
     written = asyncio.run(snapshot_facade_registry(configuration))
-    assert written == snapshot_path
+    assert Path(written) == snapshot_path
     return snapshot_path
 
 
@@ -152,7 +152,15 @@ def _with_extra_site(env: dict[str, str], site_dir: Path) -> dict[str, str]:
 
 @pytest.fixture
 def facade_server(tmp_path: Path) -> Generator[FacadeServer, None, None]:
-    """Start a serve-pip process and yield its base URL."""
+    yield from _serve_pip(tmp_path, "--pip-facade-only-known-nodes")
+
+
+@pytest.fixture
+def facade_server_all_nodes(tmp_path: Path) -> Generator[FacadeServer, None, None]:
+    yield from _serve_pip(tmp_path)
+
+
+def _serve_pip(tmp_path: Path, *options: str) -> Generator[FacadeServer, None, None]:
     site_dir = tmp_path / "site"
     site_dir.mkdir()
 
@@ -165,7 +173,7 @@ def facade_server(tmp_path: Path) -> Generator[FacadeServer, None, None]:
             "--listen", "127.0.0.1",
             "--port", str(port),
             "--pip-facade-cache-prefix", str(tmp_path / "wheel-cache"),
-            "--pip-facade-only-known-nodes",
+            *options,
             "--logging-level", "INFO",
         ],
         cwd=_SRC_ROOT,
@@ -323,45 +331,6 @@ def test_serve_pip_proxies_insightface_index(facade_server: FacadeServer):
         with urllib.request.urlopen(f"{facade_server.base_url}/simple/{cuda}/insightface/") as resp:
             cuda_html = resp.read().decode()
         assert ".whl" in cuda_html, f"insightface {cuda} index should contain wheel links"
-
-
-@pytest.fixture
-def facade_server_all_nodes(tmp_path: Path) -> Generator[FacadeServer, None, None]:
-    """Start a serve-pip process without --pip-facade-only-known-nodes."""
-    site_dir = tmp_path / "site"
-    site_dir.mkdir()
-
-    port = _find_free_port()
-    env = os.environ.copy()
-
-    process = subprocess.Popen(
-        [
-            sys.executable, "-m", "comfy.cmd.main", "serve-pip",
-            "--listen", "127.0.0.1",
-            "--port", str(port),
-            "--pip-facade-cache-prefix", str(tmp_path / "wheel-cache"),
-            "--logging-level", "INFO",
-        ],
-        cwd=_SRC_ROOT,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    try:
-        _wait_for_http(f"http://127.0.0.1:{port}/readyz", process)
-        yield FacadeServer(
-            base_url=f"http://127.0.0.1:{port}",
-            env=env,
-            site_dir=site_dir,
-        )
-    finally:
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=10)
 
 
 @pytest.mark.skipif(shutil.which("uv") is None, reason="uv is required for facade install test")
