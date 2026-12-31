@@ -3293,7 +3293,7 @@ class MOSSImage(BaseModel):
 class PAN2(BaseModel):
     def __init__(self, model_config, model_type=ModelType.FLOW, device=None):
         super().__init__(model_config, model_type, device=device, unet_model=PAN2Model)
-        if "pdd_sigmas" in model_config.unet_config:
+        if model_config.unet_config.get("pdd_sigmas") is not None:
             # a PDD student samples on the grid its heads were distilled for
             self.model_sampling = minimax_sampling.MiniMaxH3ImageModelSampling(model_config)
 

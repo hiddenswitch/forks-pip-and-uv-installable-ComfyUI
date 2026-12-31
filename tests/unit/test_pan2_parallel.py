@@ -5,6 +5,7 @@ import comfy.model_detection
 import comfy.model_base
 import comfy.ops as comfy_ops
 import comfy.supported_models
+from comfy.ldm.minimax.sampling import MiniMaxH3ImageModelSampling
 from comfy.ldm.pan2.model import PAN2
 from comfy.pipeline_parallel import PAN2PipelineStageSpec, PipelineParallelConfig, SingleProcessPipelineExecutor
 from comfy.pipeline_parallel.types import PipelinePartitionPlan, PipelineStageConfig, PipelineStagePlan
@@ -158,6 +159,17 @@ def test_pan2_shard_quantized_checkpoint_weights():
     assert sharded["transformer_blocks.0.attn.to_out.0.weight"].shape == (128, 128)
     assert sharded["context_refiner.0.ff.net.0.proj.weight"].shape == (128, 128)
     assert sharded["context_refiner.0.ff.net.0.proj.weight_scale"].shape == (128,)
+
+
+@pytest.mark.parametrize("sigmas", [None, [1.0, 0.5, 0.0]])
+def test_pan2_selects_distilled_sampling_only_with_a_grid(sigmas):
+    config = comfy.supported_models.PAN2(dict(PAN2_SMALL, image_model="pan2", pdd_sigmas=sigmas))
+    config.set_inference_dtype(torch.float32, None)
+    model = config.get_model({}, device="cpu")
+    if sigmas is None:
+        assert not isinstance(model.model_sampling, MiniMaxH3ImageModelSampling)
+    else:
+        torch.testing.assert_close(model.model_sampling.grid, torch.tensor(sigmas).flip(0))
 
 
 def test_pan2_detection_and_concat_cond():
