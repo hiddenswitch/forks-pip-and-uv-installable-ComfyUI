@@ -2,6 +2,7 @@ import atexit
 import asyncio
 import base64
 import contextlib
+import io
 import json
 import logging
 import threading
@@ -27,6 +28,7 @@ import pytest
 
 from comfy.api.components.schema.prompt import Prompt
 from comfy.client.embedded_comfy_client import Comfy
+from comfy.cmd import folder_paths
 from comfy.distributed.process_pool_executor import ProcessPoolExecutor
 from comfy.model_downloader import add_known_models
 from comfy.model_downloader_types import HuggingFile
@@ -207,7 +209,7 @@ def _prepare_for_workflows():
     return [pytest.param(name, path, id=name) for name, path in sorted(workflows.all_workflow_files().items())]
 
 
-def _replace_remote_media_inputs(workflow: dict, image_path=_LOCAL_TEST_IMAGE) -> None:
+def _replace_remote_media_inputs(workflow: dict, image_url=_LOCAL_TEST_IMAGE) -> None:
     for node in workflow.values():
         if not isinstance(node, dict):
             continue
@@ -215,16 +217,11 @@ def _replace_remote_media_inputs(workflow: dict, image_path=_LOCAL_TEST_IMAGE) -
         if not isinstance(inputs, dict):
             continue
         if node.get("class_type") == "LoadImage" and inputs.get("image") == "reference.png":
-            path = Path(image_path)
-            if image_path == _LOCAL_TEST_IMAGE:
-                path = Path(__file__).parents[1] / "custom_nodes/test_data" / path.name
-            mime = "png" if path.suffix == ".png" else "jpeg"
-            value = f"data:image/{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
-            node.update(class_type="LoadImageFromURL", inputs={"value": value})
+            node.update(class_type="LoadImageFromURL", inputs={"value": image_url})
             continue
         value = inputs.get("value")
         if isinstance(value, str) and value.startswith(("http://", "https://")):
-            inputs["value"] = image_path
+            inputs["value"] = image_url
 
 
 @pytest.mark.inference
@@ -232,19 +229,20 @@ def _replace_remote_media_inputs(workflow: dict, image_path=_LOCAL_TEST_IMAGE) -
 @pytest.mark.requires_accelerator
 @pytest.mark.asyncio
 @pytest.mark.parametrize("workflow_name, workflow_file", _prepare_for_workflows())
-async def test_workflow(workflow_name: str, workflow_file: Traversable, has_gpu: bool, client: Comfy, request, tmp_path):
+async def test_workflow(workflow_name: str, workflow_file: Traversable, has_gpu: bool, client: Comfy, request):
     if not has_gpu:
         pytest.skip("requires gpu")
 
     workflow = json.loads(workflow_file.read_text(encoding="utf8"))
 
-    image_path = _LOCAL_TEST_IMAGE
+    image_url = _LOCAL_TEST_IMAGE
     if request.config.getoption("--weights") == "mini":
-        image_path = str(tmp_path / "input.png")
-        with Image.open(Path(__file__).parents[1] / 'custom_nodes/test_data/president_official_portrait_hires2-1-1024x1024.jpg') as image:
+        buffer = io.BytesIO()
+        with Image.open(folder_paths.get_image_filepath(_LOCAL_TEST_IMAGE)) as image:
             image.thumbnail((128, 128))
-            image.save(image_path)
-    _replace_remote_media_inputs(workflow, image_path)
+            image.save(buffer, format="PNG")
+        image_url = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+    _replace_remote_media_inputs(workflow, image_url)
     workflow = prepare_benchmark_prompt(workflow)
     if request.config.getoption("--weights") == "mini":
         for node in workflow.values():

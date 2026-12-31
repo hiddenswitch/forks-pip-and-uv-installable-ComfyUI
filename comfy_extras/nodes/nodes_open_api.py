@@ -10,6 +10,7 @@ import re
 import ssl
 import sys
 import uuid
+from contextlib import ExitStack
 from datetime import datetime
 from fractions import Fraction
 from typing import Sequence, Optional, TypedDict, List, Literal, Tuple, Any, Dict
@@ -858,7 +859,11 @@ class ImageRequestParameter(CustomNode):
         width = height = None
         # todo: additional security is needed here to prevent users from accessing local paths
         # however this generally needs to be done with user accounts on all OSes
-        with _open_media_files(value) as files:
+        with ExitStack() as stack:
+            if value.startswith("pkg://"):
+                files = [stack.enter_context(open(folder_paths.get_image_filepath(value), "rb"))]
+            else:
+                files = stack.enter_context(_open_media_files(value))
             for f in files:
                 img = Image.open(f)
                 for i in ImageSequence.Iterator(img):
@@ -909,7 +914,7 @@ def _validate_load_image_url(value: str) -> None:
         return
     if "::" in stripped:
         raise ValueError("Chained fsspec protocols are not allowed in LoadImageFromURL")
-    if stripped.lower().startswith("data:"):
+    if value.startswith("pkg://") or stripped.lower().startswith("data:"):
         return
     import ipaddress
     import socket

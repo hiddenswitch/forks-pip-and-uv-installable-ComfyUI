@@ -8,6 +8,7 @@ import mimetypes
 import os
 from contextlib import nullcontext
 from functools import reduce
+from importlib.machinery import PathFinder
 from pathlib import Path, PurePosixPath
 from typing import Optional, List, Literal
 
@@ -410,6 +411,31 @@ def get_annotated_filepath(name, default_dir=None) -> str:
     return filepath
 
 
+def get_image_filepath(name: str) -> str:
+    """Resolve a normal image input or a single file inside a Python package."""
+    if not name.startswith("pkg://"):
+        return get_annotated_filepath(name)
+
+    package, _, resource = name.removeprefix("pkg://").partition("/")
+    parts = package.split(".")
+    if (not all(part.isidentifier() for part in parts)
+            or any(char in resource for char in "\\:?#%*[]\0")
+            or any(not part or part.endswith((".", " ")) for part in resource.split("/"))
+            or not filter_files_content_types([resource], ["image"])):
+        raise ValueError("Invalid package image path")
+
+    # Looking up a dotted module with importlib.resources would execute its parents.
+    spec = PathFinder.find_spec(parts[0])
+    if spec is None or not spec.origin or not spec.submodule_search_locations:
+        raise ValueError("Image package not found")
+    root = Path(spec.origin).parent.resolve()
+    directory = root.joinpath(*parts[1:])
+    path = directory / resource
+    if not is_within_directory(root, directory) or not is_within_directory(directory, path) or not path.is_file():
+        raise ValueError("Image not found in package")
+    return str(path.resolve())
+
+
 def exists_annotated_filepath(name):
     if isinstance(name, str) and "://" in name:
         return False
@@ -693,6 +719,7 @@ __all__ = [
     "get_directory_by_type",
     "annotated_filepath",
     "get_annotated_filepath",
+    "get_image_filepath",
     "exists_annotated_filepath",
     "add_model_folder_path",
     "get_folder_paths",

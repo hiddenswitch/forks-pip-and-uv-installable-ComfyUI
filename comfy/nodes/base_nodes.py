@@ -1945,7 +1945,7 @@ class LoadImage:
     FUNCTION = "load_image"
 
     def load_image(self, image: str) -> ImageMaskTuple:
-        image_path = folder_paths.get_annotated_filepath(image)
+        image_path = folder_paths.get_image_filepath(image)
 
         dtype = model_management.intermediate_dtype()
         device = model_management.intermediate_device()
@@ -2011,7 +2011,7 @@ class LoadImage:
 
     @classmethod
     def IS_CHANGED(s, image):
-        image_path = folder_paths.get_annotated_filepath(image)
+        image_path = folder_paths.get_image_filepath(image)
         m = hashlib.sha256()
         with open(image_path, 'rb') as f:
             m.update(f.read())
@@ -2019,10 +2019,12 @@ class LoadImage:
 
     @classmethod
     def VALIDATE_INPUTS(s, image):
-        if not folder_paths.exists_annotated_filepath(image):
-            return "Invalid image file: {}".format(image)
-
-        return True
+        try:
+            if os.path.isfile(folder_paths.get_image_filepath(image)):
+                return True
+        except (OSError, ValueError):
+            pass
+        return "Invalid image file: {}".format(image)
 
 
 class LoadImageMask(LoadImage):
