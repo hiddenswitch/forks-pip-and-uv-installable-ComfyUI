@@ -60,6 +60,7 @@ UNIT_TESTS = [
     "tests/unit/test_magi2_workflows.py",
     "tests/unit/test_model_variants.py",
     "tests/unit/comfy_extras_test/ace_edit_test.py",
+    "tests/unit/comfy_extras_test/audio_editing_test.py",
     "tests/unit/comfy_extras_test/stem_fission_test.py",
     "tests/unit/comfy_extras_test/magenta_rt_test.py",
     "tests/unit/comfy_extras_test/rosvot_test.py",
