@@ -308,14 +308,8 @@ def finalize_image_mask_input(input: torch.Tensor, is_type_image: bool) -> torch
 
 
 def scale_by(input: torch.Tensor, multiplier: float, scale_method: str) -> torch.Tensor:
-    is_type_image = is_image(input)
-    input = init_image_mask_input(input, is_type_image)
-    width = round(input.shape[-1] * multiplier)
-    height = round(input.shape[-2] * multiplier)
-
-    input = comfy.utils.common_upscale(input, width, height, scale_method, "disabled")
-    input = finalize_image_mask_input(input, is_type_image)
-    return input
+    height, width = input.shape[1:3]
+    return scale_dimensions(input, max(1, round(width * multiplier)), max(1, round(height * multiplier)), scale_method)
 
 
 def scale_dimensions(input: torch.Tensor, width: int, height: int, scale_method: str, crop: str = "disabled") -> torch.Tensor:
@@ -335,59 +329,23 @@ def scale_dimensions(input: torch.Tensor, width: int, height: int, scale_method:
 
 
 def scale_longer_dimension(input: torch.Tensor, longer_size: int, scale_method: str) -> torch.Tensor:
-    is_type_image = is_image(input)
-    input = init_image_mask_input(input, is_type_image)
-    width = input.shape[-1]
-    height = input.shape[-2]
-
+    height, width = input.shape[1:3]
     if height > width:
-        width = round((width / height) * longer_size)
-        height = longer_size
-    elif width > height:
-        height = round((height / width) * longer_size)
-        width = longer_size
-    else:
-        height = longer_size
-        width = longer_size
-
-    input = comfy.utils.common_upscale(input, width, height, scale_method, "disabled")
-    input = finalize_image_mask_input(input, is_type_image)
-    return input
+        return scale_dimensions(input, 0, longer_size, scale_method)
+    return scale_dimensions(input, longer_size, 0, scale_method)
 
 
 def scale_shorter_dimension(input: torch.Tensor, shorter_size: int, scale_method: str) -> torch.Tensor:
-    is_type_image = is_image(input)
-    input = init_image_mask_input(input, is_type_image)
-    width = input.shape[-1]
-    height = input.shape[-2]
-
+    height, width = input.shape[1:3]
     if height < width:
-        width = round((width / height) * shorter_size)
-        height = shorter_size
-    elif width < height:
-        height = round((height / width) * shorter_size)
-        width = shorter_size
-    else:
-        height = shorter_size
-        width = shorter_size
-
-    input = comfy.utils.common_upscale(input, width, height, scale_method, "disabled")
-    input = finalize_image_mask_input(input, is_type_image)
-    return input
+        return scale_dimensions(input, 0, shorter_size, scale_method)
+    return scale_dimensions(input, shorter_size, 0, scale_method)
 
 
 def scale_total_pixels(input: torch.Tensor, megapixels: float, scale_method: str) -> torch.Tensor:
-    is_type_image = is_image(input)
-    input = init_image_mask_input(input, is_type_image)
+    height, width = input.shape[1:3]
     total = int(megapixels * 1024 * 1024)
-
-    scale_by = math.sqrt(total / (input.shape[-1] * input.shape[-2]))
-    width = round(input.shape[-1] * scale_by)
-    height = round(input.shape[-2] * scale_by)
-
-    input = comfy.utils.common_upscale(input, width, height, scale_method, "disabled")
-    input = finalize_image_mask_input(input, is_type_image)
-    return input
+    return scale_by(input, math.sqrt(total / (width * height)), scale_method)
 
 
 def scale_match_size(input: torch.Tensor, match: torch.Tensor, scale_method: str, crop: str) -> torch.Tensor:

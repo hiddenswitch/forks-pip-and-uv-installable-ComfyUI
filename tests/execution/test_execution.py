@@ -1,7 +1,10 @@
+import base64
+import io
 import time
 
 import numpy
 import pytest
+from PIL import Image
 from pytest import fixture
 
 from comfy_execution.graph_utils import GraphBuilder
@@ -30,6 +33,19 @@ class TestExecution:
     @fixture
     def builder(self, request):
         yield GraphBuilder(prefix=request.node.name)
+
+    async def test_png_tiles_round_trip(self, client: ComfyClient, builder: GraphBuilder):
+        pixels = numpy.random.default_rng(7).integers(0, 256, (89, 145, 3), dtype=numpy.uint8)
+        buffer = io.BytesIO()
+        Image.fromarray(pixels).save(buffer, format="PNG")
+        url = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+        source = builder.node("LoadImageFromURL", value=url)
+        tiles = builder.node("SplitImageToTileList", image=source.out(0), tile_width=80, tile_height=64, overlap=16)
+        merged = builder.node("ImageMergeTileList", image_list=tiles.out(0), final_width=145, final_height=89, overlap=16)
+        output = builder.node("SaveImage", images=merged.out(0))
+        result = await client.run(builder)
+        image, = result.get_images(output)
+        numpy.testing.assert_allclose(numpy.asarray(image), pixels, atol=1, rtol=0)
 
     async def test_lazy_input(self, client: ComfyClient, builder: GraphBuilder):
         g = builder

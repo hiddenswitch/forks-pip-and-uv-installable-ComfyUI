@@ -423,6 +423,15 @@ unit,mini` to run the regular inference workflows with miniature random weights.
 Reports go to `.coverage-results/fast/`; subprocesses inherit coverage contexts
 through `COMFYUI_COVERAGE_CONTEXT`.
 
+The unit selection includes the full `tests/unit/comfy_extras_test/` directory.
+It excludes cases marked `timing`, `requires_weights`, `requires_network` or
+`requires_accelerator`. Put built-in node behavior tests here so CI picks them
+up automatically. For a quick local check of image and mask operations, run
+`python -m pytest -o addopts= tests/unit/comfy_extras_test/image_geometry_test.py`.
+The complete lane also starts isolated servers to check cache and node
+configuration. Its elapsed time includes server startup and coverage collection,
+so use a separate benchmark to measure inference speed.
+
 The unit lane includes checkpoint-free CPU sampling. To run just those cases:
 
 ```shell

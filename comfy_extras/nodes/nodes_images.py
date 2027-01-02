@@ -139,7 +139,7 @@ def _crop_image_with_mask(
     height, width = img.shape[-2:]
     if max(height, width) > max_image_size:
         scale = max_image_size / max(height, width)
-        new_width, new_height = int(width * scale), int(height * scale)
+        new_width, new_height = max(1, int(width * scale)), max(1, int(height * scale))
         img = utils.common_upscale(img, new_width, new_height, "lanczos", "disabled")
         mask = utils.common_upscale(mask, new_width, new_height, "lanczos", "disabled")
         # common_upscale's Lanczos path drops the singleton channel dimension for masks.
@@ -159,7 +159,6 @@ def _crop_image_with_mask(
     if foreground_pixels.numel() > 0:
         y_min, x_min = foreground_pixels.min(dim=0).values.tolist()
         y_max, x_max = foreground_pixels.max(dim=0).values.tolist()
-        center_y, center_x = (y_min + y_max) / 2.0, (x_min + x_max) / 2.0
         bbox_width = x_max - x_min + 1
         bbox_height = y_max - y_min + 1
         if bbox_width / max(bbox_height, 1) >= aspect_ratio:
@@ -169,8 +168,9 @@ def _crop_image_with_mask(
             crop_height = int(bbox_height * pad_factor)
             crop_width = int(bbox_height * aspect_ratio * pad_factor)
         half_width, half_height = math.ceil(crop_width / 2), math.ceil(crop_height / 2)
-        crop_x1 = int(center_x - half_width)
-        crop_y1 = int(center_y - half_height)
+        # The last foreground pixel is inclusive, but the crop ends are exclusive.
+        crop_x1 = (x_min + x_max + 1) // 2 - half_width
+        crop_y1 = (y_min + y_max + 1) // 2 - half_height
         crop_x2 = crop_x1 + 2 * half_width
         crop_y2 = crop_y1 + 2 * half_height
     else:
@@ -1171,12 +1171,12 @@ class ImageMergeTileList(IO.ComfyNode):
         w = final_width[0]
         h = final_height[0]
         ovlp = overlap[0]
-        feather_str = 1.0
 
         first_tile = image_list[0]
         b, t_h, t_w, c = first_tile.shape
         device = first_tile.device
-        dtype = first_tile.dtype
+        # At a corner two 1e-5 feather weights multiply to less than the smallest FP16 value.
+        dtype = torch.promote_types(first_tile.dtype, torch.float32)
 
         coords = SplitImageToTileList.get_grid_coords(w, h, t_w, t_h, ovlp)
 
@@ -1189,10 +1189,7 @@ class ImageMergeTileList(IO.ComfyNode):
             y_w = torch.clamp(y_w, min=1e-5)
             x_w = torch.clamp(x_w, min=1e-5)
 
-            sine_mask = (y_w.unsqueeze(1) * x_w.unsqueeze(0)).unsqueeze(0).unsqueeze(-1)
-            flat_mask = torch.ones_like(sine_mask)
-
-            weight_mask = torch.lerp(flat_mask, sine_mask, feather_str)
+            weight_mask = (y_w.unsqueeze(1) * x_w.unsqueeze(0)).unsqueeze(0).unsqueeze(-1)
         else:
             weight_mask = torch.ones((1, t_h, t_w, 1), device=device, dtype=dtype)
 
@@ -1218,9 +1215,7 @@ class ImageMergeTileList(IO.ComfyNode):
             weights[:, y_start:y_end_actual, x_start:x_end_actual, :] += mask_crop
 
         weights[weights == 0] = 1.0
-        merged_image = canvas / weights
-
-        return IO.NodeOutput(merged_image)
+        return IO.NodeOutput(canvas.div_(weights).to(first_tile.dtype))
 
 
 # ---------------------------------------------------------------------------

@@ -16,8 +16,8 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 from comfy.cmd import execution
-from comfy.nodes_context import get_nodes
-from comfy.execution_context import current_execution_context
+from comfy.execution_context import context_add_custom_nodes, current_execution_context
+from comfy.nodes.package_typing import ExportedNodes
 import comfy.model_management
 from comfy.app import chat
 from comfy.app.assets.database.models import Base
@@ -134,14 +134,11 @@ def server(monkeypatch, tmp_path):
     monkeypatch.setattr(paths, "models_directory", tmp_path / "models")
     monkeypatch.setattr(paths, "temp_directory", tmp_path / "temp")
     (tmp_path / "temp").mkdir()
-    for node in (ChatInput, Chat, RegexExtract, TextGenerateV2):
-        monkeypatch.setitem(get_nodes().NODE_CLASS_MAPPINGS, node.GET_SCHEMA().node_id, node)
-    monkeypatch.setitem(get_nodes().NODE_CLASS_MAPPINGS, "TestLoader", Loader)
-    monkeypatch.setitem(get_nodes().NODE_CLASS_MAPPINGS, "TestMedia", Media)
-    monkeypatch.setitem(get_nodes().NODE_CLASS_MAPPINGS, "TestVideoMedia", VideoMedia)
-    monkeypatch.setitem(get_nodes().NODE_CLASS_MAPPINGS, "TestUnusedMedia", UnusedMedia)
+    nodes = {node.GET_SCHEMA().node_id: node for node in (ChatInput, Chat, RegexExtract, TextGenerateV2)}
+    nodes.update(TestLoader=Loader, TestMedia=Media, TestVideoMedia=VideoMedia, TestUnusedMedia=UnusedMedia)
     Media.calls = []
-    yield fake
+    with context_add_custom_nodes(ExportedNodes(NODE_CLASS_MAPPINGS=nodes)):
+        yield fake
     assert not chat.waiters
 
 

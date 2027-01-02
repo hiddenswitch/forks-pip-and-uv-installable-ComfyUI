@@ -1,5 +1,3 @@
-import numpy as np
-import scipy.ndimage
 import torch
 from typing_extensions import override
 
@@ -275,6 +273,8 @@ class MaskComposite(IO.ComfyNode):
 
         left, top = (x, y,)
         right, bottom = (min(left + source.shape[-1], destination.shape[-1]), min(top + source.shape[-2], destination.shape[-2]))
+        if left >= right or top >= bottom:
+            return IO.NodeOutput(output)
         visible_width, visible_height = (right - left, bottom - top,)
 
         source_portion = source[:, :visible_height, :visible_width]
@@ -366,22 +366,18 @@ class GrowMask(IO.ComfyNode):
 
     @classmethod
     def execute(cls, mask, expand, tapered_corners) -> IO.NodeOutput:
-        c = 0 if tapered_corners else 1
-        kernel = np.array([[c, 1, c],
-                           [1, 1, 1],
-                           [c, 1, c]])
-        mask = mask.reshape((-1, mask.shape[-2], mask.shape[-1]))
-        out = []
-        for m in mask:
-            output = m.numpy()
-            for _ in range(abs(expand)):
-                if expand < 0:
-                    output = scipy.ndimage.grey_erosion(output, footprint=kernel)
-                else:
-                    output = scipy.ndimage.grey_dilation(output, footprint=kernel)
-            output = torch.from_numpy(output)
-            out.append(output)
-        return IO.NodeOutput(torch.stack(out, dim=0))
+        mask = mask.reshape((-1, 1, *mask.shape[-2:]))
+        # Erosion is dilation of the negated mask. A cross excludes diagonal neighbors.
+        if expand < 0:
+            mask = -mask
+        for _ in range(abs(expand)):
+            if tapered_corners:
+                horizontal = torch.nn.functional.max_pool2d(mask, (1, 3), stride=1, padding=(0, 1))
+                vertical = torch.nn.functional.max_pool2d(mask, (3, 1), stride=1, padding=(1, 0))
+                mask = torch.maximum(horizontal, vertical)
+            else:
+                mask = torch.nn.functional.max_pool2d(mask, 3, stride=1, padding=1)
+        return IO.NodeOutput((-mask if expand < 0 else mask).squeeze(1))
 
     expand_mask = execute  # TODO: remove
 
